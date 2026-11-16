@@ -64,19 +64,32 @@ final class KeyboardViewController: UIInputViewController {
         topBar.backgroundColor = .secondarySystemBackground
         topBar.layer.cornerRadius = 8
         topBar.translatesAutoresizingMaskIntoConstraints = false
-        topBar.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        topBar.heightAnchor.constraint(equalToConstant: 42).isActive = true   // 自身约束，随时激活都安全
+
+        mainStack = UIStackView()
+        mainStack.axis = .vertical
+        mainStack.spacing = 7
+        mainStack.distribution = .fillEqually
+        mainStack.translatesAutoresizingMaskIntoConstraints = false
 
         compositionLabel.font = .monospacedSystemFont(ofSize: 15, weight: .medium)
         compositionLabel.textColor = .secondaryLabel
         compositionLabel.translatesAutoresizingMaskIntoConstraints = false
-        topBar.addSubview(compositionLabel)
 
         candidateScroll.showsHorizontalScrollIndicator = false
         candidateScroll.translatesAutoresizingMaskIntoConstraints = false
-        candidateScroll.addSubview(candidateStack)
         candidateStack.axis = .horizontal
         candidateStack.spacing = 2
         candidateStack.translatesAutoresizingMaskIntoConstraints = false
+
+        // 1) 先把层级装配完：candidateStack → candidateScroll → topBar → root → view
+        topBar.addSubview(compositionLabel)
+        topBar.addSubview(candidateScroll)
+        candidateScroll.addSubview(candidateStack)
+        root.addArrangedSubview(topBar)
+
+        // 2) 层级齐了再统一激活跨视图约束——上次闪退教训的通用化：
+        //    共同祖先不存在时激活约束直接抛异常，与在哪个函数里无关
         NSLayoutConstraint.activate([
             candidateStack.topAnchor.constraint(equalTo: candidateScroll.topAnchor),
             candidateStack.bottomAnchor.constraint(equalTo: candidateScroll.bottomAnchor),
@@ -90,12 +103,6 @@ final class KeyboardViewController: UIInputViewController {
             compositionLabel.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             candidateScroll.leadingAnchor.constraint(equalTo: compositionLabel.trailingAnchor, constant: 8),
         ])
-        root.addArrangedSubview(topBar)
-
-        mainStack = UIStackView()
-        mainStack.axis = .vertical
-        mainStack.spacing = 7
-        mainStack.distribution = .fillEqually
         root.addArrangedSubview(mainStack)
 
         NSLayoutConstraint.activate([
