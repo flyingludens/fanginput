@@ -4,11 +4,10 @@ import Cocoa
 ///
 /// 没用 IMKCandidates：它的三种面板都是固定 9 行/5 列网格，做不了「行间切换 + 高亮」。
 final class CandidatePanel: NSPanel {
-    /// 展开后视口显示几行：声调键关（一页 24 个）时 4 行，开（一页 6 个）时 1 行。
-    /// 由模式决定而不是去读 yaml 里的数字，yaml 里若是残留的旧值就会画出不对的行数。
-    private var visibleRows: CGFloat {
-        RimeConfig.toneKeysEnabled ? 1 : CGFloat(RimeConfig.rowsPerPage)
-    }
+    /// 展开后视口固定几行。不跟着「一页几个候选」走：声调键开着时一页只有 6 个，
+    /// 那样一算就只有 1 行——按 ] 展开等于什么都没发生。展开时前端会向后多取几页
+    /// 拼成一屏（见 InputController.gatherPages），所以视口始终按 4 行算。
+    private var visibleRows: CGFloat { CGFloat(RimeConfig.rowsPerPage) }
     /// 提示条：独立的小窗口，浮在候选框上方，不属于候选框内部
     private let hintPanel = NSPanel(contentRect: .zero,
                                     styleMask: [.borderless, .nonactivatingPanel],

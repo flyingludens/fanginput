@@ -112,6 +112,35 @@ if let i = CommandLine.arguments.firstIndex(of: "--rime-test") {
     _exit(0)
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--page-test") {
+    // 候选项展开是一屏 4 行：一页几个候选由 page_size 决定，声调键开着时只有 6 个，
+    // 所以展开必须向后多取几页拼一屏。这里把每页实际内容与回位结果打出来核对。
+    let probe = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1] : "shi"
+    RimeBridge.shared().setup()
+    for ch in probe {
+        _ = RimeBridge.shared().processKey(UInt16(ch.asciiValue ?? 0), modifiers: 0)
+    }
+    print("page_size=\(RimeConfig.pageSize()) 声调键=\(RimeConfig.toneKeysEnabled) 行数=\(RimeConfig.rowsPerPage)")
+    let first = RimeBridge.shared().candidates()
+    print("第 1 页 \(first.count) 个: \(Array(first.prefix(6)))")
+    var advanced = 0
+    while advanced < RimeConfig.rowsPerPage - 1, !RimeBridge.shared().isLastPage() {
+        _ = RimeBridge.shared().processKey(0xFF56, modifiers: 0)
+        let next = RimeBridge.shared().candidates()
+        if next.isEmpty { break }
+        print("第 \(advanced + 2) 页 \(next.count) 个: \(Array(next.prefix(6)))")
+        advanced += 1
+    }
+    let gathered = first.count * (advanced + 1)
+    for _ in 0 ..< advanced {
+        _ = RimeBridge.shared().processKey(0xFF55, modifiers: 0)
+    }
+    print("聚合 \(advanced + 1) 页 = 约 \(gathered) 个；回位后 pageNo=\(RimeBridge.shared().pageNo()) 当页 \(RimeBridge.shared().candidates().count) 个")
+    RimeBridge.shared().clearComposition()
+    fflush(stdout)
+    _exit(0)
+}
+
 if let i = CommandLine.arguments.firstIndex(of: "--import-dict"),
    i + 1 < CommandLine.arguments.count {
     let path = CommandLine.arguments[i + 1]

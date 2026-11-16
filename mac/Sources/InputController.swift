@@ -85,7 +85,7 @@ final class BestInputController: IMKInputController {
                                           toneKeys: RimeConfig.toneKeysEnabled)
             switch action {
             case .pick(let idx):
-                RimeBridge.shared().selectCandidate(onCurrentPage: idx)
+                pickCandidate(at: idx)
                 flushCommit()
                 refresh()
                 return true
@@ -203,11 +203,42 @@ final class BestInputController: IMKInputController {
         client?.setMarkedText(preedit,
                               selectionRange: NSRange(location: (preedit as NSString).length, length: 0),
                               replacementRange: NSRange(location: NSNotFound, length: 0))
-        candidates = RimeBridge.shared().candidates()
+        let page = RimeBridge.shared().candidates()
+        candidates = expanded ? gatherPages(Int(RimeConfig.rowsPerPage), first: page) : page
         updatePanel()
         // 按键级明细含用户输入原文，默认关（隐私）；抓现场时 BESTINPUT_DEBUG=1
         if Log.verbose {
             Log.write("query: preedit=\(preedit) n=\(candidates.count) top=\(candidates.prefix(5))")
+        }
+    }
+
+    /// 展开时向后多取几页拼成一屏。
+    /// 声调键开着时一页只有 6 个候选，只取当前页的话展开就只有一行，
+    /// 按 ] 看起来像没反应。取完把引擎翻回原页，翻页与高亮状态不受影响。
+    private func gatherPages(_ pageCount: Int, first: [String]) -> [String] {
+        guard !first.isEmpty, pageCount > 1 else { return first }
+        var all = first
+        var advanced = 0
+        while advanced < pageCount - 1, !RimeBridge.shared().isLastPage() {
+            guard RimeBridge.shared().processKey(Key.pageDown, modifiers: 0) else { break }
+            let next = RimeBridge.shared().candidates()
+            if next.isEmpty { break }
+            all += next
+            advanced += 1
+        }
+        for _ in 0 ..< advanced {
+            RimeBridge.shared().processKey(Key.pageUp, modifiers: 0)
+        }
+        return all
+    }
+
+    /// 选候选。展开态用的是跨页拼接后的全局序号，折叠态只有当前页，
+    /// 两者在 librime 里是两个不同的接口，混用会选中没画出来的词。
+    private func pickCandidate(at index: Int) {
+        if expanded {
+            _ = RimeBridge.shared().selectCandidate(index)
+        } else {
+            _ = RimeBridge.shared().selectCandidate(onCurrentPage: index)
         }
     }
 
@@ -228,6 +259,8 @@ final class BestInputController: IMKInputController {
         if !expanded {
             expanded = true
             highlight = 0
+            // 展开这一刻才去取后面几页；此后每次按键 refresh 会按展开态继续聚合
+            candidates = gatherPages(Int(RimeConfig.rowsPerPage), first: candidates)
             updatePanel()
             return true
         }
@@ -262,7 +295,7 @@ final class BestInputController: IMKInputController {
         highlight = min(highlight, max(0, items.count - 1))
         candidatePanel.onPick = { [weak self] idx in
             guard let self else { return }
-            RimeBridge.shared().selectCandidate(onCurrentPage: idx)
+            self.pickCandidate(at: idx)
             self.flushCommit()
             self.refresh()
         }
