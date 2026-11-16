@@ -280,13 +280,6 @@ final class SettingsWindow: NSObject {
         outer.addArrangedSubview(head)
         outer.setCustomSpacing(18, after: head)
 
-        outer.addArrangedSubview(section("候选", rows: [
-            infoRow("一页候选", value: "6 个"),
-            infoRow("数字选词", value: "1–6 · 只选当前行"),
-            infoRow("声调", value: "7 / 8 / 9 / 0"),
-            infoRow("展开", value: "[ ] · 4 行 24 个"),
-        ]))
-
         outer.addArrangedSubview(section("词库", rows: [
             actionRow("导入词库…", action: #selector(importDict)),
         ], note: "支持 .dict.yaml 与纯文本：词 Tab 拼音 Tab 权重（拼音可留空）"))
@@ -384,32 +377,6 @@ final class SettingsWindow: NSObject {
             line.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
         ])
         return holder
-    }
-
-    /// 只显示信息的行：左边名字，右边浅色值，整行同高
-    private func infoRow(_ title: String, value: String) -> NSView {
-        let row = NSView()
-        row.translatesAutoresizingMaskIntoConstraints = false
-        let name = NSTextField(labelWithString: title)
-        name.font = .systemFont(ofSize: 13)
-        name.alignment = .left
-        let val = NSTextField(labelWithString: value)
-        val.font = .systemFont(ofSize: 12)
-        val.textColor = .secondaryLabelColor
-        val.alignment = .right
-        name.translatesAutoresizingMaskIntoConstraints = false
-        val.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(name)
-        row.addSubview(val)
-        NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: 34),
-            name.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 14),
-            name.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            val.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -14),
-            val.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            val.leadingAnchor.constraint(greaterThanOrEqualTo: name.trailingAnchor, constant: 8),
-        ])
-        return row
     }
 
     /// 可点的行：整行都能点，不用一堆小按钮
