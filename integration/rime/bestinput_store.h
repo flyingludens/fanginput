@@ -1,6 +1,6 @@
 // bestinput_store.h —— 学习状态与打分
 //
-// 语义以 proto/engine.py 为准（那里有 12 条断言），这里是同一套逻辑的 C++ 形态：
+// 语义以 proto/engine.py 为准（那里有 14 条断言），这里是同一套逻辑的 C++ 形态：
 //   p0        = 候选集内 softmax(static_logp)
 //   p_user,k  = (n_k + α_k·p0) / (N_k + α_k)              k ∈ {slow, fast}
 //   p_ctx     = (n_ctx + β·p0) / (N_ctx + β)              分母只在候选集内求和
@@ -99,7 +99,13 @@ class BestInputStore {
   Override GetOverride(const std::string& code, const std::string& text) const;
 
   // 指数衰减只是渐近回退：启动时调一次，把证据已经蒸发掉的条目删掉。
+  // 顺带清理 sums 与 bigram，只清 counts 会留尾巴。
   size_t Prune(double now, double threshold = 0.05);
+
+  // 调试/验收：某 (scope, code) 桶内单层的当前证据总量（已按 τ 衰减）。
+  // 封顶按层各自做（慢层 24 / 快层 4），验收就按层查；合起来的总量没有语义。
+  double EvidenceTotal(const std::string& scope, const std::string& code, double now,
+                       bool fast_track = false) const;
 
  private:
   struct Track {

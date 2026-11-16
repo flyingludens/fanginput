@@ -85,6 +85,22 @@ int main() {
     printf("回删前 %.3f → 回删后 %.3f\n", before, after);
   }
 
-  printf("C++ 核心 6 条断言全部通过\n");
+  // 7) 封顶是「总证据」上限：新候选的首个证据也必须计入（regression：
+  //    曾因 sums 漏记新条目，桶内实际证据能超出 cap=24）
+  {
+    BestInputStore st;
+    double t = 1000.0;
+    for (int i = 0; i < 23; ++i) st.ObserveCommit("app", "c", "甲", "", t + i * 30);
+    st.ObserveCommit("app", "c", "乙", "", t + 23 * 30);
+    st.ObserveCommit("app", "c", "甲", "", t + 24 * 30);
+    // 封顶按层各自做：慢层 ≤ 24、快层 ≤ 4
+    const double slow_total = st.EvidenceTotal("app", "c", t + 25 * 30);
+    const double fast_total = st.EvidenceTotal("app", "c", t + 25 * 30, true);
+    printf("封顶后总证据: 慢层 %.3f / 快层 %.3f\n", slow_total, fast_total);
+    assert(slow_total <= 24.0 + 0.01);
+    assert(fast_total <= 4.0 + 0.01);
+  }
+
+  printf("C++ 核心 7 条断言全部通过\n");
   return 0;
 }

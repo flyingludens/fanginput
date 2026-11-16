@@ -1,6 +1,6 @@
 // bestinput_store.cc —— 打分与学习状态的实现
 //
-// 与 proto/engine.py 一一对应；Python 那边的 12 条断言是这个文件的行为规格。
+// 与 proto/engine.py 一一对应；Python 那边的 14 条断言是这个文件的行为规格。
 // 这个文件只依赖标准库，可以单独编译（见文件末尾注释的验证命令）。
 
 #include "bestinput_store.h"
@@ -32,7 +32,10 @@ void BestInputStore::Track::Add(const std::string& scope, const std::string& cod
   auto it = counts.find(key);
   if (it == counts.end()) {
     counts.emplace(key, Decayed{1.0, now});
-    sums.emplace(Key(scope, code), Decayed{1.0, now});
+    // 新候选的首个证据同样计入总量，否则封顶会被顶穿：operator[] 对新键给出
+    // 零值计数，Add 后正好等于 emplace(1.0, now)，对旧键则是「衰减 + 补加」。
+    auto& sum = sums[Key(scope, code)];
+    sum.Add(now, cfg.tau);
     return;
   }
   it->second.Add(now, cfg.tau);
@@ -221,8 +224,41 @@ size_t BestInputStore::Prune(double now, double threshold) {
         ++it;
       }
     }
+    // 桶里已经没有活计数的 (scope, code)，把 sums 一起清掉，只清 counts 会留尾巴。
+    for (auto it = tr->sums.begin(); it != tr->sums.end();) {
+      const std::string prefix = it->first + '\t';
+      bool alive = false;
+      for (const auto& kv : tr->counts) {
+        if (kv.first.compare(0, prefix.size(), prefix) == 0) { alive = true; break; }
+      }
+      if (alive) {
+        ++it;
+      } else {
+        it = tr->sums.erase(it);
+      }
+    }
+  }
+  for (auto it = bigram_.begin(); it != bigram_.end();) {
+    if (it->second.Read(now, p_.tau_bigram) < threshold) {
+      it = bigram_.erase(it);
+    } else {
+      ++it;
+    }
   }
   return removed;
+}
+
+double BestInputStore::EvidenceTotal(const std::string& scope, const std::string& code,
+                                     double now, bool fast_track) const {
+  const Track* tr = fast_track ? &fast_ : &slow_;
+  double total = 0.0;
+  const std::string prefix = Key(scope, code) + '\t';
+  for (const auto& kv : tr->counts) {
+    if (kv.first.compare(0, prefix.size(), prefix) == 0) {
+      total += kv.second.Read(now, tr->cfg.tau);
+    }
+  }
+  return total;
 }
 
 }  // namespace rime

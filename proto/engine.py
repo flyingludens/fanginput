@@ -146,7 +146,13 @@ class _Track:
         if c is None:
             self.counts[key] = DecayedCounter(max(0.0, weight), now)
             self.bucket.setdefault((scope, code), set()).add(text)
-            self.sums.setdefault((scope, code), DecayedCounter(max(0.0, weight), now))
+            # 新候选的首个证据同样计入总量，否则封顶会被顶穿：桶里每来一个
+            # 新词，sums 就漏记一次，实际总量能超出 cap（曾到 24.x/24）。
+            s = self.sums.get((scope, code))
+            if s is None:
+                s = DecayedCounter()
+                self.sums[(scope, code)] = s
+            s.add(now, self.tau, weight)
             return
         c.add(now, self.tau, weight)
         if weight < 0:

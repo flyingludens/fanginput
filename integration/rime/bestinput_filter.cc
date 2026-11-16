@@ -1,7 +1,7 @@
 // bestinput_filter.cc —— 排序插件骨架实现
 //
 // 只写「接入」与「流程」，不重复实现算法：打分、衰减、封顶、门控的语义以
-// proto/engine.py 为准（那边有 12 条断言），这里是把同一套逻辑翻成 C++。
+// proto/engine.py 为准（那边有 14 条断言），这里是把同一套逻辑翻成 C++。
 //
 // 待办（首次编译前必须补齐）：
 //   1. BestInputStore 的落盘（append-only log + 快照），见 docs/04-原型设计.md §3；

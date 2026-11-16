@@ -55,6 +55,20 @@ class TestRanker(unittest.TestCase):
         self.assertEqual(order(self.ranker, now=t + 1, scope="work")[0], "丙")
         self.assertEqual(order(self.ranker, now=t + 1, scope="life"), ["甲", "乙", "丙"])
 
+    def test_cap_covers_first_evidence_of_new_candidate(self) -> None:
+        # 封顶是「总证据」的上限：同一 (scope, code) 下新候选的首个证据也必须计入总量。
+        # regression：曾因 sums 漏记新条目，一个 code 的实际证据能超出 max_evidence。
+        pol = Policy(max_evidence=24.0)
+        rk = Ranker(LearningStore(pol), pol)
+        t = 1000.0
+        for _ in range(23):
+            t += 30
+            rk.on_commit("c", "甲", t, None, "app")
+        rk.on_commit("c", "乙", t + 30, None, "app")
+        rk.on_commit("c", "甲", t + 60, None, "app")
+        total = sum(e.read(t + 61, pol.tau_user) for e in rk.store.slow.counts.values())
+        self.assertLessEqual(total, 24.0 + 0.01)
+
     def test_decay_returns_to_static(self) -> None:
         t = 1000.0
         for _ in range(10):
