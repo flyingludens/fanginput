@@ -8,39 +8,55 @@ struct BestInputApp: App {
 }
 
 struct ContentView: View {
+    @State private var settings = SharedSettings.load()
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("小方输入法")
-                .font(.title.bold())
-            Text("iOS 键盘扩展 · 词库来自本机编译的 rime-ice/万象词库（8 万词条，内嵌离线）")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            VStack(alignment: .leading, spacing: 10) {
-                step("1", "设置 → 通用 → 键盘 → 键盘 → 添加新键盘…")
-                step("2", "选择「小方输入法」")
-                step("3", "切到它（地球键长按），开始打拼音：候选栏点词上屏，空格上屏首选，回车上屏原文")
-            }
-            .padding()
-            .background(.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-
-            Button {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
+        Form {
+            Section("键盘布局") {
+                Picker("布局", selection: $settings.t9Enabled) {
+                    Text("全键 QWERTY").tag(false)
+                    Text("九键 T9").tag(true)
                 }
-            } label: {
-                Label("打开系统设置", systemImage: "gear")
-                    .frame(maxWidth: .infinity)
+                .pickerStyle(.segmented)
+                .onChange(of: settings.t9Enabled) { _ in persist() }
+                Text("切换后回到输入框即可生效，无需重启。九键：数字键对应字母，候选随按键渐进更新。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.borderedProminent)
-            .padding(.top, 6)
 
-            Text("说明：不需要「允许完全访问」——词库内嵌、学习数据只存在键盘自己的沙盒里，不上传任何内容。没有整句解码，先打词组。")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Spacer()
+            Section("输入") {
+                Toggle("模糊音（zh↔z、n↔l）", isOn: $settings.fuzzyEnabled)
+                    .onChange(of: settings.fuzzyEnabled) { _ in persist() }
+                Text("关掉后精确拼写永远优先。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("启用键盘") {
+                step("1", "设置 → 通用 → 键盘 → 键盘 → 添加新键盘…")
+                step("2", "第三方键盘 → 小方键盘")
+                step("3", "地球键长按切到它：候选栏点词上屏，空格上屏首选，回车上屏原文")
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    Label("打开系统设置", systemImage: "gear")
+                }
+            }
+
+            Section("关于") {
+                LabeledContent("引擎", value: "纯 Swift 离线引擎")
+                LabeledContent("词库", value: "rime-ice/万象编译，8 万词条内嵌")
+                Text("词库离线、学习数据只存本机沙盒，不上传任何内容；不需要「允许完全访问」。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding()
+    }
+
+    private func persist() {
+        SharedSettings.save(settings)
     }
 
     private func step(_ n: String, _ text: String) -> some View {

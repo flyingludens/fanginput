@@ -23,6 +23,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     sources:
       - App
+      - Shared
+    entitlements:
+      path: App/BestInput.entitlements
     dependencies:
       - target: BestInputKeyboard
         embed: true
@@ -45,6 +48,8 @@ targets:
       - path: Shared
       - path: Resources
         buildPhase: resources
+    entitlements:
+      path: Keyboard/BestInputKeyboard.entitlements
     info:
       path: Keyboard/Info.plist
       properties:

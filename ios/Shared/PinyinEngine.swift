@@ -31,6 +31,8 @@ struct Segmenting {
 
 final class PinyinEngine {
     private let lexicon = Lexicon.shared
+    /// 模糊音开关（设置页控制，键盘 viewWillAppear 时刷新）
+    var fuzzyEnabled = true
     /// 用户学习：(全拼|词) → 计数。简化版单层计数；上限防无限膨胀。
     private var learning: [String: Int] = [:]
     private static let learningKey = "bestinput_user_learning_v1"
@@ -45,12 +47,13 @@ final class PinyinEngine {
 
     var isReady: Bool { lexicon.loaded }
 
-    func loadLexicon() { lexicon.load() }
+    func loadLexicon(from url: URL? = nil) { lexicon.load(from: url) }
 
     // MARK: - 切分
 
     /// 对输入做动态切分：每个位置尝试所有匹配的音节（含模糊派生），
-    /// 末段允许音节前缀（"bush" → bu + sh‥）。每个起点最多保留 4 个分支防爆。
+    /// 末段额外加「音节前缀」变体（"bush" → bu + sh‥，渐进打词的关键）。
+    /// 每个起点最多保留 4 个分支防爆。
     func segment(_ input: String) -> [Segmenting] {
         let chars = Array(input.lowercased())
         var memo: [Int: [Segmenting]] = [:]
@@ -59,11 +62,12 @@ final class PinyinEngine {
             if i == chars.count { return [Segmenting(segments: [])] }
             if let hit = memo[i] { return hit }
             var out: [Segmenting] = []
-            let rest = chars[i...]
+            let rest = String(chars[i...])
             let maxLen = min(6, rest.count)
             for len in 1 ... maxLen {
                 let typed = String(rest.prefix(len))
-                for (syllable, fuzzy) in Syllabary.fuzzyKeyMap[typed] ?? [] {
+                for (syllable, fuzzy) in Syllabary.fuzzyKeyMap[typed] ?? []
+                where fuzzyEnabled || !fuzzy {
                     for tail in best(i: i + len) {
                         let seg = Segment(text: typed, syllable: syllable,
                                           fuzzy: fuzzy, isPrefix: false)
@@ -71,18 +75,16 @@ final class PinyinEngine {
                     }
                 }
             }
-            // 末段前缀：其余部分都切不出来时才考虑（放最后，成本高）
-            if out.isEmpty {
-                let prefixLen = Syllabary.longestPrefixLength(of: String(rest))
-                if prefixLen > 0 {
-                    let typed = String(rest.prefix(prefixLen))
-                    // 找一个以 typed 为前缀的规范音节作代表（查询走前缀过滤）
-                    if let representative = Syllabary.syllables.first(where: { $0.hasPrefix(typed) }) {
-                        for tail in best(i: i + prefixLen) {
-                            let seg = Segment(text: typed, syllable: representative,
-                                              fuzzy: false, isPrefix: true)
-                            out.append(Segmenting(segments: [seg] + tail.segments))
-                        }
+            // 末段前缀补全：剩余部分是更长音节的严格前缀时，加一条前缀变体。
+            // 与完整匹配并存（"bush" 既要 bu+sh 精确、也要 bu+sh‥ 前缀出「部署」）。
+            let prefixLen = Syllabary.strictPrefixLength(of: rest)
+            if prefixLen > 0 {
+                let typed = String(rest.prefix(prefixLen))
+                if let representative = Syllabary.syllables.first(where: { $0.hasPrefix(typed) }) {
+                    for tail in best(i: i + prefixLen) {
+                        let seg = Segment(text: typed, syllable: representative,
+                                          fuzzy: false, isPrefix: true)
+                        out.append(Segmenting(segments: [seg] + tail.segments))
                     }
                 }
             }
@@ -97,6 +99,9 @@ final class PinyinEngine {
     }
 
     // MARK: - 查询
+
+    /// 调试用：暴露切分结果（harness 验证用，键盘路径不走）
+    func debugSegment(_ input: String) -> [Segmenting] { segment(input) }
 
     func candidates(for input: String) -> [Candidate] {
         guard isReady, !input.isEmpty else { return [] }
@@ -161,6 +166,25 @@ final class PinyinEngine {
         }
         walk(0)
         return results
+    }
+
+    // MARK: - 九键（T9）
+
+    /// 九键查询：输入数字串，按「词的整条拼音的 T9 数字串」做前缀匹配。
+    /// 用户渐进打字（"24" 还没打完 "bian"），所以走首数字桶 + hasPrefix。
+    func candidatesT9(for digits: String) -> [Candidate] {
+        guard isReady, !digits.isEmpty else { return [] }
+        lexicon.loadT9IfNeeded()
+        let digitSet = Set("23456789")
+        guard digits.allSatisfy({ digitSet.contains($0) }) else { return [] }
+        var best: [String: Candidate] = [:]
+        for idx in lexicon.lookupT9(digits: digits) {
+            let e = lexicon.entry(at: idx)
+            let score = log10(Double(e.weight) + 1) + userBoost(pinyin: e.pinyin, word: e.word)
+            if let old = best[e.word], old.score >= score { continue }
+            best[e.word] = Candidate(word: e.word, pinyin: e.pinyin, score: score)
+        }
+        return best.values.sorted { $0.score > $1.score }.prefix(12).map { $0 }
     }
 
     // MARK: - 学习

@@ -20,10 +20,10 @@ final class Lexicon {
     private var firstSyllableIndex: [String: [Int]] = [:]
     private(set) var loaded = false
 
-    func load() {
+    func load(from url: URL? = nil) {
         guard !loaded else { return }
-        guard let url = Bundle.main.url(forResource: "lexicon", withExtension: "tsv"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
+        let fileURL = url ?? Bundle.main.url(forResource: "lexicon", withExtension: "tsv")
+        guard let fileURL, let text = try? String(contentsOf: fileURL, encoding: .utf8) else {
             return
         }
         var newEntries: [LexiconEntry] = []
@@ -72,4 +72,42 @@ final class Lexicon {
 
     /// 单字读音查询（学习回放用，暂未使用，保留）
     func entry(at index: Int) -> LexiconEntry { entries[index] }
+
+    // MARK: - 九键索引（懒加载：只有 T9 模式第一次启用才占内存）
+
+    static let t9Map: [Character: Character] = [
+        "a": "2", "b": "2", "c": "2", "d": "3", "e": "3", "f": "3",
+        "g": "4", "h": "4", "i": "4", "j": "5", "k": "5", "l": "5",
+        "m": "6", "n": "6", "o": "6", "p": "7", "q": "7", "r": "7",
+        "s": "7", "t": "8", "u": "8", "v": "8", "w": "9", "x": "9",
+        "y": "9", "z": "9",
+    ]
+
+    private(set) var t9Loaded = false
+    private var t9First: [String: [Int]] = [:]   // 首数字 → 词条（渐进前缀在桶内过滤）
+    private var t9Digits: [String] = []          // 预计算的每条数字串，查询只做 hasPrefix
+
+    func loadT9IfNeeded() {
+        guard loaded, !t9Loaded else { return }
+        var first: [String: [Int]] = [:]
+        var digitsList: [String] = []
+        digitsList.reserveCapacity(entries.count)
+        for (index, entry) in entries.enumerated() {
+            let digits = String(String(entry.pinyin.filter { $0 != " " }).compactMap { Self.t9Map[$0] })
+            digitsList.append(digits)
+            if let d = digits.first {
+                first[String(d), default: []].append(index)
+            }
+        }
+        t9First = first
+        t9Digits = digitsList
+        t9Loaded = true
+    }
+
+    /// 九键：首数字桶 + 数字串前缀过滤（输入是词的整条拼音数字串的前缀）
+    func lookupT9(digits: String) -> [Int] {
+        guard let first = digits.first else { return [] }
+        let bucket = t9First[String(first)] ?? []
+        return bucket.filter { t9Digits[$0].hasPrefix(digits) }
+    }
 }

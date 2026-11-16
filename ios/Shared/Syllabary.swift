@@ -4,7 +4,12 @@
 /// 模糊音规则与 mac 端 Rime 的 speller algebra 对齐（见 mac/README）：
 ///   zh/ch/sh ↔ z/c/s 双向，n/l 双向。打 "zong" 能出「中」，打 "lan" 能出「男」。
 enum Syllabary {
-    static let syllables: Set<String> = Set(allSyllables.split(separator: " ").map(String.init))
+    // 按空格与换行一起切：多行字面量里行首缩进的 \n 必须去掉，
+    // 否则行边界音节（bu/ao/ba/ca…）变成 "bu\nca" 这类污染 token，
+    // 精确匹配永远落空，输入直接废掉（2026-11-16 事故）
+    static let syllables: Set<String> = Set(
+        allSyllables.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)
+    )
 
     /// 输入串（一个音节的键盘字母）→ 可能的规范音节 [(音节, 是否模糊派生)]。
     /// 构造一次，查询时只查表。
@@ -44,13 +49,17 @@ enum Syllabary {
     /// 音节首字母集合（切分时快速排除不可能的起点）。
     static let initialLetters: Set<Character> = Set(syllables.map { $0.first! })
 
-    /// 剩余输入串能作为某音节前缀的最长长度（末段前缀补全用）。
-    static func longestPrefixLength(of s: String) -> Int {
+    /// 剩余输入是某个**更长**音节的严格前缀时的最长长度（末段前缀补全用）。
+    /// "sh" → 2（sha/shu/… 都比它长）；"bu" → 0（没有以 bu 开头的更长音节）。
+    static func strictPrefixLength(of s: String) -> Int {
         var best = 0
         let maxLen = min(6, s.count)
         for len in (1 ... maxLen).reversed() {
             let candidate = String(s.prefix(len))
-            if syllables.contains(where: { $0.hasPrefix(candidate) }) {
+            let isStrictPrefix = syllables.contains {
+                $0.hasPrefix(candidate) && $0.count > candidate.count
+            }
+            if isStrictPrefix {
                 best = len
                 break
             }
