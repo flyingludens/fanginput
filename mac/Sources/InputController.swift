@@ -99,9 +99,18 @@ final class BestInputController: IMKInputController {
         // 被当成普通 keysym 发过去，librime 不认，于是：
         //   系统删掉了 marked text，librime 的组合串还在 → 再打字时旧字符又冒出来。
         switch scalar.value {
-        case 0x08, 0x7F: return send(UInt32(Key.backspace))   // backspace / delete
-        case 0x0D, 0x03: return send(UInt32(Key.returnKey))   // return / enter
-        case 0x1B:       return send(UInt32(Key.escape))      // esc
+        case 0x08, 0x7F:
+            // 无组合串时彻底放手：不给 rime、不碰客户端字段。此前每次退格都会
+            // 走一次 refresh() → setMarkedText("")，在 Finder 重命名这类带原文
+            // 的字段里搅乱插入点，退格看起来像失灵
+            guard RimeBridge.shared().hasComposition() else { return false }
+            return send(UInt32(Key.backspace))   // backspace / delete
+        case 0x0D, 0x03:
+            guard RimeBridge.shared().hasComposition() else { return false }
+            return send(UInt32(Key.returnKey))   // return / enter
+        case 0x1B:
+            guard RimeBridge.shared().hasComposition() else { return false }
+            return send(UInt32(Key.escape))      // esc
         // [ ] 在候选行间上下移动；移到本页两端时翻页，翻完停在新页的第一/最后一行。
         // 没有候选时不吃这两个键：返回 false，让它们作为普通字符正常上屏
         case 0xF700: return moveHighlight(-1)   // ↑
@@ -127,8 +136,15 @@ final class BestInputController: IMKInputController {
         let consumed = RimeBridge.shared().processKey(UInt16(truncatingIfNeeded: keysym), modifiers: 0)
         flushCommit()
         refresh()
+        if Log.verbose {
+            Log.write("key=\(keysym) consumed=\(consumed) comp=\(RimeBridge.shared().hasComposition())")
+        }
         return consumed
     }
+
+    /// 是否对客户端设过 marked text：只有设过才需要清，
+    /// 避免对带原文的字段反复空写 marked text
+    private var markedTextActive = false
 
     override func didCommand(by aSelector: Selector!, client sender: Any!) -> Bool {
         if let event = NSApp.currentEvent,
@@ -172,12 +188,18 @@ final class BestInputController: IMKInputController {
         let preedit = RimeBridge.shared().preedit()
 
         if preedit.isEmpty {
-            client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
-                                  replacementRange: NSRange(location: NSNotFound, length: 0))
+            // 只在真的设过 marked text 时才清。带原文的字段（Finder 重命名）
+            // 里反复 setMarkedText("") 会搅乱字段自己的插入点/选区
+            if markedTextActive {
+                client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
+                                      replacementRange: NSRange(location: NSNotFound, length: 0))
+                markedTextActive = false
+            }
             candidates = []
             candidatePanel.hidePanel()
             return
         }
+        markedTextActive = true
         client?.setMarkedText(preedit,
                               selectionRange: NSRange(location: (preedit as NSString).length, length: 0),
                               replacementRange: NSRange(location: NSNotFound, length: 0))
