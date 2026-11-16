@@ -264,6 +264,16 @@ static RimeApi *rime(void) {
     rime()->clear_composition(_session);
 }
 
+- (void)setOption:(NSString *)name value:(BOOL)value {
+    if (![self isReady]) return;
+    rime()->set_option(_session, name.UTF8String, value ? True : False);
+}
+
+- (BOOL)getOption:(NSString *)name {
+    if (![self isReady]) return NO;
+    return rime()->get_option(_session, name.UTF8String) ? YES : NO;
+}
+
 - (nullable NSString *)takeCommit {
     if (![self isReady]) return nil;
     RimeCommit commit = {0};

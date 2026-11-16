@@ -178,9 +178,21 @@ final class BestInputController: IMKInputController {
 
     private func flushCommit() {
         if let text = RimeBridge.shared().takeCommit(), !text.isEmpty {
-            Log.write("commit: \(text)")
-            client?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            let out = Prefs.asciiPunct ? Self.halfWidthPunctuation(text) : text
+            Log.write("commit: \(out)")
+            client?.insertText(out, replacementRange: NSRange(location: NSNotFound, length: 0))
         }
+    }
+
+    /// 全角标点转半角。只转标点本身，词里的汉字与字母不动。
+    static func halfWidthPunctuation(_ text: String) -> String {
+        let map: [Character: Character] = [
+            "，": ",", "。": ".", "、": ",", "；": ";", "：": ":",
+            "？": "?", "！": "!", "“": "\"", "”": "\"", "「": "\"", "」": "\"",
+            "‘": "'", "’": "'",
+            "（": "(", "）": ")", "【": "[", "】": "]", "《": "<", "》": ">",
+        ]
+        return String(text.map { map[$0] ?? $0 })
     }
 
     private func refresh() {

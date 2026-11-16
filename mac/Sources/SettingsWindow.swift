@@ -220,6 +220,18 @@ enum RimeConfig {
     }
 }
 
+/// 用户偏好。只放真正被代码读取的项——每个都得有地方用到才加。
+enum Prefs {
+    private static let asciiPunctKey = "asciiPunct"
+
+    /// 半角标点：上屏时把全角标点换成半角。
+    /// 不用 librime 的 ascii_punct 选项——实测改完状态后再打标点会 SIGSEGV。
+    static var asciiPunct: Bool {
+        get { UserDefaults.standard.bool(forKey: asciiPunctKey) }
+        set { UserDefaults.standard.set(newValue, forKey: asciiPunctKey) }
+    }
+}
+
 /// 分组卡片的底：不画边框，用一块比窗口背景略亮的圆角面把一组行包起来
 /// （边框线条在深色下很脏，系统设置也不用）。
 private final class Card: NSView {
@@ -280,16 +292,13 @@ final class SettingsWindow: NSObject {
         outer.addArrangedSubview(head)
         outer.setCustomSpacing(18, after: head)
 
+        outer.addArrangedSubview(section("输入", rows: [
+            switchRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:))),
+        ], note: "关闭：全角 ，。 开启：半角 ,."))
+
         outer.addArrangedSubview(section("词库", rows: [
             actionRow("导入词库…", action: #selector(importDict)),
         ], note: "支持 .dict.yaml 与纯文本：词 Tab 拼音 Tab 权重（拼音可留空）"))
-
-        outer.addArrangedSubview(section("维护", rows: [
-            actionRow("打开配置目录", action: #selector(openConfig)),
-            actionRow("打开日志", action: #selector(openLog)),
-            actionRow("重新部署", action: #selector(redeployNow)),
-            actionRow("重启输入法", action: #selector(restart)),
-        ]))
 
         statusLabel.font = .systemFont(ofSize: 11)
         statusLabel.textColor = .secondaryLabelColor
@@ -379,6 +388,30 @@ final class SettingsWindow: NSObject {
         return holder
     }
 
+    /// 开关行：左边名字，右边 NSSwitch
+    private func switchRow(_ title: String, isOn: Bool, action: Selector) -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 13)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        let toggle = NSSwitch()
+        toggle.state = isOn ? .on : .off
+        toggle.target = self
+        toggle.action = action
+        toggle.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(label)
+        row.addSubview(toggle)
+        NSLayoutConstraint.activate([
+            row.heightAnchor.constraint(equalToConstant: 42),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 14),
+            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -14),
+            toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+        ])
+        return row
+    }
+
     /// 可点的行：整行都能点，不用一堆小按钮
     private func actionRow(_ title: String, action: Selector) -> NSView {
         let row = NSView()
@@ -426,18 +459,11 @@ final class SettingsWindow: NSObject {
         }
     }
 
-    @objc private func openConfig() { NSWorkspace.shared.open(RimeConfig.dir) }
-    @objc private func openLog() {
-        NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/BestInput.log"))
-    }
-    @objc private func redeployNow() { deploy() }
-    @objc private func restart() {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
-        p.arguments = ["BestInput"]
-        try? p.run()
+    @objc private func togglePunct(_ sender: NSSwitch) {
+        Prefs.asciiPunct = sender.state == .on
     }
 
+    /// 只有导入词库会用到：换词库之后必须重新部署
     private func deploy() {
         statusLabel.isHidden = false
         statusLabel.stringValue = "正在重新部署…"

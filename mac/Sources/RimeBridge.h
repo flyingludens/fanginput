@@ -33,6 +33,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)selectCandidateOnCurrentPage:(NSInteger)index;
 - (void)clearComposition;
 
+/// 运行时选项（ascii_punct / s2t / emoji…）。名字取自方案 switches。
+- (void)setOption:(NSString *)name value:(BOOL)value;
+- (BOOL)getOption:(NSString *)name;
+
 /// 取出待上屏文本（取完清空）
 - (nullable NSString *)takeCommit;
 

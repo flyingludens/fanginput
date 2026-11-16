@@ -58,6 +58,16 @@ if CommandLine.arguments.contains("--check-keys") {
     expect("只有 3 个候选按 5", action(5, 3, false, 0), .swallow)
     expect("只有 4 个候选按 4", action(4, 4, false, 0), .pick(3))
 
+    let punctIn = "你好，世界。「引号」"
+    let punctOut = BestInputController.halfWidthPunctuation(punctIn)
+    let punctWant = "你好,世界.\"引号\""
+    if punctOut == punctWant {
+        print("ok   半角标点: \(punctIn) → \(punctOut)")
+    } else {
+        print("FAIL 半角标点: got \(punctOut) want \(punctWant)")
+        failures += 1
+    }
+
     print(failures == 0 ? "\n全部通过" : "\n\(failures) 项不符")
     exit(failures == 0 ? 0 : 1)
 }
@@ -131,6 +141,40 @@ if let i = CommandLine.arguments.firstIndex(of: "--page-test") {
         _ = RimeBridge.shared().processKey(0xFF55, modifiers: 0)
     }
     print("聚合 \(advanced + 1) 页 = 约 \(gathered) 个；回位后 pageNo=\(RimeBridge.shared().pageNo()) 当页 \(RimeBridge.shared().candidates().count) 个")
+    RimeBridge.shared().clearComposition()
+    fflush(stdout)
+    _exit(0)
+}
+
+if CommandLine.arguments.contains("--option-test") {
+    setvbuf(stdout, nil, _IONBF, 0)   // 崩了也要看到崩之前打到哪一步
+    RimeBridge.shared().setup()
+    func type(_ text: String) -> [String] {
+        RimeBridge.shared().clearComposition()
+        for ch in text {
+            _ = RimeBridge.shared().processKey(UInt16(ch.asciiValue ?? 0), modifiers: 0)
+        }
+        return RimeBridge.shared().candidates()
+    }
+    print("s2t 初始 = \(RimeBridge.shared().getOption("s2t"))")
+    print("简体 hanzi:", Array(type("hanzi").prefix(3)))
+    RimeBridge.shared().setOption("s2t", value: true)
+    print("繁体 hanzi:", Array(type("hanzi").prefix(3)))
+    RimeBridge.shared().setOption("s2t", value: false)
+    print("emoji 初始 = \(RimeBridge.shared().getOption("emoji"))")
+    print("表情 笑:", Array(type("xiao").prefix(4)))
+    RimeBridge.shared().setOption("emoji", value: true)
+    print("开表情 xiao:", Array(type("xiao").prefix(4)))
+    print("ascii_punct 初始 = \(RimeBridge.shared().getOption("ascii_punct"))")
+    RimeBridge.shared().clearComposition()
+    _ = RimeBridge.shared().processKey(0x2C, modifiers: 0)
+    print("逗号:", RimeBridge.shared().takeCommit() ?? "(未上屏)")
+    print("set ascii_punct 前")
+    RimeBridge.shared().setOption("ascii_punct", value: true)
+    print("set ascii_punct 后 get=\(RimeBridge.shared().getOption("ascii_punct"))")
+    RimeBridge.shared().clearComposition()
+    _ = RimeBridge.shared().processKey(0x2C, modifiers: 0)
+    print("英标逗号:", RimeBridge.shared().takeCommit() ?? "(未上屏)")
     RimeBridge.shared().clearComposition()
     fflush(stdout)
     _exit(0)
