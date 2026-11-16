@@ -55,7 +55,7 @@ cd mac && ./install.sh      # 构建 + 安装 + 注册；首次装完要注销�
 
 ```bash
 cd proto
-python3 test_engine.py            # 12 条行为断言
+python3 test_engine.py            # 14 条行为断言
 python3 sim.py --seeds 1 2 3 4 5  # 主对照实验，结果写 proto/out/
 python3 sweep.py                  # 参数 Pareto 曲线
 python3 curve.py                  # 学习曲线：Rime 133 次 vs 本原型 2 次
@@ -83,6 +83,8 @@ integration/rime/ 插件骨架：filter / store / module / schema patch / CMake
 
 ## 还没解决的
 
+- macOS 前端目前跑的是 librime 原生用户词典学习；本项目的排序/学习模型
+  （`proto/` + `integration/rime/` 插件骨架）**尚未接进前端**。
 - 同一个 App 内的偏好漂移只有 23.5%（Rime 是 37.2%）：慢层封顶与稳定性直接冲突，
   可能需要「显式场景标签」而不是纯算法猜。
 - 上下文项在强偏好场景里无收益，只在歧义时有用。
