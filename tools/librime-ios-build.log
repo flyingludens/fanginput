@@ -32,18 +32,18 @@
 -- Build files have been written to: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-marisa
 [  5%] Built target cmdopt
 [ 33%] Built target marisa
-[ 44%] Built target marisa-lookup
 [ 44%] Built target marisa-build
+[ 44%] Built target marisa-lookup
 [ 55%] Built target marisa-common-prefix-search
 [ 55%] Built target marisa-reverse-lookup
+[ 61%] Built target marisa-predictive-search
 [ 66%] Built target marisa-dump
-[ 66%] Built target marisa-predictive-search
-[ 77%] Built target marisa-benchmark
+[ 72%] Built target marisa-benchmark
 [ 77%] Built target base-test
 [ 88%] Built target vector-test
 [ 88%] Built target io-test
-[100%] Built target trie-test
 [100%] Built target marisa-test
+[100%] Built target trie-test
 -- Install configuration: "Release"
 -- Installing: /Users/fang/Documents/Projects/best-input/build/librime-ios/prefix/lib/libmarisa.a
 -- Up-to-date: /Users/fang/Documents/Projects/best-input/build/librime-ios/prefix/include
@@ -71,7 +71,13 @@
 -- Up-to-date: /Users/fang/Documents/Projects/best-input/build/librime-ios/prefix/lib/pkgconfig/marisa.pc
 == 4/6 yaml-cpp ==
 -- Configuring done (0.1s)
--- Generating done (0.1s)
+-- Generating done (0.0s)
+CMake Warning (unused-cli):
+  Manually-specified variables were not used by the project:
+
+    CMAKE_C_FLAGS
+
+
 -- Build files have been written to: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-yaml-cpp
 [100%] Built target yaml-cpp
 -- Install configuration: "Release"
@@ -135,10 +141,16 @@ CMake Warning at CMakeLists.txt:130 (message):
   or CMAKE_CROSSCOMPILING_EMULATOR).
 
 
--- OpenCC version: 1.4.2+g16de5f1.dirty
+-- OpenCC version: 1.4.2+gaaf3046.dirty
 -- Use bundled marisa library.
 -- Configuring done (0.2s)
 -- Generating done (0.1s)
+CMake Warning (unused-cli):
+  Manually-specified variables were not used by the project:
+
+    CMAKE_C_FLAGS
+
+
 -- Build files have been written to: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-opencc
 [ 20%] Built target marisa
 [ 78%] Built target libopencc
@@ -225,13 +237,11 @@ CMake Warning at CMakeLists.txt:166 (message):
 
 -- Found plugin: /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua
 -- Found plugin: /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-octagram
--- Found PkgConfig: /opt/homebrew/bin/pkg-config (found version "3.0.10")
--- Checking for module 'lua'
---   Found lua, version 5.5.1
--- rime_plugins_libs: PkgConfig::LUA
+-- Using in-tree lua source
+-- rime_plugins_libs: 
 -- rime_plugins_modules: lua;octagram
--- Configuring done (1.5s)
--- Generating done (0.0s)
+-- Configuring done (1.2s)
+-- Generating done (0.1s)
 CMake Warning (unused-cli):
   Manually-specified variables were not used by the project:
 
@@ -239,24 +249,606 @@ CMake Warning (unused-cli):
 
 
 -- Build files have been written to: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime
-[  2%] Building CXX object plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/gram_db.cc.o
-[  2%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lua_gears.cc.o
-[  3%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/modules.cc.o
-[  4%] Building CXX object plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/gram_encoding.cc.o
-[  4%] Building CXX object plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/grammar_module.cc.o
+[  0%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lua_gears.cc.o
+[  1%] Building CXX object plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/gram_db.cc.o
+[  2%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/modules.cc.o
+[  3%] Building CXX object plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/gram_encoding.cc.o
+[  3%] Building CXX object plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/grammar_module.cc.o
 [  4%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/opencc.cc.o
 [  5%] Building CXX object plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/octagram.cc.o
-[  6%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/script_translator.cc.o
-[  6%] Built target rime-octagram-objs
-[  7%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/table_translator.cc.o
-[  8%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/types.cc.o
-[  9%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/types_ext.cc.o
-[  9%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lib/lauxlib-compat.c.o
-[ 10%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lib/lua.cc.o
-[ 11%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lib/lutf8lib-compat.c.o
-[ 11%] Built target rime-lua-objs
-[ 13%] Building CXX object src/CMakeFiles/rime-static.dir/rime_api.cc.o
-[ 13%] Building CXX object src/CMakeFiles/rime-static.dir/rime_api_stdbool.cc.o
+[  5%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/script_translator.cc.o
+[  5%] Built target rime-octagram-objs
+[  6%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/table_translator.cc.o
+[  7%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/types.cc.o
+[  7%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/types_ext.cc.o
+[  8%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lib/lauxlib-compat.c.o
+[  8%] Building CXX object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lib/lua.cc.o
+[  9%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lib/lutf8lib-compat.c.o
+[ 10%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lapi.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lapi.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lapi.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 10%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lauxlib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lauxlib.c:25:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lauxlib.c:25:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 11%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lbaselib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lbaselib.c:18:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lbaselib.c:18:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 12%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lcode.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lcode.c:18:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lcode.c:18:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 12%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lcorolib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lcorolib.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lcorolib.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 13%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lctype.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lctype.c:13:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lctype.h:10:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lctype.c:13:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lctype.h:10:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 14%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ldblib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ldblib.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ldblib.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 14%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ldebug.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ldebug.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ldebug.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 15%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ldo.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ldo.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ldo.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 15%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ldump.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ldump.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ldump.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 16%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lfunc.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lfunc.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lfunc.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 17%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lgc.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lgc.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lgc.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 17%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/linit.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/linit.c:32:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/linit.c:32:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 18%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/liolib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/liolib.c:20:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/liolib.c:20:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 19%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/llex.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/llex.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/llex.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 19%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lmathlib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lmathlib.c:19:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lmathlib.c:19:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 20%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lmem.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lmem.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lmem.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 20%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/loadlib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/loadlib.c:21:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/loadlib.c:21:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 21%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lobject.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lobject.c:20:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lobject.c:20:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 22%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lopcodes.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lopcodes.c:13:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lopcodes.h:10:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/llimits.h:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lopcodes.c:13:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lopcodes.h:10:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/llimits.h:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 22%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/loslib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/loslib.c:19:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/loslib.c:19:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 23%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lparser.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lparser.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lparser.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 24%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lstate.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lstate.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lstate.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 24%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lstring.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lstring.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lstring.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 25%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lstrlib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lstrlib.c:23:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lstrlib.c:23:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 26%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ltable.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ltable.c:29:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ltable.c:29:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 26%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ltablib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ltablib.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ltablib.c:17:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 27%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ltm.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ltm.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/ltm.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 27%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lundump.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lundump.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lundump.c:16:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 28%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lutf8lib.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lutf8lib.c:18:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lutf8lib.c:18:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 29%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lvm.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lvm.c:19:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lvm.c:19:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 29%] Building C object plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lzio.c.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lzio.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:74:9: warning: 'LUA_USE_POSIX' macro redefined [-Wmacro-redefined]
+   74 | #define LUA_USE_POSIX
+      |         ^
+<command line>:4:9: note: previous definition is here
+    4 | #define LUA_USE_POSIX 1
+      |         ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lzio.c:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/lua.h:16:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/plugins/librime-lua/thirdparty/lua5.4/luaconf.h:75:9: warning: 'LUA_USE_DLOPEN' macro redefined [-Wmacro-redefined]
+   75 | #define LUA_USE_DLOPEN
+      |         ^
+<command line>:3:9: note: previous definition is here
+    3 | #define LUA_USE_DLOPEN 1
+      |         ^
+2 warnings generated.
+[ 29%] Built target rime-lua-objs
+[ 29%] Building CXX object src/CMakeFiles/rime-static.dir/rime_api_stdbool.cc.o
+[ 30%] Building CXX object src/CMakeFiles/rime-static.dir/rime_api.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime_api_stdbool.cc:3:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime_api_impl.h:1178:43: warning: missing field 'setup' initializer [-Wmissing-field-initializers]
  1178 |   static RIME_FLAVORED(RimeApi) s_api = {0};
@@ -273,12 +865,12 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
       |                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 2 warnings generated.
 2 warnings generated.
-[ 14%] Building CXX object src/CMakeFiles/rime-static.dir/rime/candidate.cc.o
-[ 14%] Building CXX object src/CMakeFiles/rime-static.dir/rime/commit_history.cc.o
-[ 15%] Building CXX object src/CMakeFiles/rime-static.dir/rime/composition.cc.o
-[ 16%] Building CXX object src/CMakeFiles/rime-static.dir/rime/context.cc.o
-[ 17%] Building CXX object src/CMakeFiles/rime-static.dir/rime/core_module.cc.o
-[ 18%] Building CXX object src/CMakeFiles/rime-static.dir/rime/deployer.cc.o
+[ 31%] Building CXX object src/CMakeFiles/rime-static.dir/rime/candidate.cc.o
+[ 31%] Building CXX object src/CMakeFiles/rime-static.dir/rime/commit_history.cc.o
+[ 32%] Building CXX object src/CMakeFiles/rime-static.dir/rime/composition.cc.o
+[ 33%] Building CXX object src/CMakeFiles/rime-static.dir/rime/context.cc.o
+[ 33%] Building CXX object src/CMakeFiles/rime-static.dir/rime/core_module.cc.o
+[ 34%] Building CXX object src/CMakeFiles/rime-static.dir/rime/deployer.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/core_module.cc:49:1: warning: missing field 'module_name' initializer [-Wmissing-field-initializers]
    49 | RIME_REGISTER_MODULE(core)
       | ^
@@ -286,7 +878,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   558 |     static RimeModule module = {0};                      \
       |                                  ^
 1 warning generated.
-[ 18%] Building CXX object src/CMakeFiles/rime-static.dir/rime/engine.cc.o
+[ 35%] Building CXX object src/CMakeFiles/rime-static.dir/rime/engine.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.cc:13:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -312,28 +904,28 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/switcher.h:68:7: warning: 'rime::SwitcherCommand' has virtual functions but non-virtual destructor [-Wnon-virtual-dtor]
    68 | class SwitcherCommand {
       |       ^
-[ 19%] Building CXX object src/CMakeFiles/rime-static.dir/rime/key_event.cc.o
-[ 20%] Building CXX object src/CMakeFiles/rime-static.dir/rime/key_table.cc.o
-[ 21%] Building CXX object src/CMakeFiles/rime-static.dir/rime/language.cc.o
-[ 22%] Building CXX object src/CMakeFiles/rime-static.dir/rime/logging.cc.o
+[ 35%] Building CXX object src/CMakeFiles/rime-static.dir/rime/key_event.cc.o
+[ 36%] Building CXX object src/CMakeFiles/rime-static.dir/rime/key_table.cc.o
+[ 36%] Building CXX object src/CMakeFiles/rime-static.dir/rime/language.cc.o
 7 warnings generated.
-[ 22%] Building CXX object src/CMakeFiles/rime-static.dir/rime/menu.cc.o
-[ 23%] Building CXX object src/CMakeFiles/rime-static.dir/rime/module.cc.o
+[ 37%] Building CXX object src/CMakeFiles/rime-static.dir/rime/logging.cc.o
+[ 38%] Building CXX object src/CMakeFiles/rime-static.dir/rime/menu.cc.o
+[ 38%] Building CXX object src/CMakeFiles/rime-static.dir/rime/module.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/menu.cc:9:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/filter.h:31:42: warning: unused parameter 'segment' [-Wunused-parameter]
    31 |   virtual bool AppliesToSegment(Segment* segment) { return true; }
       |                                          ^
 1 warning generated.
-[ 24%] Building CXX object src/CMakeFiles/rime-static.dir/rime/registry.cc.o
-[ 25%] Building CXX object src/CMakeFiles/rime-static.dir/rime/resource.cc.o
-[ 25%] Building CXX object src/CMakeFiles/rime-static.dir/rime/schema.cc.o
-[ 26%] Building CXX object src/CMakeFiles/rime-static.dir/rime/segmentation.cc.o
+[ 39%] Building CXX object src/CMakeFiles/rime-static.dir/rime/registry.cc.o
+[ 40%] Building CXX object src/CMakeFiles/rime-static.dir/rime/resource.cc.o
+[ 40%] Building CXX object src/CMakeFiles/rime-static.dir/rime/schema.cc.o
+[ 41%] Building CXX object src/CMakeFiles/rime-static.dir/rime/segmentation.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/segmentation.cc:86:21: warning: comparison of integers of different signs: 'size_t' (aka 'unsigned long') and 'int' [-Wsign-compare]
    86 |   if (segment.start != start) {
       |       ~~~~~~~~~~~~~ ^  ~~~~~
-[ 27%] Building CXX object src/CMakeFiles/rime-static.dir/rime/service.cc.o
+[ 42%] Building CXX object src/CMakeFiles/rime-static.dir/rime/service.cc.o
 1 warning generated.
-[ 28%] Building CXX object src/CMakeFiles/rime-static.dir/rime/setup.cc.o
+[ 42%] Building CXX object src/CMakeFiles/rime-static.dir/rime/setup.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/service.cc:8:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -375,10 +967,10 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    85 |                            const char* log_dir) {
       |                                        ^
 5 warnings generated.
-[ 29%] Building CXX object src/CMakeFiles/rime-static.dir/rime/signature.cc.o
+[ 43%] Building CXX object src/CMakeFiles/rime-static.dir/rime/signature.cc.o
 4 warnings generated.
-[ 29%] Building CXX object src/CMakeFiles/rime-static.dir/rime/switcher.cc.o
-[ 30%] Building CXX object src/CMakeFiles/rime-static.dir/rime/switches.cc.o
+[ 43%] Building CXX object src/CMakeFiles/rime-static.dir/rime/switcher.cc.o
+[ 44%] Building CXX object src/CMakeFiles/rime-static.dir/rime/switches.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/switcher.cc:14:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/processor.h:30:57: warning: unused parameter 'key_event' [-Wunused-parameter]
    30 |   virtual ProcessResult ProcessKeyEvent(const KeyEvent& key_event) {
@@ -405,9 +997,9 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    72 |                                   [](SwitchOption option) { return kFound; });
       |                                                   ^
 1 warning generated.
-[ 31%] Building CXX object src/CMakeFiles/rime-static.dir/rime/ticket.cc.o
+[ 45%] Building CXX object src/CMakeFiles/rime-static.dir/rime/ticket.cc.o
 6 warnings generated.
-[ 32%] Building CXX object src/CMakeFiles/rime-static.dir/rime/translation.cc.o
+[ 45%] Building CXX object src/CMakeFiles/rime-static.dir/rime/translation.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/ticket.cc:7:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -422,12 +1014,12 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    29 |   virtual void Compose(Context* ctx) {}
       |                                 ^
 4 warnings generated.
-[ 33%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/auto_patch_config_plugin.cc.o
+[ 46%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/auto_patch_config_plugin.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/translation.cc:13:47: warning: unused parameter 'candidates' [-Wunused-parameter]
    13 |                          const CandidateList& candidates) {
       |                                               ^
 1 warning generated.
-[ 33%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/build_info_plugin.cc.o
+[ 47%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/build_info_plugin.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/config/auto_patch_config_plugin.cc:38:62: warning: unused parameter 'compiler' [-Wunused-parameter]
    38 | bool AutoPatchConfigPlugin::ReviewLinkOutput(ConfigCompiler* compiler,
       |                                                              ^
@@ -435,7 +1027,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    39 |                                              an<ConfigResource> resource) {
       |                                                                 ^
 2 warnings generated.
-[ 34%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/config_compiler.cc.o
+[ 47%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/config_compiler.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/config/build_info_plugin.cc:14:59: warning: unused parameter 'compiler' [-Wunused-parameter]
    14 | bool BuildInfoPlugin::ReviewCompileOutput(ConfigCompiler* compiler,
       |                                                           ^
@@ -443,15 +1035,15 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    15 |                                           an<ConfigResource> resource) {
       |                                                              ^
 2 warnings generated.
-[ 35%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/config_component.cc.o
+[ 48%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/config_component.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/config/config_compiler.cc:265:44: warning: unused parameter 'compiler' [-Wunused-parameter]
   265 | bool PatchLiteral::Resolve(ConfigCompiler* compiler) {
       |                                            ^
-[ 36%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/config_data.cc.o
+[ 49%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/config_data.cc.o
 1 warning generated.
-[ 37%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/config_types.cc.o
-[ 37%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/default_config_plugin.cc.o
-[ 38%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/legacy_dictionary_config_plugin.cc.o
+[ 49%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/config_types.cc.o
+[ 50%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/default_config_plugin.cc.o
+[ 50%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/legacy_dictionary_config_plugin.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/config/legacy_dictionary_config_plugin.cc:11:21: warning: unused parameter 'compiler' [-Wunused-parameter]
    11 |     ConfigCompiler* compiler,
       |                     ^
@@ -471,9 +1063,9 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    13 |                                               an<ConfigResource> resource) {
       |                                                                  ^
 4 warnings generated.
-[ 39%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/legacy_preset_config_plugin.cc.o
+[ 51%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/legacy_preset_config_plugin.cc.o
 2 warnings generated.
-[ 40%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/save_output_plugin.cc.o
+[ 52%] Building CXX object src/CMakeFiles/rime-static.dir/rime/config/save_output_plugin.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/config/legacy_preset_config_plugin.cc:13:21: warning: unused parameter 'compiler' [-Wunused-parameter]
    13 |     ConfigCompiler* compiler,
       |                     ^
@@ -490,9 +1082,9 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    26 | bool SaveOutputPlugin::ReviewLinkOutput(ConfigCompiler* compiler,
       |                                                         ^
 3 warnings generated.
-[ 41%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/algebra.cc.o
+[ 52%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/algebra.cc.o
 2 warnings generated.
-[ 41%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/calculus.cc.o
+[ 53%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/calculus.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/algo/calculus.cc:9:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/algo/calculus.h:12:
 In file included from /opt/homebrew/include/boost/regex.hpp:31:
@@ -534,7 +1126,7 @@ In file included from /opt/homebrew/include/boost/regex/v5/regex.hpp:29:
    76 | #if BOOST_WORKAROUND(BOOST_REGEX_MSVC, >= 1400) && defined(__STDC_WANT_SECURE_LIB__) && __STDC_WANT_SECURE_LIB__
       |                      ^
 2 warnings generated.
-[ 42%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/encoder.cc.o
+[ 54%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/encoder.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/algo/encoder.cc:10:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/algo/encoder.h:12:
 In file included from /opt/homebrew/include/boost/regex.hpp:31:
@@ -560,11 +1152,11 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    45 |   virtual bool LoadSettings(Config* config) { return false; }
       |                                     ^
 2 warnings generated.
-[ 43%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/spelling.cc.o
-[ 44%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/strings.cc.o
+[ 54%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/spelling.cc.o
+[ 55%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/strings.cc.o
 3 warnings generated.
-[ 45%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/syllabifier.cc.o
-[ 45%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/utilities.cc.o
+[ 55%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/syllabifier.cc.o
+[ 56%] Building CXX object src/CMakeFiles/rime-static.dir/rime/algo/utilities.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/algo/syllabifier.cc:13:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/corrector.h:15:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/prism.h:13:
@@ -581,8 +1173,8 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    67 |     return matching_code_size != 0 && matching_code_size < code.size();
       |                                       ~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
 3 warnings generated.
-[ 46%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/corrector.cc.o
-[ 47%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/db.cc.o
+[ 57%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/corrector.cc.o
+[ 57%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/db.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/corrector.cc:8:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/corrector.h:15:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/prism.h:13:
@@ -604,10 +1196,10 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/corrector.cc:302:53: warning: unused parameter 'ticket' [-Wunused-parameter]
   302 | Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
       |                                                     ^
-[ 48%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/db_utils.cc.o
+[ 58%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/db_utils.cc.o
 5 warnings generated.
-[ 49%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/dict_compiler.cc.o
-[ 49%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/dict_module.cc.o
+[ 59%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/dict_compiler.cc.o
+[ 59%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/dict_module.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/dict_compiler.cc:13:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/corrector.h:15:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/prism.h:13:
@@ -675,9 +1267,9 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   558 |     static RimeModule module = {0};                      \
       |                                  ^
 4 warnings generated.
-[ 50%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/dict_settings.cc.o
+[ 60%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/dict_settings.cc.o
 7 warnings generated.
-[ 51%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/dictionary.cc.o
+[ 61%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/dictionary.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/dictionary.cc:10:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/dictionary.h:13:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/prism.h:13:
@@ -696,9 +1288,13 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/dictionary.cc:474:21: warning: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
   474 |   for (int i = 1; i < tables_.size(); ++i) {
       |                   ~ ^ ~~~~~~~~~~~~~~
-[ 52%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/entry_collector.cc.o
+[ 61%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/entry_collector.cc.o
 4 warnings generated.
-[ 52%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/level_db.cc.o
+[ 62%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/level_db.cc.o
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/level_db.cc:8:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/prefix/include/leveldb/cache.h:102:35: warning: unused parameter 'capacity' [-Wunused-parameter]
+  102 |   virtual void SetCapacity(size_t capacity) {}
+      |                                   ^
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/entry_collector.cc:14:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/entry_collector.h:17:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/algo/encoder.h:12:
@@ -721,10 +1317,6 @@ In file included from /opt/homebrew/include/boost/regex/v5/regex.hpp:29:
 /opt/homebrew/include/boost/regex/v5/regex_workaround.hpp:76:22: warning: 'BOOST_REGEX_MSVC' is not defined, evaluates to 0 [-Wundef]
    76 | #if BOOST_WORKAROUND(BOOST_REGEX_MSVC, >= 1400) && defined(__STDC_WANT_SECURE_LIB__) && __STDC_WANT_SECURE_LIB__
       |                      ^
-In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/level_db.cc:8:
-/Users/fang/Documents/Projects/best-input/build/librime-ios/prefix/include/leveldb/cache.h:102:35: warning: unused parameter 'capacity' [-Wunused-parameter]
-  102 |   virtual void SetCapacity(size_t capacity) {}
-      |                                   ^
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/entry_collector.cc:14:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/entry_collector.h:17:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/algo/encoder.h:45:37: warning: unused parameter 'config' [-Wunused-parameter]
@@ -748,10 +1340,10 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    67 |     return matching_code_size != 0 && matching_code_size < code.size();
       |                                       ~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
 1 warning generated.
-[ 53%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/mapped_file.cc.o
+[ 62%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/mapped_file.cc.o
 6 warnings generated.
-[ 54%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/preset_vocabulary.cc.o
-[ 55%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/prism.cc.o
+[ 63%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/preset_vocabulary.cc.o
+[ 64%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/prism.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/preset_vocabulary.cc:40:59: warning: unused parameter 'key' [-Wunused-parameter]
    40 | static bool rime_vocabulary_entry_formatter(const string& key,
       |                                                           ^
@@ -762,7 +1354,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    42 |                                             Tsv* tsv) {
       |                                                  ^
 3 warnings generated.
-[ 56%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/reverse_lookup_dictionary.cc.o
+[ 64%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/reverse_lookup_dictionary.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/prism.cc:12:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/prism.h:13:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/include/darts.h:864:3: warning: 'const' type qualifier on return type has no effect [-Wignored-qualifiers]
@@ -785,10 +1377,10 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    67 |     return matching_code_size != 0 && matching_code_size < code.size();
       |                                       ~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
 3 warnings generated.
-[ 56%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/string_table.cc.o
+[ 65%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/string_table.cc.o
 2 warnings generated.
-[ 57%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/table.cc.o
-[ 58%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/table_db.cc.o
+[ 66%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/table.cc.o
+[ 66%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/table_db.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/table.cc:14:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/table.h:14:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:64:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
@@ -801,10 +1393,10 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   462 | table::TailIndex* Table::BuildTailIndex(const Code& prefix,
       |                                                     ^
 3 warnings generated.
-[ 59%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/text_db.cc.o
-[ 60%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/tsv.cc.o
-[ 60%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/user_db.cc.o
-[ 61%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/user_db_recovery_task.cc.o
+[ 67%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/text_db.cc.o
+[ 67%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/tsv.cc.o
+[ 68%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/user_db.cc.o
+[ 69%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/user_db_recovery_task.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/user_db.cc:248:44: warning: unused parameter 'key' [-Wunused-parameter]
   248 | bool UserDbImporter::MetaPut(const string& key, const string& value) {
       |                                            ^
@@ -829,9 +1421,9 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   150 | #if BOOST_MSVC
       |     ^
 2 warnings generated.
-[ 62%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/user_dictionary.cc.o
+[ 69%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/user_dictionary.cc.o
 3 warnings generated.
-[ 63%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/vocabulary.cc.o
+[ 70%] Building CXX object src/CMakeFiles/rime-static.dir/rime/dict/vocabulary.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/user_dictionary.cc:12:
 /opt/homebrew/include/boost/scope_exit.hpp:57:5: warning: 'BOOST_SCOPE_EXIT_AUX_GCC_WORKAROUND_GUARD' is not defined, evaluates to 0 [-Wundef]
    57 | #if BOOST_WORKAROUND(BOOST_SCOPE_EXIT_AUX_GCC, BOOST_TESTED_AT(413))
@@ -857,9 +1449,6 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:67:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
    67 |     return matching_code_size != 0 && matching_code_size < code.size();
       |                                       ~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
-/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/user_dictionary.cc:479:48: warning: unused parameter 'current_prefix' [-Wunused-parameter]
-  479 |                                  const string& current_prefix,
-      |                                                ^
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.cc:11:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:64:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
    64 |     return matching_code_size == 0 || matching_code_size == code.size();
@@ -867,11 +1456,14 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:67:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
    67 |     return matching_code_size != 0 && matching_code_size < code.size();
       |                                       ~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/user_dictionary.cc:479:48: warning: unused parameter 'current_prefix' [-Wunused-parameter]
+  479 |                                  const string& current_prefix,
+      |                                                ^
 2 warnings generated.
-[ 64%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/abc_segmentor.cc.o
+[ 71%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/abc_segmentor.cc.o
 6 warnings generated.
-[ 64%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/affix_segmentor.cc.o
-[ 65%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/ascii_composer.cc.o
+[ 71%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/affix_segmentor.cc.o
+[ 72%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/ascii_composer.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/ascii_composer.cc:5:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -893,9 +1485,9 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/ascii_composer.cc:496:39: warning: unused parameter 'ctx' [-Wunused-parameter]
   496 | void AsciiComposer::OnCommit(Context* ctx) {
       |                                       ^
-[ 66%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/ascii_segmentor.cc.o
+[ 73%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/ascii_segmentor.cc.o
 6 warnings generated.
-[ 67%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/charset_filter.cc.o
+[ 73%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/charset_filter.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/ascii_segmentor.cc:10:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -910,7 +1502,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    29 |   virtual void Compose(Context* ctx) {}
       |                                 ^
 4 warnings generated.
-[ 68%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/chord_composer.cc.o
+[ 74%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/chord_composer.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/charset_filter.cc:12:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -940,7 +1532,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   102 |                                      CandidateList* candidates) {
       |                                                     ^
 8 warnings generated.
-[ 68%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/contextual_translation.cc.o
+[ 74%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/contextual_translation.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/chord_composer.cc:11:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -998,9 +1590,10 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    94 |            entry_->matching_code_size < entry_->code.size();
       |            ~~~~~~~~~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~~~~~~~~~
 6 warnings generated.
-[ 69%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/echo_translator.cc.o
+[ 75%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/echo_translator.cc.o
 6 warnings generated.
-[ 70%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/editor.cc.o
+[ 76%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/editor.cc.o
+[ 76%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/fallback_segmentor.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/editor.cc:10:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1039,7 +1632,6 @@ In file included from /opt/homebrew/include/boost/regex/v5/regex.hpp:29:
 /opt/homebrew/include/boost/regex/v5/regex_workaround.hpp:76:22: warning: 'BOOST_REGEX_MSVC' is not defined, evaluates to 0 [-Wundef]
    76 | #if BOOST_WORKAROUND(BOOST_REGEX_MSVC, >= 1400) && defined(__STDC_WANT_SECURE_LIB__) && __STDC_WANT_SECURE_LIB__
       |                      ^
-[ 71%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/fallback_segmentor.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/editor.cc:15:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:17:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:64:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
@@ -1058,14 +1650,13 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/editor.cc:178:54: warning: unused parameter 'ch' [-Wunused-parameter]
   178 | ProcessResult Editor::DirectCommit(Context* ctx, int ch) {
       |                                                      ^
-12 warnings generated.
-[ 72%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/filter_commons.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/fallback_segmentor.cc:25:9: warning: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
    25 |   if (k == input.length())
       |       ~ ^  ~~~~~~~~~~~~~~
+12 warnings generated.
+[ 77%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/filter_commons.cc.o
 1 warning generated.
-[ 72%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/gears_module.cc.o
-[ 73%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/history_translator.cc.o
+[ 78%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/gears_module.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/gears_module.cc:11:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/ascii_composer.h:8:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/processor.h:30:57: warning: unused parameter 'key_event' [-Wunused-parameter]
@@ -1076,6 +1667,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/filter.h:31:42: warning: unused parameter 'segment' [-Wunused-parameter]
    31 |   virtual bool AppliesToSegment(Segment* segment) { return true; }
       |                                          ^
+[ 78%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/history_translator.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/gears_module.cc:20:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/matcher.h:11:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/recognizer.h:10:
@@ -1129,7 +1721,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   558 |     static RimeModule module = {0};                      \
       |                                  ^
 10 warnings generated.
-[ 74%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/key_binder.cc.o
+[ 79%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/key_binder.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/history_translator.cc:10:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1144,7 +1736,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    29 |   virtual void Compose(Context* ctx) {}
       |                                 ^
 4 warnings generated.
-[ 75%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/matcher.cc.o
+[ 80%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/matcher.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/key_binder.cc:12:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1190,15 +1782,15 @@ In file included from /opt/homebrew/include/boost/regex/v5/regex.hpp:29:
    76 | #if BOOST_WORKAROUND(BOOST_REGEX_MSVC, >= 1400) && defined(__STDC_WANT_SECURE_LIB__) && __STDC_WANT_SECURE_LIB__
       |                      ^
 6 warnings generated.
+[ 80%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/memory.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/matcher.cc:11:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/matcher.h:11:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/recognizer.h:12:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/processor.h:30:57: warning: unused parameter 'key_event' [-Wunused-parameter]
    30 |   virtual ProcessResult ProcessKeyEvent(const KeyEvent& key_event) {
       |                                                         ^
-[ 75%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/memory.cc.o
 3 warnings generated.
-[ 76%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/navigator.cc.o
+[ 81%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/navigator.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/memory.cc:10:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1318,9 +1910,9 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   100 | void Navigator::OnSelect(Context* ctx) {
       |                                   ^
 12 warnings generated.
-[ 77%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/opencc.cc.o
+[ 81%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/opencc.cc.o
 12 warnings generated.
-[ 78%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/poet.cc.o
+[ 82%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/poet.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/opencc.cc:12:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/prefix/include/opencc/Dict.hpp:154:56: warning: unused parameter 'word' [-Wunused-parameter]
   154 |   virtual PrefixMatchView MatchPrefixValue(const char* word,
@@ -1365,6 +1957,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:94:39: warning: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
    94 |            entry_->matching_code_size < entry_->code.size();
       |            ~~~~~~~~~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~~~~~~~~~
+2 warnings generated.
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/poet.cc:176:46: warning: unused parameter 'compare' [-Wunused-parameter]
   176 |                                Poet::Compare compare,
       |                                              ^
@@ -1377,8 +1970,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/poet.cc:220:65: warning: missing field 'text_hash' initializer [-Wmissing-field-initializers]
   220 |           Line new_line{&candidate, entry.get(), end_pos, weight};
       |                                                                 ^
-2 warnings generated.
-[ 79%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/punctuator.cc.o
+[ 83%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/punctuator.cc.o
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/poet.cc:220:65: warning: missing field 'text_hash' initializer [-Wmissing-field-initializers]
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/poet.cc:204:66: note: while substituting into a lambda expression here
   204 |                          &preceding_text](const Line& candidate) {
@@ -1396,7 +1988,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   251 |                   : MakeSentenceWithStrategy<DynamicProgramming>(
       |                     ^
 12 warnings generated.
-[ 79%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/recognizer.cc.o
+[ 83%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/recognizer.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/punctuator.cc:13:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1430,7 +2022,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   363 |     const string& key,
       |                   ^
 9 warnings generated.
-[ 80%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/reverse_lookup_filter.cc.o
+[ 84%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/reverse_lookup_filter.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/recognizer.cc:11:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1526,7 +2118,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    62 |                                            CandidateList* candidates) {
       |                                                           ^
 12 warnings generated.
-[ 81%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/reverse_lookup_translator.cc.o
+[ 85%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/reverse_lookup_translator.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/reverse_lookup_translator.cc:9:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1575,8 +2167,6 @@ In file included from /opt/homebrew/include/boost/regex/v5/regex.hpp:29:
 /opt/homebrew/include/boost/regex/v5/regex_workaround.hpp:76:22: warning: 'BOOST_REGEX_MSVC' is not defined, evaluates to 0 [-Wundef]
    76 | #if BOOST_WORKAROUND(BOOST_REGEX_MSVC, >= 1400) && defined(__STDC_WANT_SECURE_LIB__) && __STDC_WANT_SECURE_LIB__
       |                      ^
-7 warnings generated.
-[ 82%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/schema_list_translator.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/reverse_lookup_translator.cc:18:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:90:39: warning: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
    90 |            entry_->matching_code_size == entry_->code.size();
@@ -1584,11 +2174,13 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:94:39: warning: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
    94 |            entry_->matching_code_size < entry_->code.size();
       |            ~~~~~~~~~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~~~~~~~~~
+7 warnings generated.
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/reverse_lookup_translator.cc:77:60: warning: unused parameter 'candidates' [-Wunused-parameter]
    77 |                                       const CandidateList& candidates) {
       |                                                            ^
+[ 85%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/schema_list_translator.cc.o
 12 warnings generated.
-[ 83%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/script_translator.cc.o
+[ 86%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/script_translator.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/schema_list_translator.cc:13:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/switcher.h:11:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
@@ -1619,7 +2211,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   132 |                                             const Segment& segment) {
       |                                                            ^
 8 warnings generated.
-[ 83%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/selector.cc.o
+[ 86%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/selector.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/script_translator.cc:19:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1731,11 +2323,6 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:29:33: warning: unused parameter 'ctx' [-Wunused-parameter]
    29 |   virtual void Compose(Context* ctx) {}
       |                                 ^
-In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/selector.cc:15:
-In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/selector.h:12:
-/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/processor.h:30:57: warning: unused parameter 'key_event' [-Wunused-parameter]
-   30 |   virtual ProcessResult ProcessKeyEvent(const KeyEvent& key_event) {
-      |                                                         ^
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/script_translator.cc:695:32: warning: comparison of integers of different signs: 'size_type' (aka 'unsigned long') and 'int' [-Wsign-compare]
   695 |       while (homophones.size() < translator_->max_homophones() &&
       |              ~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1748,10 +2335,15 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/script_translator.cc:719:5: note: in instantiation of function template specialization 'rime::ScriptTranslation::EnrollEntries<std::map<unsigned long, rime::DictEntryIterator>>' requested here
   719 |     EnrollEntries(same_start_pos, dict->Lookup(syllable_graph, x.first,
       |     ^
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/selector.cc:15:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/selector.h:12:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/processor.h:30:57: warning: unused parameter 'key_event' [-Wunused-parameter]
+   30 |   virtual ProcessResult ProcessKeyEvent(const KeyEvent& key_event) {
+      |                                                         ^
 5 warnings generated.
-[ 84%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/shape.cc.o
+[ 87%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/shape.cc.o
 24 warnings generated.
-[ 85%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/simplifier.cc.o
+[ 88%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/simplifier.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/shape.cc:10:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1771,7 +2363,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    30 |   virtual ProcessResult ProcessKeyEvent(const KeyEvent& key_event) {
       |                                                         ^
 5 warnings generated.
-[ 86%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/single_char_filter.cc.o
+[ 88%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/single_char_filter.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/simplifier.cc:15:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1794,7 +2386,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    85 |                                   CandidateList* candidates) {
       |                                                  ^
 6 warnings generated.
-[ 87%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/speller.cc.o
+[ 89%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/speller.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/single_char_filter.cc:10:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/single_char_filter.h:10:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/filter.h:31:42: warning: unused parameter 'segment' [-Wunused-parameter]
@@ -1839,7 +2431,7 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    61 |                                         CandidateList* candidates) {
       |                                                        ^
 8 warnings generated.
-[ 87%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/streaming_chord_processor.cc.o
+[ 90%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/streaming_chord_processor.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/speller.cc:13:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -1897,7 +2489,9 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
    29 |   virtual void Compose(Context* ctx) {}
       |                                 ^
 5 warnings generated.
-[ 88%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/switch_translator.cc.o
+[ 90%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/switch_translator.cc.o
+7 warnings generated.
+[ 91%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/table_translator.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/switch_translator.cc:13:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/switcher.h:11:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
@@ -1927,10 +2521,8 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/switch_translator.cc:267:56: warning: unused parameter 'segment' [-Wunused-parameter]
   267 |                                         const Segment& segment) {
       |                                                        ^
-7 warnings generated.
-[ 89%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/table_translator.cc.o
 8 warnings generated.
-[ 90%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/translator_commons.cc.o
+[ 92%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/translator_commons.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/table_translator.cc:16:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/engine.h:25:43: warning: unused parameter 'key_event' [-Wunused-parameter]
    25 |   virtual bool ProcessKey(const KeyEvent& key_event) { return false; }
@@ -2025,21 +2617,6 @@ In file included from /opt/homebrew/include/boost/regex/v5/regex.hpp:29:
 /opt/homebrew/include/boost/regex/v5/regex_workaround.hpp:76:22: warning: 'BOOST_REGEX_MSVC' is not defined, evaluates to 0 [-Wundef]
    76 | #if BOOST_WORKAROUND(BOOST_REGEX_MSVC, >= 1400) && defined(__STDC_WANT_SECURE_LIB__) && __STDC_WANT_SECURE_LIB__
       |                      ^
-In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.cc:13:
-In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:17:
-/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:64:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
-   64 |     return matching_code_size == 0 || matching_code_size == code.size();
-      |                                       ~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~
-/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:67:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
-   67 |     return matching_code_size != 0 && matching_code_size < code.size();
-      |                                       ~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
-In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.cc:13:
-/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:90:39: warning: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
-   90 |            entry_->matching_code_size == entry_->code.size();
-      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~
-/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:94:39: warning: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
-   94 |            entry_->matching_code_size < entry_->code.size();
-      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~~~~~~~~~
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/table_translator.cc:534:22: warning: comparison of integers of different signs: 'size_type' (aka 'unsigned long') and 'int' [-Wsign-compare]
   534 |   if (entries.size() < max_entries && !iter.exhausted()) {
       |       ~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
@@ -2058,17 +2635,32 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/table_translator.cc:537:27: warning: comparison of integers of different signs: 'size_type' (aka 'unsigned long') and 'int' [-Wsign-compare]
   537 |     while (entries.size() < max_entries && iter.Next()) {
       |            ~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.cc:13:
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:17:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:64:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
+   64 |     return matching_code_size == 0 || matching_code_size == code.size();
+      |                                       ~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:67:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
+   67 |     return matching_code_size != 0 && matching_code_size < code.size();
+      |                                       ~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
+In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.cc:13:
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:90:39: warning: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
+   90 |            entry_->matching_code_size == entry_->code.size();
+      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~
+/Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/translator_commons.h:94:39: warning: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
+   94 |            entry_->matching_code_size < entry_->code.size();
+      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~~~~~~~~~
 19 warnings generated.
-[ 91%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/uniquifier.cc.o
+[ 92%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/uniquifier.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/uniquifier.cc:10:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/uniquifier.h:10:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/filter.h:31:42: warning: unused parameter 'segment' [-Wunused-parameter]
    31 |   virtual bool AppliesToSegment(Segment* segment) { return true; }
       |                                          ^
 1 warning generated.
-[ 91%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/unity_table_encoder.cc.o
+[ 93%] Building CXX object src/CMakeFiles/rime-static.dir/rime/gear/unity_table_encoder.cc.o
 6 warnings generated.
-[ 92%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/compile_unit.cc.o
+[ 93%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/compile_unit.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/gear/unity_table_encoder.cc:9:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/user_dictionary.h:20:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:64:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
@@ -2104,6 +2696,8 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/algo/encoder.h:45:37: warning: unused parameter 'config' [-Wunused-parameter]
    45 |   virtual bool LoadSettings(Config* config) { return false; }
       |                                     ^
+5 warnings generated.
+[ 94%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/custom_settings.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/lever/compile_unit.cc:28:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/dictionary.h:13:
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/prism.h:13:
@@ -2119,12 +2713,10 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/dict/vocabulary.h:67:58: warning: comparison of integers of different signs: 'const int' and 'size_type' (aka 'unsigned long') [-Wsign-compare]
    67 |     return matching_code_size != 0 && matching_code_size < code.size();
       |                                       ~~~~~~~~~~~~~~~~~~ ^ ~~~~~~~~~~~
-5 warnings generated.
-[ 93%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/custom_settings.cc.o
 3 warnings generated.
-[ 94%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/customizer.cc.o
+[ 95%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/customizer.cc.o
 [ 95%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/deployment_tasks.cc.o
-[ 95%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/levers_module.cc.o
+[ 96%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/levers_module.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/lever/deployment_tasks.cc:24:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/lever/deployment_tasks.h:30:38: warning: unused parameter 'arg' [-Wunused-parameter]
    30 |   InstallationUpdate(TaskInitializer arg = TaskInitializer()) {}
@@ -2201,8 +2793,8 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   575 |     static RimeModule module = {0};                             \
       |                                  ^
 12 warnings generated.
+[ 97%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/levers_stdbool.cc.o
 11 warnings generated.
-[ 96%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/levers_stdbool.cc.o
 [ 97%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/switcher_settings.cc.o
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/lever/levers_stdbool.cc:3:
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/lever/levers_api_impl.h:243:49: warning: missing field 'custom_settings_init' initializer [-Wmissing-field-initializers]
@@ -2214,10 +2806,10 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime_api.h:575:34: note: expanded from macro 'RIME_REGISTER_CUSTOM_MODULE'
   575 |     static RimeModule module = {0};                             \
       |                                  ^
+2 warnings generated.
 /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/lever/switcher_settings.cc:44:49: warning: unused parameter 'hotkeys' [-Wunused-parameter]
    44 | bool SwitcherSettings::SetHotkeys(const string& hotkeys) {
       |                                                 ^
-2 warnings generated.
 [ 98%] Building CXX object src/CMakeFiles/rime-static.dir/rime/lever/user_dict_manager.cc.o
 1 warning generated.
 In file included from /Users/fang/Documents/Projects/best-input/build/librime-ios/librime/src/rime/lever/user_dict_manager.cc:10:
@@ -2238,12 +2830,57 @@ In file included from /Users/fang/Documents/Projects/best-input/build/librime-io
   150 | #if BOOST_MSVC
       |     ^
 3 warnings generated.
-[ 99%] Linking CXX static library ../lib/librime.a
-[ 99%] Built target rime-static
-[ 99%] Building CXX object plugins/librime-octagram/tools/CMakeFiles/build_grammar.dir/build_grammar.cc.o
-[100%] Linking CXX executable ../bin/build_grammar
-ld: library 'lua' not found
-clang++: error: linker command failed with exit code 1 (use -v to see invocation)
-make[2]: *** [plugins/librime-octagram/bin/build_grammar] Error 1
-make[1]: *** [plugins/librime-octagram/tools/CMakeFiles/build_grammar.dir/all] Error 2
-make: *** [all] Error 2
+[100%] Linking CXX static library ../lib/librime.a
+[100%] Built target rime-static
+libtool: warning same member name (gram_db.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/gram_db.cc.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(gram_db.cc.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (gram_encoding.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(gram_encoding.cc.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/gram_encoding.cc.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (grammar_module.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/grammar_module.cc.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(grammar_module.cc.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lapi.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lapi.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lapi.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (lauxlib-compat.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lib/lauxlib-compat.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lauxlib-compat.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lauxlib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lauxlib.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lauxlib.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (lbaselib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lbaselib.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lbaselib.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lcode.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lcode.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lcode.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lcorolib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lcorolib.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lcorolib.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lctype.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lctype.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lctype.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (ldblib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(ldblib.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ldblib.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (ldebug.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(ldebug.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ldebug.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (ldo.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(ldo.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ldo.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (ldump.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ldump.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(ldump.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lfunc.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lfunc.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lfunc.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lgc.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lgc.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lgc.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (linit.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/linit.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(linit.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (liolib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(liolib.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/liolib.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (llex.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/llex.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(llex.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lmathlib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lmathlib.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lmathlib.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lmem.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lmem.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lmem.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (loadlib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/loadlib.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(loadlib.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lobject.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lobject.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lobject.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (lopcodes.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lopcodes.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lopcodes.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (loslib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(loslib.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/loslib.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (lparser.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lparser.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lparser.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lstate.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lstate.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lstate.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lstring.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lstring.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lstring.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (lstrlib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lstrlib.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lstrlib.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (ltable.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ltable.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(ltable.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (ltablib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ltablib.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(ltablib.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (ltm.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(ltm.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/ltm.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (lua.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lib/lua.cc.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lua.cc.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lua_gears.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lua_gears.cc.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lua_gears.cc.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lundump.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lundump.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lundump.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lutf8lib-compat.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lutf8lib-compat.c.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/lib/lutf8lib-compat.c.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (lutf8lib.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lutf8lib.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lutf8lib.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lvm.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lvm.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lvm.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (lzio.c.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/thirdparty/lua5.4/lzio.c.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(lzio.c.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (modules.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/modules.cc.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(modules.cc.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (octagram.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(octagram.cc.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-octagram/CMakeFiles/rime-octagram-objs.dir/src/octagram.cc.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (opencc.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/opencc.cc.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(opencc.cc.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (opencc.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(opencc.cc.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(opencc.cc.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (script_translator.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(script_translator.cc.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(script_translator.cc.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (script_translator.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(script_translator.cc.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/script_translator.cc.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (table_translator.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(table_translator.cc.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/table_translator.cc.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (table_translator.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/table_translator.cc.o and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(table_translator.cc.o) due to use of basename, truncation and blank padding
+libtool: warning same member name (types.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(types.cc.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/types.cc.o (due to use of basename, truncation, blank padding or duplicate input files)
+libtool: warning same member name (types_ext.cc.o) in output file used for input files: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a(types_ext.cc.o) and: /Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/plugins/librime-lua/CMakeFiles/rime-lua-objs.dir/src/types_ext.cc.o (due to use of basename, truncation, blank padding or duplicate input files)
+插件对象已并入：46 个 .o
+== 完成 ==
+/Users/fang/Documents/Projects/best-input/build/librime-ios/build-librime/lib/librime.a

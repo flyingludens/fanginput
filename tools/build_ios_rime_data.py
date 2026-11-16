@@ -67,6 +67,22 @@ def main() -> None:
         elif p.is_file() and p.name.endswith((".userdb.zip", ".old")):
             p.unlink()
 
+    # 九键方案进 schema_list：键盘切九键时 select_schema 直接用
+    # （wanxiang_t9 复用 wanxiang 主词库，无需单独词典）
+    device_default = out / "default.yaml"
+    if device_default.exists():
+        lines = device_default.read_text(encoding="utf-8").splitlines()
+        out_lines = []
+        inserted = False
+        for line in lines:
+            out_lines.append(line)
+            if not inserted and line.strip().startswith("- schema: wanxiang"):
+                indent = line[: len(line) - len(line.lstrip())]
+                out_lines.append(f"{indent}- schema: wanxiang_t9")
+                inserted = True
+        device_default.write_text("\n".join(out_lines), encoding="utf-8")
+        print("schema_list 已加入 wanxiang_t9")
+
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     print(f"拷贝完成: {files} 个根文件 → {out}")
     print(f"数据目录总大小: {size / 1e6:.1f} MB")

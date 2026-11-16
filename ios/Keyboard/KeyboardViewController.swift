@@ -1,21 +1,22 @@
-/// iOS 键盘扩展入口 v2。
+/// iOS 键盘扩展入口 v4：输入层切到 librime（与 mac 端同一引擎）。
 ///
-/// 视觉与交互对齐系统键盘：键用 UIButton.Configuration（isHighlighted 自动换底色，
-/// 按压有视觉反馈），每次按键触发轻震动，空格键实时显示当前首选词。
-/// 布局两种：全键 QWERTY 与九键 T9（容器 App 设置页切换，keychain 共享）。
-/// 行内一律 fillEqually：键宽 = 行宽均分，没有跨视图比例约束（约束激活顺序
-/// 与共同祖先是上一版闪退的教训，能用均分就不用比例）。
+/// 交互模型与 mac/Sources/InputController.swift 完全同构：
+///   按键 → processKey(keysym) → flushCommit（取上屏）→ refresh（取候选/预编辑）。
+/// 未被 librime 消费的键回落到代理（原生删除/换行/字符）。
+/// 九键 = wanxiang_t9 方案（librime select_schema），全键 = wanxiang。
+/// 旧 Swift 引擎（PinyinEngine/Lexicon/Syllabary）已移除——用户明确要求与
+/// 电脑端一致；词库数据由 tools/build_ios_rime_data.py 从同一份活配置组装。
 import UIKit
 
 final class KeyboardViewController: UIInputViewController {
-    private let engine = PinyinEngine()
     private var settings = SharedSettings.load()
+    private let bridge = RimeBridge.shared()
 
-    private var composing = ""           // 全键=拼音字母；九键=数字
-    private var candidates: [Candidate] = []
+    private var candidates: [String] = []
     private var chineseMode = true
     private var shiftOn = false
-    private var symbolLayer = false      // 123 进入的符号层
+    private var symbolLayer = false
+    private var markedActive = false   // mac 端教训：只清自己设过的 marked text
     private let haptic = UIImpactFeedbackGenerator(style: .light)
 
     // MARK: - 视图
@@ -29,12 +30,12 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        engine.fuzzyEnabled = settings.fuzzyEnabled
         buildChrome()
         rebuildMainKeys()
-        Task.detached(priority: .userInitiated) { [engine] in
-            engine.loadLexicon()
-            await MainActor.run { [weak self] in self?.refresh() }
+        // librime 初始化 + 首启数据拷贝放后台；就绪前按键直插兜底
+        Task.detached(priority: .userInitiated) { [bridge] in
+            bridge.setup()
+            await MainActor.run { [weak self] in self?.syncEngineState(); self?.refresh() }
         }
     }
 
@@ -43,9 +44,18 @@ final class KeyboardViewController: UIInputViewController {
         let fresh = SharedSettings.load()
         let layoutChanged = fresh.t9Enabled != settings.t9Enabled
         settings = fresh
-        engine.fuzzyEnabled = settings.fuzzyEnabled
-        if layoutChanged { rebuildMainKeys() }
-        refresh()
+        if bridge.isReady() {
+            syncEngineState()
+            if layoutChanged { rebuildMainKeys() }
+            refresh()
+        }
+    }
+
+    /// 把设置同步进 librime 会话：模糊音、九键方案、中英
+    private func syncEngineState() {
+        bridge.setOption("fuzzy_enabled" as String, value: settings.fuzzyEnabled)
+        bridge.selectSchema(settings.t9Enabled ? "wanxiang_t9" : "wanxiang")
+        bridge.setOption("ascii_mode", value: !chineseMode)
     }
 
     // MARK: - 骨架（候选栏 + 主键区容器，主键区随布局重建）
@@ -60,18 +70,11 @@ final class KeyboardViewController: UIInputViewController {
         root.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(root)
 
-        // 候选栏：组合串 + 横向滚动候选
         let topBar = UIView()
         topBar.backgroundColor = .secondarySystemBackground
         topBar.layer.cornerRadius = 8
         topBar.translatesAutoresizingMaskIntoConstraints = false
-        topBar.heightAnchor.constraint(equalToConstant: 42).isActive = true   // 自身约束，随时激活都安全
-
-        mainStack = UIStackView()
-        mainStack.axis = .vertical
-        mainStack.spacing = 7
-        mainStack.distribution = .fillEqually
-        mainStack.translatesAutoresizingMaskIntoConstraints = false
+        topBar.heightAnchor.constraint(equalToConstant: 42).isActive = true
 
         compositionLabel.font = .monospacedSystemFont(ofSize: 15, weight: .medium)
         compositionLabel.textColor = .secondaryLabel
@@ -83,14 +86,20 @@ final class KeyboardViewController: UIInputViewController {
         candidateStack.spacing = 2
         candidateStack.translatesAutoresizingMaskIntoConstraints = false
 
-        // 1) 先把层级装配完：candidateStack → candidateScroll → topBar → root → view
+        // 1) 先装配层级，2) 再激活跨视图约束（共同祖先缺失会抛异常——两次闪退的教训）
         topBar.addSubview(compositionLabel)
         topBar.addSubview(candidateScroll)
         candidateScroll.addSubview(candidateStack)
         root.addArrangedSubview(topBar)
 
-        // 2) 层级齐了再统一激活跨视图约束——上次闪退教训的通用化：
-        //    共同祖先不存在时激活约束直接抛异常，与在哪个函数里无关
+        mainStack = UIStackView()
+        mainStack.axis = .vertical
+        mainStack.spacing = 7
+        mainStack.distribution = .fillEqually
+        mainStack.translatesAutoresizingMaskIntoConstraints = false
+        root.addArrangedSubview(mainStack)
+
+        // 2) 层级齐了再统一激活跨视图约束（两次闪退的教训）
         NSLayoutConstraint.activate([
             candidateStack.topAnchor.constraint(equalTo: candidateScroll.topAnchor),
             candidateStack.bottomAnchor.constraint(equalTo: candidateScroll.bottomAnchor),
@@ -104,7 +113,6 @@ final class KeyboardViewController: UIInputViewController {
             compositionLabel.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             candidateScroll.leadingAnchor.constraint(equalTo: compositionLabel.trailingAnchor, constant: 8),
         ])
-        root.addArrangedSubview(mainStack)
 
         NSLayoutConstraint.activate([
             root.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
@@ -115,7 +123,7 @@ final class KeyboardViewController: UIInputViewController {
         ])
     }
 
-    // MARK: - 主键区（全键 / 九键）
+    // MARK: - 主键区（全键 / 九键 / 符号层）
 
     private func rebuildMainKeys() {
         mainStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -133,8 +141,8 @@ final class KeyboardViewController: UIInputViewController {
         mainStack.addArrangedSubview(letterRow("qwertyuiop"))
         mainStack.addArrangedSubview(letterRow("asdfghjkl", inset: 16))
         mainStack.addArrangedSubview(letterRow("zxcvbnm",
-            leading: ("⇧", #selector(shiftTap), shiftStyle),
-            trailing: ("⌫", #selector(backspace), functionStyle)))
+            leading: ("⇧", #selector(shiftTap), .function),
+            trailing: ("⌫", #selector(backspace), .function)))
         mainStack.addArrangedSubview(systemBottomRow())
     }
 
@@ -203,8 +211,6 @@ final class KeyboardViewController: UIInputViewController {
         ]))
     }
 
-    private var shiftStyle: KeyStyle { .function }
-    private var functionStyle: KeyStyle { .function }
 
     private func letterRow(_ letters: String, inset: CGFloat = 0,
                            leading: (String, Selector, KeyStyle)? = nil,
@@ -246,18 +252,12 @@ final class KeyboardViewController: UIInputViewController {
 
     private enum KeyStyle { case letter, function, space }
 
-    private func buzz() {
-        guard settings.hapticsEnabled else { return }
-        haptic.impactOccurred()
-    }
-
     private func makeKey(title: String, sub: String?, style: KeyStyle, action: Selector) -> UIButton {
         var config = UIButton.Configuration.plain()
         config.title = title
         config.subtitle = sub
         let normal: UIColor = style == .function ? .tertiarySystemFill : .systemBackground
-        // 显式清掉默认背景：Configuration.plain 在新系统上自带玻璃/模糊层，
-        // 会把候选词糊住（2026-11-16「待选词被模糊一层遮住」的原因）
+        // 显式清掉默认背景：Configuration.plain 在新系统上自带玻璃/模糊层
         config.background = .clear()
         config.background.backgroundColor = normal
         config.titleAlignment = .center
@@ -294,42 +294,41 @@ final class KeyboardViewController: UIInputViewController {
         return button
     }
 
-    // MARK: - 按键动作
+    // MARK: - 按键动作（全部转 librime keysym，与 mac 端同构）
+
+    private func buzz() {
+        guard settings.hapticsEnabled else { return }
+        haptic.impactOccurred()
+    }
+
+    /// 发键给 librime：消费则取上屏/刷新；未消费返回 false 由调用方回落
+    @discardableResult
+    private func send(_ keysym: UInt16) -> Bool {
+        let consumed = bridge.processKey(keysym, modifiers: 0)
+        flushCommit()
+        refresh()
+        return consumed
+    }
 
     @objc private func letterTap(_ sender: UIButton) {
-        guard chineseMode, let ch = sender.accessibilityIdentifier, ch.count == 1,
+        guard let ch = sender.accessibilityIdentifier, ch.count == 1,
               ch.first?.isLetter == true, ch.first?.isASCII == true else { return }
-        composing.append(shiftOn ? ch.uppercased() : ch)
-        shiftOn = false
-        refresh()
-    }
-
-    @objc private func digitTap(_ sender: UIButton) {
-        guard chineseMode, let d = sender.accessibilityIdentifier, d.count == 1 else { return }
-        if d == "1" { textDocumentProxy.insertText("，"); return }
-        guard let scalar = d.unicodeScalars.first, scalar.value >= 0x32, scalar.value <= 0x39 else { return }
-        composing.append(d)
-        refresh()
-    }
-
-    @objc private func insertLiteral(_ sender: UIButton) {
         buzz()
-        if let text = sender.accessibilityIdentifier {
-            textDocumentProxy.insertText(text)
+        let keysym = (shiftOn && !chineseMode) ? (ch.uppercased().unicodeScalars.first!.value) : (ch.lowercased().unicodeScalars.first!.value)
+        shiftOn = false
+        if !send(UInt16(truncatingIfNeeded: keysym)), !chineseMode || !bridge.isReady() {
+            // 英文模式或引擎未就绪：字母直插兜底
+            textDocumentProxy.insertText(ch)
         }
     }
 
-    @objc private func toggle123() {
-        symbolLayer.toggle()
-        rebuildMainKeys()
-    }
-
-    /// 九键/全键切换：写回设置（App Group / 本地双写），键上按钮与设置页双向同步
-    @objc private func toggleLayout() {
-        settings.t9Enabled.toggle()
-        SharedSettings.save(settings)
-        symbolLayer = false
-        rebuildMainKeys()
+    @objc private func digitTap(_ sender: UIButton) {
+        guard let d = sender.accessibilityIdentifier, d.count == 1,
+              let scalar = d.unicodeScalars.first, scalar.value >= 0x32, scalar.value <= 0x39 else { return }
+        buzz()
+        if !send(UInt16(scalar.value)), chineseMode && settings.t9Enabled {
+            textDocumentProxy.insertText(d)   // 九键未就绪时数字直插兜底
+        }
     }
 
     @objc private func shiftTap() {
@@ -339,75 +338,86 @@ final class KeyboardViewController: UIInputViewController {
 
     @objc private func toggleMode() {
         chineseMode.toggle()
-        if !chineseMode { composing = ""; candidates = [] }
+        bridge.setOption("ascii_mode", value: !chineseMode)
         modeButton.setTitle(chineseMode ? "中" : "英", for: .normal)
         refresh()
     }
 
-    @objc private func insertComma() { textDocumentProxy.insertText(chineseMode ? "，" : ",") }
-    @objc private func insertPeriod() { textDocumentProxy.insertText(chineseMode ? "。" : ".") }
+    /// 九键/全键切换：切 librime 方案（wanxiang_t9 / wanxiang），设置同步持久化
+    @objc private func toggleLayout() {
+        settings.t9Enabled.toggle()
+        SharedSettings.save(settings)
+        symbolLayer = false
+        bridge.selectSchema(settings.t9Enabled ? "wanxiang_t9" : "wanxiang")
+        rebuildMainKeys()
+    }
+
+    @objc private func toggle123() {
+        symbolLayer.toggle()
+        rebuildMainKeys()
+    }
+
+    @objc private func insertLiteral(_ sender: UIButton) {
+        buzz()
+        if let text = sender.accessibilityIdentifier {
+            textDocumentProxy.insertText(text)
+        }
+    }
+
+    @objc private func insertComma() { send(0x2C) }
+    @objc private func insertPeriod() { send(0x2E) }
 
     @objc private func spaceKey() {
-        guard chineseMode else { textDocumentProxy.insertText(" "); return }
-        if let first = candidates.first {
-            commit(first)
-        } else {
+        buzz()
+        if !send(0x20) {
             textDocumentProxy.insertText(" ")
         }
     }
 
     @objc private func backspace() {
-        if chineseMode, !composing.isEmpty {
-            composing.removeLast()
-            refresh()
-        } else {
+        buzz()
+        if !send(0xFF08) {
             textDocumentProxy.deleteBackward()
         }
     }
 
     @objc private func returnKey() {
-        if chineseMode, !composing.isEmpty {
-            textDocumentProxy.insertText(composing)   // Rime 语义：回车 = 原文上屏
-            composing = ""
-            candidates = []
-            refresh()
-        } else {
+        buzz()
+        if !send(0xFF0D) {
             textDocumentProxy.insertText("\n")
         }
     }
 
-    // MARK: - 组合与上屏
+    // MARK: - 上屏与刷新
 
-    private func commit(_ candidate: Candidate) {
-        textDocumentProxy.insertText(candidate.word)
-        engine.learn(pinyin: candidate.pinyin, word: candidate.word)
-        composing = ""
-        candidates = []
-        refresh()
+    private func flushCommit() {
+        if let text = bridge.takeCommit(), !text.isEmpty {
+            textDocumentProxy.insertText(text)
+        }
     }
 
     private func refresh() {
-        if chineseMode {
-            candidates = engine.isReady
-                ? (settings.t9Enabled ? engine.candidatesT9(for: composing)
-                                      : engine.candidates(for: composing))
-                : []
-        } else {
+        let preedit = bridge.preedit()
+        if preedit.isEmpty {
+            if markedActive {
+                textDocumentProxy.unmarkText()
+                markedActive = false
+            }
             candidates = []
+        } else {
+            markedActive = true
+            candidates = bridge.candidates()
         }
-        compositionLabel.text = composing.isEmpty
-            ? (engine.isReady ? "" : "词库加载中…")
-            : composing
+        compositionLabel.text = bridge.isReady() ? preedit : "词库加载中…"
 
-        // 空格键显示首选词：不打断视线就能确认要上屏什么
         if let spaceButton {
-            spaceButton.configuration?.title = candidates.first?.word ?? "空格"
+            spaceButton.configuration?.title = candidates.first ?? "空格"
         }
 
         candidateStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (idx, cand) in candidates.enumerated() {
+        for (idx, word) in candidates.enumerated() {
             var config = UIButton.Configuration.plain()
-            config.title = cand.word
+            config.title = word
             config.cornerStyle = .medium
             config.background = .clear()
             config.background.backgroundColor = idx == 0 ? .secondarySystemBackground : .clear
@@ -420,8 +430,12 @@ final class KeyboardViewController: UIInputViewController {
             }
             let button = UIButton(configuration: config)
             button.addAction(UIAction { [weak self] _ in
-                self?.buzz()
-                self?.commit(cand)
+                guard let self else { return }
+                buzz()
+                if bridge.selectCandidate(onCurrentPage: idx) {
+                    flushCommit()
+                }
+                refresh()
             }, for: .touchUpInside)
             candidateStack.addArrangedSubview(button)
         }

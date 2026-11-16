@@ -43,10 +43,15 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yg.inputmethod.bestinput.keyboard
+        SWIFT_OBJC_BRIDGING_HEADER: Keyboard/Keyboard-Bridging-Header.h
+        HEADER_SEARCH_PATHS: "$(SRCROOT)/vendor"
+        LIBRARY_SEARCH_PATHS: "$(SRCROOT)/vendor"
+        OTHER_LDFLAGS: "$(inherited) -lrime -lopencc -lyaml-cpp -lleveldb -lmarisa -lz -licucore -lc++ -lsqlite3"
     sources:
       - path: Keyboard
       - path: Shared
-      - path: Resources
+      - path: Resources/rime-data
+        type: folder
         buildPhase: resources
     entitlements:
       path: Keyboard/BestInputKeyboard.entitlements

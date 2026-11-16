@@ -25,8 +25,8 @@ mkdir -p "$ROOT"
 rm -f "$LOG"
 exec > >(tee -a "$LOG") 2>&1
 
-IOS_FLAGS=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_MACOSX_BUNDLE=OFF)
 BOOST_INC="$(brew --prefix)/include"
+IOS_FLAGS=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_MACOSX_BUNDLE=OFF -DCMAKE_C_FLAGS=-DLUA_USE_IOS -DCMAKE_CXX_FLAGS="-I$BOOST_INC")
 
 clone() { # url dir —— github.com 的 archive 跳转会间歇 404/超时，直连 codeload 稳定
   if [ -d "$2" ] && [ -n "$(ls -A "$2" 2>/dev/null)" ]; then return 0; fi
@@ -87,19 +87,22 @@ cmake --build "$ROOT/build-opencc" -j "${JOBS:-2}"
 cmake --install "$ROOT/build-opencc" --prefix "$ROOT/prefix"
 
 echo "== 6/6 librime + 插件 =="
-# 插件源码放进 librime/plugins/，经 RIME_PLUGINS 传给 CMake
 mkdir -p "$ROOT/librime/plugins"
 for p in librime-lua librime-octagram; do
   rm -rf "$ROOT/librime/plugins/$p"
   cp -R "$ROOT/$p" "$ROOT/librime/plugins/$p"
 done
 
+# iOS 禁用 system()（Apple 明确标记不可用；宏改名会被 __DARWIN_ALIAS_C 反噬）：
+# 补丁 loslib——os_execute 返回失败，其余 os.* 不受影响
+sed -i '' 's/stat = system(cmd);/stat = -1; (void)cmd;/' \
+  "$ROOT/librime/plugins/librime-lua/thirdparty/lua5.4/loslib.c"
+
 # librime 的开关名是 BUILD_TEST（不是标准 BUILD_TESTING）；
 # 依赖的 Find 模块直接喂显式缓存变量（prefix 布局已验证），不做搜索猜测
 rm -rf "$ROOT/build-librime"
 cmake -S "$ROOT/librime" -B "$ROOT/build-librime" "${IOS_FLAGS[@]}" \
   -DBUILD_TEST=OFF -DENABLE_LOGGING=OFF \
-  -DCMAKE_CXX_FLAGS="-I$BOOST_INC" \
   -DLevelDb_INCLUDE_PATH="$ROOT/prefix/include" \
   -DLevelDb_LIBRARY="$ROOT/prefix/lib/libleveldb.a" \
   -DMarisa_INCLUDE_PATH="$ROOT/prefix/include" \
@@ -114,6 +117,12 @@ cmake -S "$ROOT/librime" -B "$ROOT/build-librime" "${IOS_FLAGS[@]}" \
 # 只编静态库本体（rime-static 会带上两个插件的 obj）；octagram 的
 # build_grammar 工具是 mac 端生成语法数据用的，在 iOS 上链接必挂且不需要
 cmake --build "$ROOT/build-librime" --target rime-static -j "${JOBS:-2}"
+
+# 插件对象并入 librime.a（librime 的静态目标不自动链接插件 obj 库，
+# lua/octagram 符号会全部变未定义引用）。同名成员是同源编译，无害。
+OBJS=$(find "$ROOT/build-librime/plugins" -name "*.o" | tr '\n' ' ')
+libtool -static -o "$ROOT/build-librime/lib/librime.a" "$ROOT/build-librime/lib/librime.a" $OBJS
+echo "插件对象已并入：$(find "$ROOT/build-librime/plugins" -name '*.o' | wc -l | tr -d ' ') 个 .o"
 
 echo "== 完成 =="
 find "$ROOT/build-librime" -name "*.a" | head -5
