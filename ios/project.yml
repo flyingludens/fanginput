@@ -51,4 +51,9 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            # 不声明它，宿主 App 会在键盘弹出时死于
+            # TIGetDefaultDictationLanguagesForKeyboardLanguage(nil)：
+            # 「setObject:forKey: key cannot be nil」——2026-11-16 闪退事故根因
+            PrimaryLanguage: zh-Hans
         RequestsOpenAccess: false
