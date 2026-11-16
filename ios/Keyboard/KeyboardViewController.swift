@@ -94,8 +94,10 @@ final class KeyboardViewController: UIInputViewController {
         bottom.addArrangedSubview(modeButton)
         bottom.addArrangedSubview(makeKey("，", width: nil, action: #selector(insertComma), style: .letter))
         let space = makeKey("空格", width: nil, action: #selector(spaceKey), style: .letter)
-        space.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.35).isActive = true
         bottom.addArrangedSubview(space)
+        // 先入层级再激活跨视图约束：space 与 bottom 没有共同祖先时激活会抛异常
+        // （2026-11-16 闪退：顺序反了，每次切键盘 viewDidLoad 必崩）
+        space.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.35).isActive = true
         bottom.addArrangedSubview(makeKey("。", width: nil, action: #selector(insertPeriod), style: .letter))
         bottom.addArrangedSubview(makeKey("⌫", width: nil, action: #selector(backspace), style: .function))
         bottom.addArrangedSubview(makeKey("回车", width: nil, action: #selector(returnKey), style: .function))
