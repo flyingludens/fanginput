@@ -220,6 +220,22 @@ enum RimeConfig {
     }
 }
 
+/// 分组卡片的底：不画边框，用一块比窗口背景略亮的圆角面把一组行包起来
+/// （边框线条在深色下很脏，系统设置也不用）。
+private final class Card: NSView {
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(white: 0.19, alpha: 1)
+                : NSColor.white
+        }.cgColor
+        layer?.cornerRadius = 10
+        layer?.cornerCurve = .continuous
+    }
+}
+
 /// 设置窗口：把 Rime 里常用的开关摆出来，改完自动重新部署。
 @MainActor
 final class SettingsWindow: NSObject {
@@ -233,118 +249,199 @@ final class SettingsWindow: NSObject {
             w.makeKeyAndOrderFront(nil)
             return
         }
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 436, height: 470),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 460),
                          styleMask: [.titled, .closable],
                          backing: .buffered, defer: false)
         w.title = "小方输入法 设置"
-        w.center()
         w.contentView = build()
+        // 高度跟着内容走，别在下面留一大片空白
+        w.setContentSize(w.contentView?.fittingSize ?? NSSize(width: 440, height: 460))
+        w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
     }
+
+    /// 内容宽度：卡片一行到底，窗口两侧各留 20
+    private let contentWidth: CGFloat = 400
 
     private func build() -> NSView {
         let outer = NSStackView()
         outer.orientation = .vertical
         outer.alignment = .leading
-        outer.spacing = 12
-        outer.edgeInsets = NSEdgeInsets(top: 16, left: 18, bottom: 16, right: 18)
+        outer.spacing = 14
 
-        let title = NSTextField(labelWithString: "小方输入法")
-        title.font = .systemFont(ofSize: 15, weight: .semibold)
-        outer.addArrangedSubview(title)
+        let title = withLabel("小方输入法", size: 20, weight: .semibold, color: .labelColor)
+        let subtitle = withLabel("librime 1.17 · 万象词库", size: 12, weight: .regular,
+                                 color: .secondaryLabelColor)
+        let head = NSStackView(views: [title, subtitle])
+        head.orientation = .vertical
+        head.alignment = .leading
+        head.spacing = 2
+        outer.addArrangedSubview(head)
+        outer.setCustomSpacing(18, after: head)
 
-        let subtitle = NSTextField(labelWithString: "引擎 librime 1.17 · 方案 wanxiang · 语法模型 wanxiang-lts-zh-hans")
-        subtitle.font = .systemFont(ofSize: 10)
-        subtitle.textColor = .secondaryLabelColor
-        outer.addArrangedSubview(subtitle)
-
-        // 候选只有一套布局，不设开关：一页 6 个 = 一行，数字键的用途固定下来，
-        // 用户不用在「多一页候选」和「能打声调」之间做取舍。
-        outer.addArrangedSubview(group("候选", rows: [
-            noteRow("一页 6 个候选：数字 1–6 选当前行，7 / 8 / 9 / 0 打声调（¹ ² ³ ⁴）。\n按 [ ] 展开成 4 行 24 个，↑ ↓ 或 [ ] 换行。"),
+        outer.addArrangedSubview(section("候选", rows: [
+            infoRow("一页候选", value: "6 个"),
+            infoRow("数字选词", value: "1–6 · 只选当前行"),
+            infoRow("声调", value: "7 / 8 / 9 / 0"),
+            infoRow("展开", value: "[ ] · 4 行 24 个"),
         ]))
 
-        outer.addArrangedSubview(group("词库", rows: [
-            buttonRow("导入词库…", action: #selector(importDict)),
-            noteRow("支持 .dict.yaml 与纯文本（每行：词 Tab 拼音 Tab 权重，拼音可留空）"),
+        outer.addArrangedSubview(section("词库", rows: [
+            actionRow("导入词库…", action: #selector(importDict)),
+        ], note: "支持 .dict.yaml 与纯文本：词 Tab 拼音 Tab 权重（拼音可留空）"))
+
+        outer.addArrangedSubview(section("维护", rows: [
+            actionRow("打开配置目录", action: #selector(openConfig)),
+            actionRow("打开日志", action: #selector(openLog)),
+            actionRow("重新部署", action: #selector(redeployNow)),
+            actionRow("重启输入法", action: #selector(restart)),
         ]))
 
-        outer.addArrangedSubview(group("维护", rows: [
-            buttonRow("打开配置目录", action: #selector(openConfig)),
-            buttonRow("打开日志", action: #selector(openLog)),
-            buttonRow("重新部署", action: #selector(redeployNow)),
-            buttonRow("重启输入法", action: #selector(restart)),
-        ]))
-
-        statusLabel.font = .systemFont(ofSize: 10)
+        statusLabel.font = .systemFont(ofSize: 11)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byTruncatingTail
+        statusLabel.isHidden = true
         outer.addArrangedSubview(statusLabel)
-        return outer
-    }
+        statusLabel.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
 
-    /// 一组设置：标题 + 内容，边框用 NSBox 画，跟系统设置的「分组」一致
-    private func group(_ title: String, rows: [NSView]) -> NSView {
-        let box = NSBox()
-        box.boxType = .custom
-        box.borderType = .lineBorder
-        box.borderColor = .separatorColor
-        box.cornerRadius = 6
-        box.fillColor = .clear
-        box.titlePosition = .atTop
-        box.title = title
-        box.titleFont = .systemFont(ofSize: 11, weight: .medium)
-
-        let stack = NSStackView(views: rows)
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        box.contentView?.addSubview(stack)
-        if let content = box.contentView {
-            NSLayoutConstraint.activate([
-                stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-                stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-                stack.topAnchor.constraint(equalTo: content.topAnchor),
-                stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            ])
-        }
-        box.translatesAutoresizingMaskIntoConstraints = false
-        box.widthAnchor.constraint(equalToConstant: 400).isActive = true
+        let box = NSView()
+        outer.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(outer)
+        NSLayoutConstraint.activate([
+            outer.topAnchor.constraint(equalTo: box.topAnchor, constant: 22),
+            outer.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 20),
+            outer.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -20),
+            outer.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -18),
+        ])
         return box
     }
 
-    private func checkboxRow(_ title: String, note: String,
-                             action: Selector, on: Bool) -> NSView {
+    /// 一组设置：小标题在外，内容在一块圆角卡片里，行之间用细线分隔
+    private func section(_ title: String, rows: [NSView], note: String? = nil) -> NSView {
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 2
-        let box = NSButton(checkboxWithTitle: title, target: self, action: action)
-        box.state = on ? .on : .off
-        stack.addArrangedSubview(box)
-        stack.addArrangedSubview(noteRow(note))
+        stack.spacing = 5
+
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 11, weight: .semibold)
+        label.textColor = .secondaryLabelColor
+        label.alignment = .left
+        stack.addArrangedSubview(label)
+
+        let card = Card()
+        card.translatesAutoresizingMaskIntoConstraints = false
+        let inner = NSStackView()
+        inner.orientation = .vertical
+        inner.alignment = .leading
+        inner.spacing = 0
+        inner.translatesAutoresizingMaskIntoConstraints = false
+        for (i, row) in rows.enumerated() {
+            if i > 0 {
+                let sep = separator()
+                inner.addArrangedSubview(sep)
+                sep.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
+            }
+            inner.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
+        }
+        card.addSubview(inner)
+        NSLayoutConstraint.activate([
+            card.widthAnchor.constraint(equalToConstant: contentWidth),
+            inner.topAnchor.constraint(equalTo: card.topAnchor, constant: 8),
+            inner.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -8),
+            inner.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+            inner.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+        ])
+        stack.addArrangedSubview(card)
+
+        if let note {
+            let n = NSTextField(wrappingLabelWithString: note)
+            n.font = .systemFont(ofSize: 11)
+            n.textColor = .secondaryLabelColor
+            n.alignment = .left
+            n.preferredMaxLayoutWidth = contentWidth
+            stack.setCustomSpacing(6, after: card)
+            stack.addArrangedSubview(n)
+            n.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
+        }
         return stack
     }
 
-    private func buttonRow(_ title: String, action: Selector) -> NSView {
-        let b = NSButton(title: title, target: self, action: action)
-        b.bezelStyle = .rounded
-        b.controlSize = .regular
-        return b
+    private func separator() -> NSView {
+        let holder = NSView()
+        holder.translatesAutoresizingMaskIntoConstraints = false
+        let line = NSBox()
+        line.boxType = .separator
+        line.translatesAutoresizingMaskIntoConstraints = false
+        holder.addSubview(line)
+        NSLayoutConstraint.activate([
+            holder.heightAnchor.constraint(equalToConstant: 1),
+            line.heightAnchor.constraint(equalToConstant: 1),
+            line.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 14),
+            line.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -14),
+            line.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+        ])
+        return holder
     }
 
-    private func noteRow(_ text: String) -> NSView {
-        let label = NSTextField(labelWithString: text)
-        label.font = .systemFont(ofSize: 10)
-        label.textColor = .secondaryLabelColor
-        label.lineBreakMode = .byWordWrapping
-        label.preferredMaxLayoutWidth = 360
-        return label
+    /// 只显示信息的行：左边名字，右边浅色值，整行同高
+    private func infoRow(_ title: String, value: String) -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        let name = NSTextField(labelWithString: title)
+        name.font = .systemFont(ofSize: 13)
+        name.alignment = .left
+        let val = NSTextField(labelWithString: value)
+        val.font = .systemFont(ofSize: 12)
+        val.textColor = .secondaryLabelColor
+        val.alignment = .right
+        name.translatesAutoresizingMaskIntoConstraints = false
+        val.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(name)
+        row.addSubview(val)
+        NSLayoutConstraint.activate([
+            row.heightAnchor.constraint(equalToConstant: 34),
+            name.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 14),
+            name.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            val.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -14),
+            val.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            val.leadingAnchor.constraint(greaterThanOrEqualTo: name.trailingAnchor, constant: 8),
+        ])
+        return row
     }
 
+    /// 可点的行：整行都能点，不用一堆小按钮
+    private func actionRow(_ title: String, action: Selector) -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        let button = NSButton(title: title, target: self, action: action)
+        button.isBordered = false
+        button.alignment = .left
+        button.font = .systemFont(ofSize: 13)
+        button.contentTintColor = .labelColor
+        // 整行宽的按钮会画出键盘焦点环，看着像个输入框
+        button.focusRingType = .none
+        button.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(button)
+        NSLayoutConstraint.activate([
+            row.heightAnchor.constraint(equalToConstant: 36),
+            button.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 12),
+            button.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -10),
+            button.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+        ])
+        return row
+    }
+
+    private func withLabel(_ text: String, size: CGFloat, weight: NSFont.Weight,
+                           color: NSColor) -> NSTextField {
+        let l = NSTextField(labelWithString: text)
+        l.font = .systemFont(ofSize: size, weight: weight)
+        l.textColor = color
+        l.alignment = .left
+        return l
+    }
 
 
     @objc private func importDict() {
@@ -375,6 +472,7 @@ final class SettingsWindow: NSObject {
     }
 
     private func deploy() {
+        statusLabel.isHidden = false
         statusLabel.stringValue = "正在重新部署…"
         RimeConfig.redeploy { [weak self] message in
             self?.statusLabel.stringValue = message
