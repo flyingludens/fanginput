@@ -6,8 +6,12 @@ import Cocoa
 /// 不另造一份 JSON 副本，否则两边会分叉。改完调 rime_deployer 重新编译。
 enum RimeConfig {
     static let dir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Rime")
-    static var schema: URL { dir.appendingPathComponent("rime_ice.schema.yaml") }
     static var defaults: URL { dir.appendingPathComponent("default.yaml") }
+
+    struct ImportError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
 
     static func read(_ url: URL) -> String {
         (try? String(contentsOf: url, encoding: .utf8)) ?? ""
@@ -17,28 +21,16 @@ enum RimeConfig {
         try? text.write(to: url, atomically: true, encoding: .utf8)
     }
 
-    /// 把形如 `- derive/^([zcs])h/$1/` 的行打开或注释掉
-    static func setLine(_ marker: String, enabled: Bool, in url: URL) {
-        var lines = read(url).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        for (i, line) in lines.enumerated() {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            let bare = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces) : trimmed
-            guard bare.contains(marker) else { continue }
-            let indent = String(line.prefix { $0 == " " })
-            if enabled {
-                lines[i] = indent + bare
-            } else {
-                lines[i] = indent + "# " + bare
-            }
+    /// 在一段 yaml 文本里取第一个未注释的 `key: value` 的 value（截到空白为止）。
+    private static func value(after key: String, in text: String) -> String? {
+        for raw in text.split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard !line.hasPrefix("#"), line.contains(key) else { continue }
+            let rest = line.split(separator: ":", maxSplits: 1).last?
+                .trimmingCharacters(in: .whitespaces) ?? ""
+            return rest.split(separator: " ").first.map(String.init)
         }
-        write(lines.joined(separator: "\n"), to: url)
-    }
-
-    static func isLineEnabled(_ marker: String, in url: URL) -> Bool {
-        read(url).split(separator: "\n").contains { line in
-            let t = line.trimmingCharacters(in: .whitespaces)
-            return !t.hasPrefix("#") && t.contains(marker)
-        }
+        return nil
     }
 
     /// 候选窗一行的列数，`pageSize` 必须是它的整数倍，否则界面画的行数和引擎一页不一样
@@ -106,14 +98,49 @@ enum RimeConfig {
         try FileManager.default.createDirectory(at: userDictDir, withIntermediateDirectories: true)
 
         let body: String
-        if raw.contains("\nname:") || raw.hasPrefix("name:") || raw.contains("\n---") {
+        if looksLikeRimeDict(raw) {
             body = raw                      // 已经是 Rime 词库
         } else {
             body = convertPlainText(raw, name: base)
         }
         try body.write(to: target, atomically: true, encoding: .utf8)
-        attachToImportTables(name)
+
+        // 挂进「活的」词典：跟随 default.yaml schema_list 的第一个方案。
+        // 挂错文件部署会成功、导入却永远不生效——曾挂在 rime_ice.dict.yaml 上
+        // 而实际跑 wanxiang，导入静默无效（2026-11-16 审查发现）。
+        let dictURL = try activeDictYaml()
+        guard attachToImportTables(name, in: dictURL) else {
+            throw ImportError(message: "词库已写入 \(target.path)，但 \(dictURL.lastPathComponent) 里没有可挂接的 import_tables 段")
+        }
         return name
+    }
+
+    /// 判据：文件头附近出现 `name:` 头字段才算 Rime 词库。纯文本可能含 "---"
+    /// 分隔线，旧的 contains("\n---") 判据会把纯文本原样写成残缺 dict.yaml，
+    /// 部署直接失败。
+    private static func looksLikeRimeDict(_ raw: String) -> Bool {
+        raw.split(separator: "\n", omittingEmptySubsequences: false)
+            .prefix(30)
+            .contains { $0.trimmingCharacters(in: .whitespaces).hasPrefix("name:") }
+    }
+
+    /// 活方案 = default.yaml schema_list 第一个未注释项；
+    /// 其词典名取 schema 里的 translator/dictionary，取不到就退回 <方案>.dict.yaml。
+    static func activeDictYaml() throws -> URL {
+        guard let schema = value(after: "- schema:", in: read(defaults)) else {
+            throw ImportError(message: "default.yaml 里找不到 schema_list，无法确定活方案；请先安装方案配置")
+        }
+        var names: [String] = []
+        if let dictName = value(after: "dictionary:", in: read(dir.appendingPathComponent(schema + ".schema.yaml"))),
+           !dictName.isEmpty {
+            names.append(dictName + ".dict.yaml")
+        }
+        names.append(schema + ".dict.yaml")
+        for n in names {
+            let url = dir.appendingPathComponent(n)
+            if FileManager.default.fileExists(atPath: url.path) { return url }
+        }
+        throw ImportError(message: "方案 \(schema) 的词典文件找不到（试过：\(names.joined(separator: "、"))）")
     }
 
     /// 纯文本 → dict.yaml。接受 Tab / 空格 / 逗号分隔，缺拼音就交给 Rime 自动注音。
@@ -143,12 +170,13 @@ enum RimeConfig {
         """ + rows.joined(separator: "\n") + "\n"
     }
 
-    /// 把 user_dicts/xxx 挂进 rime_ice.dict.yaml 的 import_tables（幂等）
-    private static func attachToImportTables(_ name: String) {
-        let url = dir.appendingPathComponent("rime_ice.dict.yaml")
-        var lines = read(url).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        guard !lines.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("- \(name)") }) else { return }
-        guard let idx = lines.firstIndex(where: { $0.contains("import_tables:") }) else { return }
+    /// 把 user_dicts/xxx 挂进指定词典的 import_tables（幂等）。返回是否挂上：
+    /// 文件缺失或没有 import_tables 段都算失败，让调用方把话说明白，不再静默。
+    @discardableResult
+    private static func attachToImportTables(_ name: String, in dictURL: URL) -> Bool {
+        var lines = read(dictURL).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        guard !lines.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("- \(name)") }) else { return true }
+        guard let idx = lines.firstIndex(where: { $0.contains("import_tables:") }) else { return false }
         // 插在 import_tables 段的末尾，保持缩进
         var insertAt = idx + 1
         while insertAt < lines.count,
@@ -156,19 +184,30 @@ enum RimeConfig {
             insertAt += 1
         }
         lines.insert("  - \(name)     # 导入的扩展词库", at: insertAt)
-        write(lines.joined(separator: "\n"), to: url)
+        write(lines.joined(separator: "\n"), to: dictURL)
+        return true
     }
 
     /// 重新部署：编译词典、重载配置。耗时几秒到几十秒。
     static func redeploy(completion: @escaping (String) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
+            // 输入法进程的 PATH 不含 brew 前缀；写死一个路径又跨机器脆弱，
+            // 把两个常见前缀都试一遍，都没有就把话说明白。
+            let deployer = ["/opt/homebrew/bin/rime_deployer", "/usr/local/bin/rime_deployer"]
+                .first { FileManager.default.fileExists(atPath: $0) }
+            guard let deployer else {
+                DispatchQueue.main.async {
+                    completion("找不到 rime_deployer：先 brew install librime，再回来重新部署")
+                }
+                return
+            }
             let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/rime_deployer")
+            p.executableURL = URL(fileURLWithPath: deployer)
             p.arguments = ["--build", dir.path, dir.path]
             let pipe = Pipe()
             p.standardOutput = pipe
             p.standardError = pipe
-            var message = "部署完成"
+            var message = "部署完成（运行中的会话要等输入法重启才换上新配置）"
             do {
                 try p.run()
                 p.waitUntilExit()
@@ -309,26 +348,6 @@ final class SettingsWindow: NSObject {
         label.lineBreakMode = .byWordWrapping
         label.preferredMaxLayoutWidth = 360
         return label
-    }
-
-    private func section(_ text: String) -> NSView {
-        let label = NSTextField(labelWithString: text)
-        label.font = .boldSystemFont(ofSize: 11)
-        label.textColor = .secondaryLabelColor
-        return label
-    }
-
-    private func check(_ title: String, marker: String, url: URL) -> NSView {
-        let box = NSButton(checkboxWithTitle: title, target: self, action: #selector(toggle(_:)))
-        box.state = RimeConfig.isLineEnabled(marker, in: url) ? .on : .off
-        box.identifier = NSUserInterfaceItemIdentifier(marker)
-        return box
-    }
-
-    @objc private func toggle(_ sender: NSButton) {
-        guard let marker = sender.identifier?.rawValue else { return }
-        RimeConfig.setLine(marker, enabled: sender.state == .on, in: RimeConfig.schema)
-        deploy()
     }
 
     @objc private func toggleTone(_ sender: NSButton) {

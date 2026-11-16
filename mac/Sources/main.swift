@@ -92,8 +92,10 @@ if let i = CommandLine.arguments.firstIndex(of: "--rime-test") {
         _ = RimeBridge.shared().processKey(0xFF08, modifiers: 0)
     }
     print("after backspaces → preedit:[\(RimeBridge.shared().preedit())] cands:\(RimeBridge.shared().candidates().count) hasComposition:\(RimeBridge.shared().hasComposition())")
-    _ = RimeBridge.shared().processKey(0x20, modifiers: 0)
-    print("commit:", RimeBridge.shared().takeCommit() ?? "nil")
+    // 不提交：--rime-test 是探针，commit 会写进真实用户词典（用户的学习状态）。
+    // 清空组合串结束，保证探针无副作用。
+    RimeBridge.shared().clearComposition()
+    print("after clear → preedit:[\(RimeBridge.shared().preedit())]")
     fflush(stdout)
     // librime 的全局 Service 在 exit 时析构会崩（Filter 的 shared_ptr 重复释放）
     _exit(0)

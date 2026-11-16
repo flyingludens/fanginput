@@ -163,6 +163,7 @@ final class BestInputController: IMKInputController {
 
     private func flushCommit() {
         if let text = RimeBridge.shared().takeCommit(), !text.isEmpty {
+            Log.write("commit: \(text)")
             client?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         }
     }
@@ -182,7 +183,10 @@ final class BestInputController: IMKInputController {
                               replacementRange: NSRange(location: NSNotFound, length: 0))
         candidates = RimeBridge.shared().candidates()
         updatePanel()
-        Log.write("query: preedit=\(preedit) n=\(candidates.count) top=\(candidates.prefix(5))")
+        // 按键级明细含用户输入原文，默认关（隐私）；抓现场时 BESTINPUT_DEBUG=1
+        if Log.verbose {
+            Log.write("query: preedit=\(preedit) n=\(candidates.count) top=\(candidates.prefix(5))")
+        }
     }
 
     private func moveWithinRow(_ delta: Int) -> Bool {
@@ -195,7 +199,9 @@ final class BestInputController: IMKInputController {
     }
 
     private func moveHighlight(_ delta: Int) -> Bool {
-        guard !candidates.isEmpty else { return true }
+        // 没有候选时放行（返回 false）：方向键是系统级导航键，不能因为
+        // 没有组合串就被输入法吃掉。与 forward() 里 [ ] 的守卫同一语义。
+        guard !candidates.isEmpty else { return false }
         // 第一次按 [ ] 是展开整个面板，之后才是行间移动
         if !expanded {
             expanded = true

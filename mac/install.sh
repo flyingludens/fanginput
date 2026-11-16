@@ -13,6 +13,17 @@ rm -rf "$DEST/BestInput.app"
 cp -R build/BestInput.app "$DEST/"
 xattr -cr "$DEST/BestInput.app"
 
+# 引擎数据检查：librime 需要一套方案配置才会出候选（本项目按万象布局开发），
+# 配置不随本仓库分发。缺它时：装完能注册、能切换，但打不出中文——先把话说明白。
+if [ ! -f "$HOME/Library/Rime/default.yaml" ]; then
+  cat <<'EOF'
+
+警告：~/Library/Rime 里没有 default.yaml。
+librime 需要一套方案配置（本项目按「万象」的布局开发与测试）才会出候选。
+没有它，装完能注册、能切换，但打不出中文。装好方案后再跑一次 ./install.sh。
+EOF
+fi
+
 BIN="$DEST/BestInput.app/Contents/MacOS/BestInput"
 "$BIN" --register
 set +e
