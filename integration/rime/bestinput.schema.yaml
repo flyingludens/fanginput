@@ -1,0 +1,15 @@
+# 接进现有方案的最小改动：把插件挂到 filters 流水线末尾。
+# 放在 uniquifier 之后，这样重排的是「已经合并同形候选」的最终列表。
+
+patch:
+  engine/filters/@after last:
+    - bestinput_ranker
+
+  # 学习强度三档：保守 / 标准 / 激进。对应 docs/04-原型设计.md §5 的设置项。
+  bestinput:
+    switch_margin: 0.40      # 换位阈值：越大越稳，越小越跟手
+    alpha: 3.0               # 先验强度（等效上屏次数）
+    tau_days: 21             # 慢层时间常数
+    w_fast: 0.45             # 快层权重
+    use_context: true
+    scope_by_app: true       # 按前端传入的 client/app_id 分区

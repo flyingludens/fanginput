@@ -1,0 +1,265 @@
+import Cocoa
+
+/// 候选窗。模仿系统拼音：一列多行，一行一个候选，当前行高亮。
+///
+/// 没用 IMKCandidates：它的三种面板都是固定 9 行/5 列网格，做不了「行间切换 + 高亮」。
+final class CandidatePanel: NSPanel {
+    /// 展开后视口显示几行：声调键关（一页 24 个）时 4 行，开（一页 6 个）时 1 行。
+    /// 由模式决定而不是去读 yaml 里的数字，yaml 里若是残留的旧值就会画出不对的行数。
+    private var visibleRows: CGFloat {
+        RimeConfig.toneKeysEnabled ? 1 : CGFloat(RimeConfig.rowsPerPage)
+    }
+    /// 提示条：独立的小窗口，浮在候选框上方，不属于候选框内部
+    private let hintPanel = NSPanel(contentRect: .zero,
+                                    styleMask: [.borderless, .nonactivatingPanel],
+                                    backing: .buffered, defer: false)
+    private let hintLabel = NSTextField(labelWithString: "")
+    private let effect = NSVisualEffectView()
+    private let scrollView = NSScrollView()
+    private let stack = NSStackView()
+    private var rows: [NSButton] = []
+    /// 每行几个候选（网格列数）
+    var columns = 6
+    /// 展开状态：收起时只显示一行，按 [ ] 才展开成多行网格
+    private(set) var expanded = false
+    private(set) var highlighted = 0
+    private var currentHint = ""
+    /// 每行候选的正文，重建高亮时要用
+    private var rowTexts: [String] = []
+    private var items: [(index: Int, word: String)] = []
+    var onPick: ((Int) -> Void)?
+
+    init() {
+        super.init(contentRect: .zero,
+                   styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered,
+                   defer: false)
+        level = .popUpMenu
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        hidesOnDeactivate = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        isMovable = false
+
+        effect.material = .hudWindow
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.cornerRadius = 7
+        effect.layer?.masksToBounds = true
+
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 4
+        stack.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+        // 展开后内容可能超过一屏：用滚动视图兜住，视口固定 4 行高
+        scrollView.drawsBackground = false
+        // 纵向滚动条常显；横向不要（内容宽度是算好的，不会溢出）
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = false
+        scrollView.scrollerStyle = .legacy
+        scrollView.horizontalScrollElasticity = .none
+        scrollView.verticalScrollElasticity = .automatic
+        scrollView.documentView = stack
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        effect.addSubview(scrollView)
+        let pad: CGFloat = 6
+        NSLayoutConstraint.activate([
+            scrollView.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: pad),
+            scrollView.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -pad),
+            scrollView.topAnchor.constraint(equalTo: effect.topAnchor, constant: pad),
+            scrollView.bottomAnchor.constraint(equalTo: effect.bottomAnchor, constant: -pad),
+        ])
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let clip = scrollView.contentView
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
+            stack.topAnchor.constraint(equalTo: clip.topAnchor),
+            stack.widthAnchor.constraint(equalTo: clip.widthAnchor),
+        ])
+        contentView = effect
+
+        hintPanel.level = .popUpMenu
+        hintPanel.isOpaque = false
+        hintPanel.backgroundColor = .clear
+        hintPanel.hasShadow = false
+        hintPanel.hidesOnDeactivate = false
+        hintPanel.ignoresMouseEvents = true
+        hintPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        hintLabel.font = .systemFont(ofSize: 10)
+        hintLabel.textColor = .secondaryLabelColor
+        hintPanel.contentView = hintLabel
+    }
+
+    func show(items: [(index: Int, word: String)], hint: String, near caret: NSRect,
+              expanded: Bool, hasMore: Bool) {
+        self.items = items
+        self.expanded = expanded
+        self.currentHint = hint
+
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        rows.removeAll()
+        rowTexts.removeAll()
+
+        // 收起画一行；展开画全部候选，超出视口靠滚动
+        let limit = expanded ? items.count : min(columns, items.count)
+        let font = NSFont.systemFont(ofSize: 17)
+
+        // 等宽列：先量出每一列里最宽的「序号 + 词」，整列按它定宽，上下行才对得齐
+        var columnWidths = [CGFloat](repeating: 0, count: columns)
+        for n in 0 ..< limit {
+            let column = n % columns
+            let smallFont = NSFont.systemFont(ofSize: 10)
+            let numberPart = "\(column + 1) "
+            let w = (numberPart as NSString).size(withAttributes: [.font: smallFont]).width
+                + (items[n].word as NSString).size(withAttributes: [.font: font]).width + 16
+            columnWidths[column] = max(columnWidths[column], w)
+        }
+        // 分割线宽度 = 一行候选的总宽（含列间距），不额外撑宽面板
+        let contentWidth = columnWidths.reduce(0, +) + CGFloat(max(0, columns - 1)) * 8
+        var start = 0
+        while start < limit {
+            let end = min(start + columns, limit)
+            let line = NSStackView()
+            line.orientation = .horizontal
+            line.spacing = 4
+            for n in start ..< end {
+                let item = items[n]
+                let column = n % columns
+                let row = NSButton(title: "", target: self, action: #selector(pick(_:)))
+                row.tag = n
+                row.isBordered = false
+                row.bezelStyle = .inline
+                row.alignment = expanded ? .left : .center
+                row.font = font
+                row.contentTintColor = .labelColor
+                row.wantsLayer = true
+                row.layer?.cornerRadius = 4
+                row.translatesAutoresizingMaskIntoConstraints = false
+                row.widthAnchor.constraint(equalToConstant: columnWidths[column]).isActive = true
+                // 高度给够，高亮块的上下留白才一致
+                row.heightAnchor.constraint(equalToConstant: 26).isActive = true
+                row.attributedTitle = Self.rowTitle(number: n + 1, word: item.word,
+                                                    highlighted: false)
+                line.addArrangedSubview(row)
+                rows.append(row)
+                rowTexts.append(item.word)
+            }
+            stack.addArrangedSubview(line)
+            start = end
+            if start < limit {
+                let divider = NSBox()
+                divider.boxType = .separator
+                divider.translatesAutoresizingMaskIntoConstraints = false
+                divider.heightAnchor.constraint(equalToConstant: 1).isActive = true
+                divider.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
+                stack.addArrangedSubview(divider)
+            }
+        }
+
+        // 省略号放在最后一行的末尾（最右），表示还有更多
+        if hasMore, !expanded, let lastLine = stack.arrangedSubviews.last as? NSStackView {
+            let ellipsis = NSTextField(labelWithString: "…")
+            ellipsis.font = .systemFont(ofSize: 15)
+            ellipsis.textColor = .secondaryLabelColor
+            ellipsis.translatesAutoresizingMaskIntoConstraints = false
+            lastLine.addArrangedSubview(ellipsis)
+        }
+
+        setHighlight(0, notify: false)
+        layout(above: caret)
+        // 内容超出视口才给滚动条；卡在 4 行以内就别摆个滚不动的条
+        scrollView.hasVerticalScroller = expanded && stack.fittingSize.height > scrollView.contentSize.height
+        orderFrontRegardless()
+    }
+
+    func setHighlight(_ index: Int, notify: Bool = true) {
+        guard !rows.isEmpty else { return }
+        highlighted = min(max(index, 0), rows.count - 1)
+        for (i, row) in rows.enumerated() {
+            let isOn = i == highlighted
+            row.layer?.backgroundColor = isOn
+                ? NSColor.controlAccentColor.withAlphaComponent(0.85).cgColor
+                : NSColor.clear.cgColor
+            let number = (i % max(1, columns)) + 1
+            let word = i < rowTexts.count ? rowTexts[i] : ""
+            row.attributedTitle = Self.rowTitle(number: number, word: word, highlighted: isOn)
+        }
+        // 高亮走出视口时把视口滚过去，否则按 [ ] 到第 5 行就看不见选中项了
+        if expanded, highlighted < rows.count {
+            rows[highlighted].scrollToVisible(rows[highlighted].bounds)
+        }
+        _ = notify
+    }
+
+    var count: Int { rows.count }
+    var highlightedGlobalIndex: Int? {
+        guard highlighted < items.count else { return nil }
+        return items[highlighted].index
+    }
+
+    func hidePanel() {
+        orderOut(nil)
+        hintPanel.orderOut(nil)
+    }
+
+    private func layout(above caret: NSRect) {
+        let size = stack.fittingSize
+        let rowHeight: CGFloat = 26 + 4        // 行高 + 行距
+        let rowsShown: CGFloat = expanded ? visibleRows : 1
+        let maxHeight = rowHeight * rowsShown + 12
+        let height = expanded ? min(size.height, maxHeight) : size.height
+        let inset: CGFloat = 12          // contentInsets 左右/上下各 6
+        let padded = NSSize(width: size.width + inset, height: height + inset)
+        setContentSize(padded)
+
+        guard let screen = NSScreen.screens.first(where: {
+            $0.frame.contains(NSPoint(x: caret.midX, y: caret.midY))
+        }) ?? NSScreen.main else { return }
+
+        var x = caret.minX
+        var y = caret.minY - padded.height - 4
+        if y < screen.visibleFrame.minY { y = caret.maxY + 4 }
+        let maxX = screen.visibleFrame.maxX - padded.width
+        if x > maxX { x = maxX }
+        if x < screen.visibleFrame.minX { x = screen.visibleFrame.minX }
+        setFrameOrigin(NSPoint(x: x, y: y))
+
+        // 提示条贴在候选框上边缘外侧
+        if currentHint.isEmpty {
+            hintPanel.orderOut(nil)
+        } else {
+            hintLabel.stringValue = currentHint
+            hintLabel.sizeToFit()
+            let size = hintLabel.fittingSize
+            hintPanel.setContentSize(size)
+            // 贴右上角：左上角会压住第一个候选的字
+            let hintX = x + padded.width - size.width
+            hintPanel.setFrameOrigin(NSPoint(x: hintX, y: y + padded.height + 3))
+            hintPanel.orderFrontRegardless()
+        }
+    }
+
+    /// 序号用小号灰字，候选正文用大号字；高亮时两者都转白
+    private static func rowTitle(number: Int, word: String, highlighted: Bool) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        let numberColor: NSColor = highlighted ? .white : .secondaryLabelColor
+        let wordColor: NSColor = highlighted ? .white : .labelColor
+        result.append(NSAttributedString(string: "\(number)  ", attributes: [
+            .font: NSFont.systemFont(ofSize: 10),
+            .foregroundColor: numberColor,
+        ]))
+        result.append(NSAttributedString(string: word, attributes: [
+            .font: NSFont.systemFont(ofSize: 17),
+            .foregroundColor: wordColor,
+        ]))
+        return result
+    }
+
+    @objc private func pick(_ sender: NSButton) {
+        guard sender.tag < items.count else { return }
+        onPick?(items[sender.tag].index)
+    }
+}

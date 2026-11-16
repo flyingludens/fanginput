@@ -1,0 +1,309 @@
+import Cocoa
+import InputMethodKit
+
+enum AppState {
+    static var server: IMKServer?
+}
+
+/// IMKit 胶水层。
+///
+/// 这里不实现任何输入法逻辑：按键原样转成 X11 keysym 交给 librime，
+/// 候选、预编辑串、翻页、用户词典、模糊音、简拼、整句 N-best 全部由引擎给。
+/// 本文件只负责三件事：把按键送进去、把 marked text 显示出来、把上屏文本插进客户端。
+@objc(BestInputController)
+final class BestInputController: IMKInputController {
+    private let candidatePanel = CandidatePanel()
+    private var candidates: [String] = []
+    private var highlight = 0
+    private var expanded = false
+    /// 每页各自记住高亮位置，翻回来时回到原处
+    private var pageHighlights: [Int: Int] = [:]
+
+    private var client: IMKTextInput? { self.client() }
+
+    // X11 keysym
+    private enum Key {
+        static let backspace: UInt16 = 0xFF08
+        static let returnKey: UInt16 = 0xFF0D
+        static let escape: UInt16 = 0xFF1B
+        static let pageUp: UInt16 = 0xFF55
+        static let pageDown: UInt16 = 0xFF56
+    }
+
+    // MARK: - 按键
+
+    override func inputText(_ string: String!, key keyCode: Int, modifiers flags: Int,
+                            client sender: Any!) -> Bool {
+        let mods = NSEvent.ModifierFlags(rawValue: UInt(flags))
+        if !mods.intersection([.command, .control, .option]).isEmpty { return false }
+        return forward(string)
+    }
+
+    override func inputText(_ string: String!, client sender: Any!) -> Bool {
+        if let event = NSApp.currentEvent,
+           !event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+            return false
+        }
+        return forward(string)
+    }
+
+    // MARK: - 数字键策略
+
+    /// 数字键该怎么处理。抽成纯函数是为了能列表自检（见 `--check-keys`）：
+    /// 窗口里的按键行为没法自动测，但「选哪个、要不要吞」是纯数据变换。
+    enum DigitAction: Equatable {
+        case pick(Int)   // 选当前页第 idx 个
+        case swallow     // 吃掉，不给引擎
+        case pass        // 交给引擎（声调，或者没有候选时当普通字符）
+    }
+
+    /// - Parameters:
+    ///   - n: 按下的数字，0 记为 10
+    ///   - columns: 一行几个候选。数字只在「当前行」内有效，不跨行
+    ///   - toneKeys: 一页 6 个（7890 是声调键）时为 true，此时行外数字放行给引擎
+    static func digitAction(for n: Int, candidateCount: Int, expanded: Bool,
+                            highlight: Int, columns: Int, toneKeys: Bool) -> DigitAction {
+        guard candidateCount > 0 else { return .pass }
+        let columns = max(1, columns)
+        guard n <= columns else { return toneKeys ? .pass : .swallow }
+        let rowStart = expanded ? (highlight / columns) * columns : 0
+        let idx = rowStart + n - 1
+        return idx < candidateCount ? .pick(idx) : .swallow
+    }
+
+    private func forward(_ raw: String?) -> Bool {
+        guard let string = raw, let scalar = string.unicodeScalars.first else { return false }
+
+        // 数字选「当前行」的第 n 个。必须在前端算好再调引擎：
+        // 直接把 1-9 丢给 librime，它按**整页**序号选（一页 24 时按 7 就是第二行第一个），
+        // 而界面一行只有 6 个 —— 折叠态下会选中一个屏幕上根本没画的候选。
+        if (0x30 ... 0x39).contains(scalar.value) {
+            let n = scalar.value == 0x30 ? 10 : Int(scalar.value - 0x30)
+            let action = Self.digitAction(for: n, candidateCount: candidates.count,
+                                          expanded: expanded, highlight: highlight,
+                                          columns: candidatePanel.columns,
+                                          toneKeys: RimeConfig.toneKeysEnabled)
+            switch action {
+            case .pick(let idx):
+                RimeBridge.shared().selectCandidate(onCurrentPage: idx)
+                flushCommit()
+                refresh()
+                return true
+            case .swallow:
+                return true
+            case .pass:
+                break
+            }
+        }
+        // 控制字符必须在**同一条路径**上交给 librime。之前它们落到默认分支，
+        // 被当成普通 keysym 发过去，librime 不认，于是：
+        //   系统删掉了 marked text，librime 的组合串还在 → 再打字时旧字符又冒出来。
+        switch scalar.value {
+        case 0x08, 0x7F: return send(UInt32(Key.backspace))   // backspace / delete
+        case 0x0D, 0x03: return send(UInt32(Key.returnKey))   // return / enter
+        case 0x1B:       return send(UInt32(Key.escape))      // esc
+        // [ ] 在候选行间上下移动；移到本页两端时翻页，翻完停在新页的第一/最后一行。
+        // 没有候选时不吃这两个键：返回 false，让它们作为普通字符正常上屏
+        case 0xF700: return moveHighlight(-1)   // ↑
+        case 0xF701: return moveHighlight(+1)   // ↓
+        case 0xF702: return moveWithinRow(-1)   // ←
+        case 0xF703: return moveWithinRow(+1)   // →
+        case 0x5B:
+            guard !candidates.isEmpty else { return false }
+            return moveHighlight(-1)
+        case 0x5D:
+            guard !candidates.isEmpty else { return false }
+            return moveHighlight(+1)
+        default:
+            // 只有输入新字符才收起并回到第一行；翻页、移动高亮不收起
+            expanded = false
+            highlight = 0
+        }
+        return send(scalar.value)
+    }
+
+    @discardableResult
+    private func send(_ keysym: UInt32) -> Bool {
+        let consumed = RimeBridge.shared().processKey(UInt16(truncatingIfNeeded: keysym), modifiers: 0)
+        flushCommit()
+        refresh()
+        return consumed
+    }
+
+    override func didCommand(by aSelector: Selector!, client sender: Any!) -> Bool {
+        if let event = NSApp.currentEvent,
+           !event.modifierFlags.intersection([.command, .control]).isEmpty {
+            return false
+        }
+        guard let aSelector else { return false }
+        if aSelector == #selector(NSResponder.deleteBackward(_:)) {
+            guard RimeBridge.shared().hasComposition() else { return false }
+            return send(UInt32(Key.backspace))
+        }
+        if aSelector == #selector(NSResponder.cancelOperation(_:)) {
+            guard RimeBridge.shared().hasComposition() else { return false }
+            RimeBridge.shared().clearComposition()
+            refresh()
+            return true
+        }
+        if aSelector == #selector(NSResponder.insertNewline(_:)) {
+            guard RimeBridge.shared().hasComposition() else { return false }
+            return send(UInt32(Key.returnKey))
+        }
+        if aSelector == #selector(NSResponder.scrollPageUp(_:)) {
+            return send(UInt32(Key.pageUp))
+        }
+        if aSelector == #selector(NSResponder.scrollPageDown(_:)) {
+            return send(UInt32(Key.pageDown))
+        }
+        return false
+    }
+
+    // MARK: - 显示
+
+    private func flushCommit() {
+        if let text = RimeBridge.shared().takeCommit(), !text.isEmpty {
+            client?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+    }
+
+    private func refresh() {
+        let preedit = RimeBridge.shared().preedit()
+
+        if preedit.isEmpty {
+            client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
+                                  replacementRange: NSRange(location: NSNotFound, length: 0))
+            candidates = []
+            candidatePanel.hidePanel()
+            return
+        }
+        client?.setMarkedText(preedit,
+                              selectionRange: NSRange(location: (preedit as NSString).length, length: 0),
+                              replacementRange: NSRange(location: NSNotFound, length: 0))
+        candidates = RimeBridge.shared().candidates()
+        updatePanel()
+        Log.write("query: preedit=\(preedit) n=\(candidates.count) top=\(candidates.prefix(5))")
+    }
+
+    private func moveWithinRow(_ delta: Int) -> Bool {
+        guard !candidates.isEmpty, expanded else { return false }
+        let next = highlight + delta
+        guard next >= 0, next < candidates.count else { return true }
+        highlight = next
+        candidatePanel.setHighlight(highlight)
+        return true
+    }
+
+    private func moveHighlight(_ delta: Int) -> Bool {
+        guard !candidates.isEmpty else { return true }
+        // 第一次按 [ ] 是展开整个面板，之后才是行间移动
+        if !expanded {
+            expanded = true
+            highlight = 0
+            updatePanel()
+            return true
+        }
+        // 一次跨一整行；到头就停住——翻页是 Page Up/Down 的事，两个键不兼职
+        let step = delta * max(1, candidatePanel.columns)
+        let next = highlight + step
+        if next >= 0, next < candidates.count {
+            highlight = next
+            candidatePanel.setHighlight(highlight)
+        }
+        return true
+    }
+
+    private func updatePanel() {
+        guard !candidates.isEmpty else {
+            candidatePanel.hidePanel()
+            return
+        }
+        let items = candidates.enumerated().map { (index: $0.offset, word: $0.element) }
+        let page = Int(RimeBridge.shared().pageIndicator()) ?? 1
+        let hasMore = !RimeBridge.shared().isLastPage() || candidates.count > candidatePanel.columns
+        let hint: String
+        if expanded {
+            hint = "[ ] 切换行    数字选当前行前 6 个"
+        } else if hasMore {
+            hint = "[ ] 展开全部"
+        } else if page > 1 {
+            hint = "第 \(page) 页"
+        } else {
+            hint = ""
+        }
+        highlight = min(highlight, max(0, items.count - 1))
+        candidatePanel.onPick = { [weak self] idx in
+            guard let self else { return }
+            RimeBridge.shared().selectCandidate(onCurrentPage: idx)
+            self.flushCommit()
+            self.refresh()
+        }
+        candidatePanel.show(items: items, hint: hint, near: caretRect(),
+                            expanded: expanded, hasMore: hasMore)
+        candidatePanel.setHighlight(highlight)
+    }
+
+    private func caretRect() -> NSRect {
+        var rect = NSRect.zero
+        if let client {
+            client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
+        }
+        if rect == .zero { rect = NSRect(origin: NSEvent.mouseLocation, size: .zero) }
+        return rect
+    }
+
+    override func cancelComposition() {
+        RimeBridge.shared().clearComposition()
+        candidates = []
+        candidatePanel.hidePanel()
+        client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
+                              replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
+    /// 声明输入模式。系统只有认到「输入模式」才会用 tsInputModeMenuIconFileKey 那张图，
+    /// 否则一直退回方法级的 tsInputMethodIconFileKey（尺寸小一半）。
+    override func modes(_ sender: Any!) -> [AnyHashable: Any]! {
+        return [
+            "com.yg.inputmethod.BestInput.mode": [
+                "TISIntendedLanguage": "zh-Hans",
+                "tsInputModePrimaryInScriptKey": true,
+                "tsInputModeMenuIconFileKey": "InputMethodIcon.tiff",
+                "tsInputModeAlternateMenuIconFileKey": "InputMethodIcon.tiff",
+            ],
+        ]
+    }
+
+    /// 输入法菜单（点菜单栏的输入法图标时展开），加一个「设置…」入口
+    override func menu() -> NSMenu! {
+        let menu = NSMenu()
+        // showPreferences: 是 IMKStateSetting 的官方入口，系统会在输入法菜单里认它
+        let item = NSMenuItem(title: "小方输入法 设置…", action: #selector(showPreferences(_:)), keyEquivalent: ",")
+        item.target = self
+        menu.addItem(item)
+        return menu
+    }
+
+    override func showPreferences(_ sender: Any!) {
+        openSettings()
+    }
+
+    @objc func openSettings() {
+        DispatchQueue.main.async {
+            NSApp.setActivationPolicy(.accessory)
+            NSApp.activate(ignoringOtherApps: true)
+            MainActor.assumeIsolated { SettingsWindow.shared.present() }
+        }
+    }
+
+    override func activateServer(_ sender: Any!) {
+        super.activateServer(sender)
+        RimeBridge.shared().clearComposition()
+        refresh()
+    }
+
+    override func deactivateServer(_ sender: Any!) {
+        RimeBridge.shared().clearComposition()
+        refresh()
+        super.deactivateServer(sender)
+    }
+}
