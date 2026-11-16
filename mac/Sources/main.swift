@@ -40,28 +40,23 @@ if CommandLine.arguments.contains("--check-keys") {
         }
     }
 
-    func action(_ n: Int, _ count: Int, _ expanded: Bool, _ highlight: Int, _ toneKeys: Bool) -> A {
+    func action(_ n: Int, _ count: Int, _ expanded: Bool, _ highlight: Int) -> A {
         BestInputController.digitAction(for: n, candidateCount: count, expanded: expanded,
-                                        highlight: highlight, columns: RimeConfig.columns,
-                                        toneKeys: toneKeys)
+                                        highlight: highlight, columns: RimeConfig.columns)
     }
 
-    print("— 一页 4 行 24 个、折叠（只画第一行）—")
-    for n in 1 ... 6 { expect("按 \(n)", action(n, 24, false, 0, false), .pick(n - 1)) }
-    for n in 7 ... 10 { expect("按 \(n % 10)", action(n, 24, false, 0, false), .swallow) }
+    print("— 折叠（只画一行 6 个）—")
+    for n in 1 ... 6 { expect("按 \(n)", action(n, 6, false, 0), .pick(n - 1)) }
+    for n in 7 ... 10 { expect("按 \(n % 10) 打声调", action(n, 6, false, 0), .pass) }
 
-    print("— 同上、展开且高亮在第 2 行（index 6）—")
-    for n in 1 ... 6 { expect("按 \(n)", action(n, 24, true, 6, false), .pick(5 + n)) }
-    for n in 7 ... 10 { expect("按 \(n % 10)", action(n, 24, true, 6, false), .swallow) }
-
-    print("— 一页 6 个（声调模式）、折叠 —")
-    for n in 1 ... 6 { expect("按 \(n)", action(n, 6, false, 0, true), .pick(n - 1)) }
-    for n in 7 ... 10 { expect("按 \(n % 10)", action(n, 6, false, 0, true), .pass) }
+    print("— 展开、高亮在第 2 行（index 6）—")
+    for n in 1 ... 6 { expect("按 \(n)", action(n, 24, true, 6), .pick(5 + n)) }
+    for n in 7 ... 10 { expect("按 \(n % 10) 打声调", action(n, 24, true, 6), .pass) }
 
     print("— 边界 —")
-    expect("无候选按 1", action(1, 0, false, 0, false), .pass)
-    expect("只有 3 个候选按 5", action(5, 3, false, 0, false), .swallow)
-    expect("只有 4 个候选按 4", action(4, 4, false, 0, false), .pick(3))
+    expect("无候选按 1", action(1, 0, false, 0), .pass)
+    expect("只有 3 个候选按 5", action(5, 3, false, 0), .swallow)
+    expect("只有 4 个候选按 4", action(4, 4, false, 0), .pick(3))
 
     print(failures == 0 ? "\n全部通过" : "\n\(failures) 项不符")
     exit(failures == 0 ? 0 : 1)
@@ -120,7 +115,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--page-test") {
     for ch in probe {
         _ = RimeBridge.shared().processKey(UInt16(ch.asciiValue ?? 0), modifiers: 0)
     }
-    print("page_size=\(RimeConfig.pageSize()) 声调键=\(RimeConfig.toneKeysEnabled) 行数=\(RimeConfig.rowsPerPage)")
+    print("page_size=\(RimeConfig.pageSize()) 行数=\(RimeConfig.rowsPerPage)")
     let first = RimeBridge.shared().candidates()
     print("第 1 页 \(first.count) 个: \(Array(first.prefix(6)))")
     var advanced = 0
@@ -158,6 +153,16 @@ if let i = CommandLine.arguments.firstIndex(of: "--import-dict"),
 }
 
 if CommandLine.arguments.contains("--register") {
+    // 候选窗只有一套布局：一页 6 个，数字 1–6 选当前行，7/8/9/0 打声调。
+    // 配置里是别的值（比如一页 24 个会让引擎拿 7–0 去选第 7–10 个，界面根本画不到
+    // 那些位置）时在这里校正并重新部署一次。
+    let fixed = RimeConfig.columns
+    let current = RimeConfig.pageSize()
+    if current != fixed {
+        RimeConfig.setPageSize(fixed)
+        print("page_size: \(current) → \(fixed)，重新部署…")
+        RimeBridge.shared().redeploy()
+    }
     let url = Bundle.main.bundleURL
     print("TISRegisterInputSource(\(url.path)) = \(InputSource.register(bundleURL: url))")
     if let s = InputSource.find() {

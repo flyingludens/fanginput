@@ -59,13 +59,13 @@ final class BestInputController: IMKInputController {
 
     /// - Parameters:
     ///   - n: 按下的数字，0 记为 10
-    ///   - columns: 一行几个候选。数字只在「当前行」内有效，不跨行
-    ///   - toneKeys: 一页 6 个（7890 是声调键）时为 true，此时行外数字放行给引擎
+    ///   - columns: 一行几个候选。数字只在「当前行」内有效，不跨行；
+    ///     超出一行的数字（7 / 8 / 9 / 0）不参与选词，一律交给引擎打声调
     static func digitAction(for n: Int, candidateCount: Int, expanded: Bool,
-                            highlight: Int, columns: Int, toneKeys: Bool) -> DigitAction {
+                            highlight: Int, columns: Int) -> DigitAction {
         guard candidateCount > 0 else { return .pass }
         let columns = max(1, columns)
-        guard n <= columns else { return toneKeys ? .pass : .swallow }
+        guard n <= columns else { return .pass }
         let rowStart = expanded ? (highlight / columns) * columns : 0
         let idx = rowStart + n - 1
         return idx < candidateCount ? .pick(idx) : .swallow
@@ -81,8 +81,7 @@ final class BestInputController: IMKInputController {
             let n = scalar.value == 0x30 ? 10 : Int(scalar.value - 0x30)
             let action = Self.digitAction(for: n, candidateCount: candidates.count,
                                           expanded: expanded, highlight: highlight,
-                                          columns: candidatePanel.columns,
-                                          toneKeys: RimeConfig.toneKeysEnabled)
+                                          columns: candidatePanel.columns)
             switch action {
             case .pick(let idx):
                 pickCandidate(at: idx)

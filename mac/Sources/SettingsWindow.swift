@@ -77,9 +77,6 @@ enum RimeConfig {
     /// 满页候选数，也就是声调键关闭时的 page_size：4 行 × 6 列 = 24。
     static var fullPageSize: Int { rowsPerPage * columns }
 
-    /// 声调键开关：一页 6 个时 7890 是声调键，这时没有第 7 个候选，数字选词自然只剩 1-6。
-    static var toneKeysEnabled: Bool { pageSize() <= columns }
-
     // MARK: - 词库导入
 
     static let userDictDir = dir.appendingPathComponent("user_dicts")
@@ -262,11 +259,10 @@ final class SettingsWindow: NSObject {
         subtitle.textColor = .secondaryLabelColor
         outer.addArrangedSubview(subtitle)
 
+        // 候选只有一套布局，不设开关：一页 6 个 = 一行，数字键的用途固定下来，
+        // 用户不用在「多一页候选」和「能打声调」之间做取舍。
         outer.addArrangedSubview(group("候选", rows: [
-            checkboxRow("声调键（7 / 8 / 9 / 0）",
-                        note: "开启：一页 6 个候选，7 / 8 / 9 / 0 打声调。关闭：一页 4 行共 24 个，数字只选当前行的前 6 个，要选下一行按 ↓。",
-                        action: #selector(toggleTone(_:)),
-                        on: RimeConfig.toneKeysEnabled),
+            noteRow("一页 6 个候选：数字 1–6 选当前行，7 / 8 / 9 / 0 打声调（¹ ² ³ ⁴）。\n按 [ ] 展开成 4 行 24 个，↑ ↓ 或 [ ] 换行。"),
         ]))
 
         outer.addArrangedSubview(group("词库", rows: [
@@ -349,16 +345,6 @@ final class SettingsWindow: NSObject {
         return label
     }
 
-    @objc private func toggleTone(_ sender: NSButton) {
-        // 声调键和「一页多于 6 个候选」是同一件事的两面：一页超过 6 个，
-        // 7 / 8 / 9 / 0 就会被引擎拿去选第 7-10 个候选，声调就打不出来了。
-        if sender.state == .on {
-            RimeConfig.setPageSize(RimeConfig.columns)
-        } else if RimeConfig.pageSize() <= RimeConfig.columns {
-            RimeConfig.setPageSize(RimeConfig.fullPageSize)
-        }
-        deploy()
-    }
 
 
     @objc private func importDict() {
