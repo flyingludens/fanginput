@@ -408,7 +408,7 @@ final class KeyboardViewController: UIInputViewController {
             markedActive = true
             candidates = bridge.candidates()
         }
-        compositionLabel.text = bridge.isReady() ? preedit : "词库加载中…"
+        compositionLabel.text = bridge.isReady() ? preedit : "引擎启动中…"
 
         if let spaceButton {
             spaceButton.configuration?.title = candidates.first ?? "空格"

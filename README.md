@@ -93,16 +93,38 @@ integration/rime/ 插件骨架：filter / store / module / schema patch / CMake
 
 ## iOS 版本（ios/）
 
-iPhone 键盘扩展，纯 Swift 引擎（音节表切分 + 模糊音 + 简拼 + 末段前缀补全 + 简化版学习），
-词库由 `tools/build_ios_lexicon.py` 从本机 Rime 词库编译成内嵌 TSV（8 万词条 / 2.1MB）。
-不依赖 librime——iOS 端没有现成构建，嵌入 58MB 表也超出键盘扩展预算；mac 端继续用 librime。
+iPhone 键盘扩展，**与 mac 端同一个 librime 引擎**（同一份 post-1.17 源码快照交叉编译成
+`ios/vendor/librime.a`，lua 与 octagram 插件静态并入）。九键不是另写一套，而是 librime
+的 `wanxiang_t9` 方案，与全键共用一份词表。
+
+数据由 `tools/build_ios_rime_data.py` 从 `~/Library/Rime` 组装，再用**同源**
+`rime_deployer` 预编译 prism/table，产物随包发到设备（`ios/Resources/rime-data`，168MB）。
+
+**设备端不跑部署。** 这一步单进程要 +98MB（13MB → 99MB），超掉键盘扩展的内存预算，
+表现就是「引擎启动中…」之后整个扩展被系统杀掉、键盘退回上一个输入法（2026-11-16 实测）。
+所以 `RimeBridge` 只 `initialize` + `create_session`：
+
+| 阶段 | 物理内存 |
+|---|---|
+| initialize 后（未输入） | 1 MB |
+| 首屏输入 `bushu` | 13 MB |
+| 连续多轮输入 | 17 MB |
+| 若误跑一次部署 | 99–105 MB |
+
+只读的词典数据直接从扩展 bundle 映射，可写目录（词频 userdb、日志）落
+`Documents/rime`，两处分开——不用把 168MB 拷进沙盒。测量脚本
+`tools/probe_rime_footprint.c`（`./build/probe <shared> <user> no-maintenance`）。
 
 ```bash
 cd ios && ./install.sh        # 生成工程 → 真机构建 → 安装到已配对的 iPhone
 ```
 
 前置：Xcode 登录 Apple ID（免费团队即可）、`brew install xcodegen`、设备开启开发者模式。
-免费签名 7 天过期，到期重跑 `./install.sh`。
+首次或数据变动后 `./install.sh` 会自动组装并预编译词库。免费签名 7 天过期，到期重跑即可。
 
 启用：设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 小方输入法。打拼音：候选栏点词上屏、
-空格上屏首选、回车上屏原文、「中/英」切换。没有整句解码，先打词组。
+空格上屏首选、回车上屏原文、底行「九/全」切九键、「中/英」切英文。
+震动反馈需在该键盘上打开「允许完全访问」。
+
+已知折扣：语法模型（407MB gram）未随包，整句语法降级、词组不受影响；模糊音开关在
+librime 下需要 schema 级切换，当前是空操作。

@@ -1,12 +1,16 @@
 // RimeBridge.mm —— librime 的 ObjC 包装（iOS 键盘扩展版）
 //
 // 与 mac 端同一套 C API 转发。差异只有数据目录来源：
-//   扩展沙盒 Documents/rime（可写），首启从 bundle 的 rime-data 整体拷贝
-//   （含同源 deployer 预编译的 build/，设备上不需要再部署）。
+//   只读共享数据 = 扩展 bundle 里的 rime-data（prism/table 与库同源编译）
+//   可写用户数据 = 扩展沙盒 Documents/rime（词频 userdb、日志）
+// 两者分开，正常路径零拷贝——把 168MB 拷进沙盒要多花数秒、还多一份文件缓存，
+// 而这个进程的内存预算只有几十 MB。
 // 静态库：ios/vendor/librime.a（lua + octagram 插件已编入）+ 四个依赖 .a。
 #import "RimeBridge.h"
 #include <rime_api.h>
 #include <limits.h>
+#include <mach/mach.h>
+#include <os/log.h>
 
 static RimeApi *rime(void) {
     static RimeApi *api = NULL;
@@ -14,11 +18,20 @@ static RimeApi *rime(void) {
     return api;
 }
 
+/// 当前进程物理内存（MB）——键盘扩展的 jetsam 上限只有真机知道，留个探针
+static size_t footprintMB(void) {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) != KERN_SUCCESS) return 0;
+    return info.phys_footprint / (1024 * 1024);
+}
+
 @implementation RimeBridge {
     RimeSessionId _session;
     BOOL _ready;
     BOOL _initialized;
-    NSString *_dataDir;
+    NSString *_sharedDir;
+    NSString *_userDir;
 }
 
 + (instancetype)shared {
@@ -33,57 +46,69 @@ static RimeApi *rime(void) {
     return self;
 }
 
-/// bundle 内数据版本变化（升级重装）时整体替换沙盒数据
-- (void)syncBundledData {
+/// 选只读数据目录与可写目录；bundle 缺预编译产物时才回落到整包拷贝
+- (void)prepareDataDirs {
     NSFileManager *fm = [NSFileManager defaultManager];
     NSString *docs = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
-    NSString *rimeDir = [docs stringByAppendingPathComponent:@"rime"];
-    NSString *marker = [docs stringByAppendingPathComponent:@"rime-data-version"];
-    NSString *bundleVersion = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleVersion"] ?: @"";
-    NSString *current = [NSString stringWithContentsOfFile:marker encoding:NSUTF8StringEncoding error:nil];
-
-    if ([current isEqualToString:bundleVersion] && [fm fileExistsAtPath:rimeDir]) {
-        _dataDir = rimeDir;
-        return;
-    }
-    [fm removeItemAtPath:rimeDir error:nil];
+    NSString *userDir = [docs stringByAppendingPathComponent:@"rime"];
     NSString *bundled = [NSBundle.mainBundle pathForResource:@"rime-data" ofType:nil];
-    if (bundled) {
-        [fm copyItemAtPath:bundled toPath:rimeDir error:nil];
-    } else {
-        [fm createDirectoryAtPath:rimeDir withIntermediateDirectories:YES attributes:nil error:nil];
+
+    // 旧布局（整包拷进沙盒）升级时清掉，不留 168MB 死数据
+    NSString *marker = [docs stringByAppendingPathComponent:@"rime-layout-version"];
+    NSString *layoutVersion = @"2-bundle-shared";
+    NSString *current = [NSString stringWithContentsOfFile:marker encoding:NSUTF8StringEncoding error:nil];
+    if (![current isEqualToString:layoutVersion]) {
+        [fm removeItemAtPath:userDir error:nil];
+        [layoutVersion writeToFile:marker atomically:YES encoding:NSUTF8StringEncoding error:nil];
     }
-    [bundleVersion writeToFile:marker atomically:YES encoding:NSUTF8StringEncoding error:nil];
-    _dataDir = rimeDir;
+    [fm createDirectoryAtPath:userDir withIntermediateDirectories:YES attributes:nil error:nil];
+
+    _sharedDir = bundled ?: userDir;
+    _userDir = userDir;
+
+    // 预编译产物缺失（打包漏了 build/）才整包拷出来，那时只能现场部署一次
+    NSString *table = [_sharedDir stringByAppendingPathComponent:@"build/wanxiang.table.bin"];
+    if (![fm fileExistsAtPath:table] && bundled) {
+        NSString *copy = [userDir stringByAppendingPathComponent:@"shared"];
+        [fm removeItemAtPath:copy error:nil];
+        [fm copyItemAtPath:bundled toPath:copy error:nil];
+        _sharedDir = copy;
+    }
 }
 
 - (void)setup {
     if (_initialized) return;
     _initialized = YES;
-    [self syncBundledData];
 
-    static char dataDir[PATH_MAX];
-    snprintf(dataDir, sizeof(dataDir), "%s", _dataDir.fileSystemRepresentation);
+    CFTimeInterval t0 = CFAbsoluteTimeGetCurrent();
+    [self prepareDataDirs];
+
+    static char sharedDir[PATH_MAX], userDir[PATH_MAX];
+    snprintf(sharedDir, sizeof(sharedDir), "%s", _sharedDir.fileSystemRepresentation);
+    snprintf(userDir, sizeof(userDir), "%s", _userDir.fileSystemRepresentation);
 
     RimeTraits traits = {0};
     traits.data_size = sizeof(RimeTraits);
-    traits.shared_data_dir = dataDir;
-    traits.user_data_dir = dataDir;
+    traits.shared_data_dir = sharedDir;
+    traits.user_data_dir = userDir;
     traits.distribution_name = "BestInput";
     traits.distribution_code_name = "bestinput";
     traits.distribution_version = "0.1";
     traits.app_name = "rime.bestinput.ios";
-    traits.min_log_level = 2;
+    traits.min_log_level = 3;   // WARNING 以上；排障改回 2 拿 INFO
 
     rime()->setup(&traits);
     rime()->initialize(&traits);
 
-    // 预编译产物已随包（prism/table 同源产出），quick check 通常空操作
-    if (rime()->start_maintenance(False)) {
-        rime()->join_maintenance_thread();
-    }
+    // 不跑部署。build/ 里的 prism/table 由 tools/build_ios_rime_data.py +
+    // 同源 rime_deployer 在桌面侧编好随包发出，设备端不需要也承受不起再部署：
+    // 实测这一步单进程 +98MB（13MB → 99MB），超掉键盘扩展的内存上限，
+    // 表现为「词库加载中…」之后整个扩展被系统杀掉、键盘退回上一个输入法。
     _session = rime()->create_session();
     _ready = _session != 0;
+
+    os_log(OS_LOG_DEFAULT, "BestInput rime ready=%d %.0fms footprint=%zuMB", _ready,
+           (CFAbsoluteTimeGetCurrent() - t0) * 1000, footprintMB());
 }
 
 - (BOOL)isReady { return _ready && rime()->find_session(_session); }

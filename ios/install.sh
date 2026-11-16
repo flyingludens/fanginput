@@ -6,14 +6,19 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# 词库没生成过就先编译（需要 ~/Library/Rime 有方案词库）
-if [ ! -f Resources/lexicon.tsv ]; then
-  python3 ../tools/build_ios_lexicon.py
+# 设备词库没生成过就先组装：从 ~/Library/Rime 拷活配置 + 同源 deployer 预编译。
+# 设备端不跑部署（那一步单进程要 +98MB，超键盘扩展内存上限会被系统杀掉），
+# 所以 build/ 里的 prism/table 必须在这一步产好、随包发出去。
+if [ ! -f Resources/rime-data/build/wanxiang.table.bin ]; then
+  python3 ../tools/build_ios_rime_data.py --out ../build/ios-rime-data
+  ../build/librime-ios/host/bin/rime_deployer --build ../build/ios-rime-data ../build/ios-rime-data
+  rm -rf Resources/rime-data
+  cp -R ../build/ios-rime-data Resources/rime-data
 fi
 
 xcodegen generate
 xcodebuild -project BestInput.xcodeproj -scheme BestInput -configuration Debug \
-  -destination 'generic/platform=iOS' -allowProvisioningUpdates build
+  -destination 'generic/platform=iOS' -allowProvisioningUpdates -jobs 2 build
 
 APP=$(find "$TMPDIR/XcodeDerivedData" /tmp/XcodeDerivedData ~/Library/Developer/Xcode/DerivedData \
   -path "*Build/Products/Debug-iphoneos/BestInput.app" 2>/dev/null | xargs ls -dt 2>/dev/null | head -1)
