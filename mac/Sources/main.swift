@@ -69,6 +69,17 @@ if CommandLine.arguments.contains("--check-keys") {
 
 // MARK: - 命令行
 
+if CommandLine.arguments.contains("--deploy") {
+    // 全量重建部署：用运行时同源的引擎，产物格式必然与加载方一致。
+    // 不要用 brew 的 rime_deployer——它是另一份 librime，prism 格式可能是
+    // 4.0 而本运行时要 5.0，重建出的产物会被拒收（「只能输入英文」事故）。
+    RimeBridge.shared().redeploy()
+    print("redeploy done, ready=\(RimeBridge.shared().isReady())")
+    fflush(stdout)
+    // librime 的全局 Service 在 exit 时析构会崩（Filter 的 shared_ptr 重复释放）
+    _exit(0)
+}
+
 if let i = CommandLine.arguments.firstIndex(of: "--rime-test") {
     let probe = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1] : "bushu"
     RimeBridge.shared().setup()

@@ -7,6 +7,12 @@
 #import "RimeBridge.h"
 #include <rime_api.h>
 
+// Swift 侧的日志桥（Log.swift 的 ObjCLogBridge）。只有声明可见：RimeBridge.mm
+// 比 Swift 模块先编译，拿不到 Swift 生成的头。
+@interface ObjCLogBridge : NSObject
++ (void)write:(NSString *)message;
+@end
+
 static RimeApi *rime(void) {
     static RimeApi *api = NULL;
     if (!api) api = rime_get_api();
@@ -16,6 +22,7 @@ static RimeApi *rime(void) {
 @implementation RimeBridge {
     RimeSessionId _session;
     BOOL _ready;
+    BOOL _initialized;
 }
 
 + (instancetype)shared {
@@ -31,7 +38,8 @@ static RimeApi *rime(void) {
 }
 
 - (void)setup {
-    if (_ready) return;
+    if (_initialized) return;
+    _initialized = YES;
     // 必须给绝对路径：user_data_dir 传空串会让 librime 报
     // "Error creating user data dir"，配置加载不出来，候选永远是空。
     static char dataDir[PATH_MAX];
@@ -50,10 +58,84 @@ static RimeApi *rime(void) {
     rime()->setup(&traits);
     rime()->initialize(&traits);
 
-    // 首次会编译词典；命令行已经部署过，这里通常是空操作
+    // 首次会编译词典；quick check 只在数据版本变化时动手
     if (rime()->start_maintenance(False)) {
         rime()->join_maintenance_thread();
     }
+    _session = rime()->create_session();
+    _ready = _session != 0;
+    [self healIfTranslationBroken];
+}
+
+/// 探测：敲两个字母看候选是不是真的翻译结果。测完清空组合串与残留 commit。
+/// 不能只看「有没有候选」：翻译失效时 composer 会把原始输入本身当候选兜底
+/// （'a' → ["a","A"]），那照样能通过有候选检查——必须排除原始输入的回显。
+- (BOOL)translationWorks {
+    if (![self isReady]) return NO;
+    const char *probe = "bu";
+    for (const char *p = probe; *p; ++p) {
+        rime()->process_key(_session, (uint32_t)*p, 0);
+    }
+    RimeContext ctx = {0};
+    ctx.data_size = sizeof(RimeContext);
+    BOOL ok = NO;
+    if (rime()->get_context(_session, &ctx)) {
+        if (ctx.menu.num_candidates > 0) {
+            char *first = ctx.menu.candidates[0].text;
+            ok = first && strcmp(first, probe) != 0;
+        }
+        rime()->free_context(&ctx);
+    }
+    rime()->clear_composition(_session);
+    RimeCommit commit = {0};
+    commit.data_size = sizeof(RimeCommit);
+    if (rime()->get_commit(_session, &commit) && commit.text) {
+        rime()->free_commit(&commit);
+    }
+    return ok;
+}
+
+/// 自愈：引擎 ready、组合串正常、但永远没有候选 → 空格会把原始拼音整串提交，
+/// 用户看到的就是「只能输入英文」。
+/// 典型成因：部署产物与运行时不同源——brew 的 rime_deployer（librime 1.17.0_2）
+/// 写出 Rime::Prism/4.0，本运行时（post-1.17 自编译）要 5.0，直接拒收。
+/// 2026-11-16 事故：文件 mtime 比源新，部署器按时间戳判定「最新」跳过重建，
+/// 只有运行时自己知道加载不了。所以探测失败就用本运行时全量重建一次。
+- (void)healIfTranslationBroken {
+    if (!_ready || [self translationWorks]) return;
+    NSTimeInterval t0 = [NSDate date].timeIntervalSince1970;
+    // 先删派生产物再重建，这步不能省：prism 里存的是源词库的校验和，
+    // 外来格式产物的校验和照样能对上，maintenance 的时间戳/校验和检查
+    // 会判定「最新」跳过重建——只有文件不在了，编译器才必须重编。
+    // 只删 *.prism.bin：table/reverse 的格式两代一致，没必要陪着重编 58MB。
+    NSString *buildDir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Rime/build"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSUInteger removed = 0;
+    for (NSString *f in [fm contentsOfDirectoryAtPath:buildDir error:nil]) {
+        if ([f hasSuffix:@".prism.bin"]) {
+            if ([fm removeItemAtPath:[buildDir stringByAppendingPathComponent:f] error:nil]) {
+                ++removed;
+            }
+        }
+    }
+    rime()->start_maintenance(True);
+    rime()->join_maintenance_thread();
+    rime()->destroy_session(_session);
+    _session = rime()->create_session();
+    _ready = _session != 0;
+    BOOL works = [self translationWorks];
+    [ObjCLogBridge write:[NSString stringWithFormat:
+        @"deployment heal: probe found no candidates → removed %lu prisms, full maintenance %.0f ms, works=%@",
+        (unsigned long)removed,
+        ([NSDate date].timeIntervalSince1970 - t0) * 1000,
+        works ? @"yes" : @"NO"]];
+}
+
+- (void)redeploy {
+    [self setup];  // 幂等：没初始化先初始化（含自愈）
+    rime()->start_maintenance(True);
+    rime()->join_maintenance_thread();
+    rime()->destroy_session(_session);
     _session = rime()->create_session();
     _ready = _session != 0;
 }

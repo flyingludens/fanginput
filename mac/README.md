@@ -29,7 +29,9 @@ cd mac && ./install.sh      # 构建 + 安装 + 注册
 前置条件（install.sh 会检查缺了哪个并明说）：
 
 1. `~/Library/Rime` 有一套方案配置。缺它：装完能注册、能切换，但打不出中文。
-2. `brew install librime`——设置页的「重新部署」调 `rime_deployer`。
+2. 构建时需要 `brew install librime`（拿 `rime_api.h` 头文件）。**运行和部署都不依赖
+   brew 的 librime**——引擎用包内自带的 dylib，「重新部署」也用同一个引擎（见下），
+   因为不同版本的 librime 写出的 prism 格式可能不兼容（见排查一节的「只能输入英文」）。
 
 然后：
 
@@ -80,6 +82,7 @@ cd mac && ./install.sh      # 构建 + 安装 + 注册
 | `--settings` | 打开设置窗口 |
 | `--import-dict <文件>` | 导入词库（与设置页同一实现） |
 | `--rime-test <拼音>` | 引擎探针：打印 preedit/候选/翻页行为；**不提交**，不写用户词典 |
+| `--deploy` | 全量重建部署。必须用它而不是 brew 的 rime_deployer：只有运行时自己编译，产物格式才保证匹配 |
 | `--check-keys` | 数字键策略自测（纯函数断言，改键位逻辑先跑它） |
 
 ## 出问题看哪里
@@ -94,6 +97,14 @@ cd mac && ./diagnose.sh
 最常见的一类：`imklaunchagent` 报 `Refusing connection name for bundle`——系统在登录时
 建立的 bundle 表里没有这个输入法，**换过 bundle id 之后必须重新登录一次**，重启
 `imklaunchagent`、直接写 `HIToolbox` 偏好都绕不过去（macOS 的行为，Squirrel 也一样）。
+
+**「只能输入英文」**（拼音原样上屏）：引擎 ready、组合串正常，但一个候选都出不来，
+空格把原始拼音整串提交。根因是部署产物与运行时格式不同源——brew 的 rime_deployer
+写 `Rime::Prism/4.0`，本项目自编译的 librime（post-1.17，带 octagram）要 `5.0`，
+加载时直接拒收；而部署器按 mtime/校验和判定产物「最新」，永远不会自动重编
+（2026-11-16 事故）。输入法启动时会自动探测并自愈（删掉外来 prism、用自带引擎
+重建，日志里找 `deployment heal`）；也可以手动跑一次 `--deploy`。
+教训只有一条：**给这个输入法重建部署，用 `--deploy`，别用 brew 的 rime_deployer。**
 
 ## 日志与隐私
 

@@ -53,3 +53,12 @@ enum Log {
         try? FileManager.default.moveItem(at: url, to: old)
     }
 }
+
+/// RimeBridge.mm（ObjC 侧）写同一份日志的桥。顶层函数不能标 @objc，借用一个类。
+/// @objc(...) 钉死运行时名：否则 Swift 生成带模块前缀的符号，ObjC 侧对不上。
+@objc(ObjCLogBridge)
+final class ObjCLogBridge: NSObject {
+    @objc static func write(_ message: String) {
+        Log.write(message)
+    }
+}

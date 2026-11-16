@@ -191,19 +191,18 @@ enum RimeConfig {
     /// 重新部署：编译词典、重载配置。耗时几秒到几十秒。
     static func redeploy(completion: @escaping (String) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
-            // 输入法进程的 PATH 不含 brew 前缀；写死一个路径又跨机器脆弱，
-            // 把两个常见前缀都试一遍，都没有就把话说明白。
-            let deployer = ["/opt/homebrew/bin/rime_deployer", "/usr/local/bin/rime_deployer"]
-                .first { FileManager.default.fileExists(atPath: $0) }
-            guard let deployer else {
-                DispatchQueue.main.async {
-                    completion("找不到 rime_deployer：先 brew install librime，再回来重新部署")
-                }
+            // 必须用运行时同源的引擎重建（--deploy 子进程）。brew 的
+            // rime_deployer 是另一份 librime：prism 写 4.0、本运行时要 5.0，
+            // 重建出的产物会被运行时拒收——「只能输入英文」事故的根源。
+            // 子进程方式没有线程安全问题；与活进程并存时 userdb 可能报锁，
+            // 只影响那个子进程的学习记录读写，不影响词典编译产物。
+            guard let exe = Bundle.main.executableURL else {
+                DispatchQueue.main.async { completion("找不到可执行文件，部署失败") }
                 return
             }
             let p = Process()
-            p.executableURL = URL(fileURLWithPath: deployer)
-            p.arguments = ["--build", dir.path, dir.path]
+            p.executableURL = exe
+            p.arguments = ["--deploy"]
             let pipe = Pipe()
             p.standardOutput = pipe
             p.standardError = pipe
