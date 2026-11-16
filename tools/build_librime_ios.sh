@@ -18,19 +18,32 @@ exec > >(tee -a "$LOG") 2>&1
 IOS_FLAGS=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF)
 BOOST_INC="$(brew --prefix)/include"
 
-clone() { # url dir —— GitHub 对 HTTP2 偶发 framing 错误，固定 HTTP/1.1 + 三次重试
-  if [ -d "$2/.git" ]; then return 0; fi
-  local n=1
-  until git -c http.version=HTTP/1.1 clone --depth 1 "$1" "$2"; do
-    n=$((n + 1))
-    if [ "$n" -gt 3 ]; then echo "clone 失败三次: $1"; exit 1; fi
-    echo "clone 重试 #$n: $1"; sleep 8
+clone() { # url dir —— github.com 的 archive 跳转会间歇 404/超时，直连 codeload 稳定
+  if [ -d "$2" ] && [ -n "$(ls -A "$2" 2>/dev/null)" ]; then return 0; fi
+  local base="${1#https://github.com/}"
+  base="https://codeload.github.com/$base/tar.gz"
+  local n=1 ok=0
+  while [ "$n" -le 6 ] && [ "$ok" -eq 0 ]; do
+    for ref in HEAD master main develop; do
+      if curl -fsSL --max-time 180 -o /tmp/_rime_dep.tgz "$base/$ref" 2>/dev/null; then
+        ok=1; break
+      fi
+    done
+    if [ "$ok" -eq 0 ]; then
+      n=$((n + 1))
+      echo "下载重试 #$n: $1"; sleep 8
+    fi
   done
+  if [ "$ok" -eq 0 ]; then echo "下载失败: $1"; return 1; fi
+  rm -rf "$2"
+  mkdir -p "$2"
+  tar xzf /tmp/_rime_dep.tgz -C "$2" --strip-components=1
+  rm -f /tmp/_rime_dep.tgz
 }
 
 echo "== 1/6 依赖源码 =="
 clone https://github.com/google/leveldb.git        "$ROOT/leveldb"
-clone https://github.com/rime/marisa               "$ROOT/marisa"      # rime 维护的分叉，带 cmake
+clone https://github.com/s-yata/marisa-trie.git    "$ROOT/marisa"      # marisa 上游（自带 CMake）
 clone https://github.com/BYVoid/OpenCC.git         "$ROOT/opencc"
 clone https://github.com/yaml-cpp/yaml-cpp.git     "$ROOT/yaml-cpp"
 clone https://github.com/rime/librime.git          "$ROOT/librime"
@@ -55,14 +68,13 @@ cmake -S "$ROOT/opencc" -B "$ROOT/build-opencc" "${IOS_FLAGS[@]}" -DBUILD_SHARED
 cmake --build "$ROOT/build-opencc" -j
 
 echo "== 6/6 librime + 插件 =="
-# 插件源码放进 librime/plugins/，librime 会一并编译（sample 插件的惯例）
+# 插件源码放进 librime/plugins/，经 RIME_PLUGINS 传给 CMake
 mkdir -p "$ROOT/librime/plugins"
 for p in librime-lua librime-octagram librime-emoji; do
   rm -rf "$ROOT/librime/plugins/$p"
   cp -R "$ROOT/$p" "$ROOT/librime/plugins/$p"
 done
 
-LUA_INC="$ROOT/librime-lua/deps/lua-5.4.6/src"   # librime-lua 自带 lua 源码
 cmake -S "$ROOT/librime" -B "$ROOT/build-librime" "${IOS_FLAGS[@]}" \
   -DBUILD_TESTING=OFF -DENABLE_LOGGING=OFF \
   -DBoost_INCLUDE_DIR="$BOOST_INC" \
@@ -70,7 +82,7 @@ cmake -S "$ROOT/librime" -B "$ROOT/build-librime" "${IOS_FLAGS[@]}" \
   -Dmarisa_DIR="$ROOT/build-marisa" \
   -Dyaml-cpp_DIR="$ROOT/build-yaml-cpp" \
   -DOpenCC_ROOT="$ROOT/build-opencc" \
-  -DRIME_PLUGINS="$ROOT/librime/plugins"
+  -DRIME_PLUGINS="$ROOT/librime/plugins/librime-lua;$ROOT/librime/plugins/librime-octagram;$ROOT/librime/plugins/librime-emoji"
 cmake --build "$ROOT/build-librime" -j
 
 echo "== 完成 =="

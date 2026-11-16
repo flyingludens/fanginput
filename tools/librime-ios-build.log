@@ -1,5 +1,3 @@
 == 1/6 依赖源码 ==
-Cloning into '/Users/fang/Documents/Projects/best-input/build/librime-ios/leveldb'...
-fatal: unable to access 'https://github.com/google/leveldb.git/': Empty reply from server
-clone 重试 #2: https://github.com/google/leveldb.git
-Cloning into '/Users/fang/Documents/Projects/best-input/build/librime-ios/leveldb'...
+下载重试 #2: https://github.com/s-yata/marisa-trie.git
+下载重试 #3: https://github.com/s-yata/marisa-trie.git
