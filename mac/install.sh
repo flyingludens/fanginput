@@ -26,6 +26,9 @@ fi
 
 BIN="$DEST/BestInput.app/Contents/MacOS/BestInput"
 "$BIN" --register
+# 重装会替换 bundle、杀掉旧进程，系统可能把这个输入源从「当前使用的输入源」
+# 列表里摘掉——那时切过去敲字只会出英文。这里重新选中一次。
+"$BIN" --activate
 set +e
 "$BIN" --check-source
 CODE=$?
@@ -42,10 +45,10 @@ cat <<EOF
 安装完成：$DEST/BestInput.app
 
 下一步：
-  1. 注销并重新登录。
-     不是"进不进列表"的问题：imklaunchagent 只在登录时建立 bundle 表，
-     表里没有的 bundle 一律以 "Refusing connection name" 拒绝，
-     现象就是切得过去、但按键全部漏给应用。
+  1. 只有首次装一个全新的 bundle id 才需要注销重新登录。
+     imklaunchagent 只在登录时建立 bundle 表，表里没有的 bundle 一律以
+     "Refusing connection name" 拒绝，现象是切得过去、但按键全部漏给应用。
+     同一个 bundle id 覆盖安装不用重登，本脚本已重新选中输入源。
   2. 系统设置 → 键盘 → 文字输入 → 输入源 → 编辑 → ＋ → 简体中文 → BestInput
   3. 用 Ctrl+空格 或输入法菜单切过去，就可以打字了
 

@@ -28,8 +28,20 @@ enum InputSource {
         return st == noErr
     }
 
+    /// 把输入源设为当前输入法。注册/重装之后系统可能把它从「当前使用的输入源」
+    /// 列表里摘掉，这时切过去敲字只会出英文——重新选一次即可。
+    @discardableResult
+    static func select(_ s: TISInputSource) -> Bool {
+        TISSelectInputSource(s) == noErr
+    }
+
     static func isEnabled(_ s: TISInputSource) -> Bool {
         guard let p = TISGetInputSourceProperty(s, kTISPropertyInputSourceIsEnabled) else { return false }
+        return (Unmanaged<AnyObject>.fromOpaque(p).takeUnretainedValue() as? Bool) ?? false
+    }
+
+    static func isSelected(_ s: TISInputSource) -> Bool {
+        guard let p = TISGetInputSourceProperty(s, kTISPropertyInputSourceIsSelected) else { return false }
         return (Unmanaged<AnyObject>.fromOpaque(p).takeUnretainedValue() as? Bool) ?? false
     }
 

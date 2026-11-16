@@ -177,6 +177,16 @@ if CommandLine.arguments.contains("--check-source") {
     exit(InputSource.check())
 }
 
+if CommandLine.arguments.contains("--activate") {
+    guard let s = InputSource.find() else {
+        print("未注册：先跑 --register")
+        exit(1)
+    }
+    InputSource.enable(s)
+    print("select = \(InputSource.select(s))")
+    exit(InputSource.isSelected(s) ? 0 : 2)
+}
+
 if CommandLine.arguments.contains("--settings") {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
