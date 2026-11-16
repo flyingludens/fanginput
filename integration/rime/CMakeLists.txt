@@ -1,5 +1,10 @@
 # 插件目标：编译成动态库，放进 librime 的插件目录（与 rime-lua 等同级）。
 # 需要 librime 的头文件与库；macOS 上通常是 /Library/Input Methods/Squirrel.app 内的 Frameworks。
+#
+# 坑：Homebrew 的 librime 只装 C API 头（rime_api.h 等 4 个），插件要的
+# <rime/filter.h> / <rime/engine.h> 等内部头不在里面——pkg-config 能过、
+# 编译会挂在 #include 上。首次落地前 clone 一份 librime 源码，把 include
+# 路径指到其 src/ 目录（或用同版本源码头文件）。
 
 cmake_minimum_required(VERSION 3.16)
 project(rime-bestinput CXX)

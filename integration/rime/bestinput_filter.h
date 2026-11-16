@@ -69,7 +69,8 @@ class BestInputFilter : public Filter {
   bool use_reversal_ = false;  // 回删即误选的启发式：默认关闭，理由见 .cc
   // (作用域, code) → (时间戳, 上一次展示的候选下标序)，用于换位阈值
   std::map<std::string, std::pair<double, std::vector<size_t>>> prev_order_;
-  // 上一次上屏的 (code, text, 时间戳)，用于「回删改选 = 误选」判定
+  // 上一次上屏的 (code, text, 时间戳)，用于「回删改选 = 误选」判定；
+  // code 在 commit 时刻从 ctx->input() 现取（commit_notifier 在输入被清空前触发）
   std::string last_code_;
   std::string last_text_;
   double last_commit_at_ = 0.0;

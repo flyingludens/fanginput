@@ -17,6 +17,10 @@
 
 namespace rime {
 
+namespace {
+constexpr double kPrevOrderTtl = 12 * 3600.0;  // 展示顺序记忆的有效期
+}
+
 // ---------------------------------------------------------------- RankedTranslation
 
 bool RankedTranslation::Next() {
@@ -87,9 +91,13 @@ an<Translation> BestInputFilter::Apply(an<Translation> translation,
     translation->Next();
   }
 
-  // 2) code 与上下文：code 取当前段的输入，prev 取 commit_history 的最近一条非 thru 记录
+  // 2) code 与上下文：code 取当前段的输入（多段输入时整行 input 会把别的段的
+  //    音节混进来）；prev 取 commit_history 的最近一条非 thru 记录
   Context* ctx = engine_ ? engine_->context() : nullptr;
-  std::string code = ctx ? ctx->input() : "";
+  std::string code;
+  if (ctx) {
+    code = !ctx->composition().empty() ? ctx->composition().back().input : ctx->input();
+  }
   std::string prev;
   if (ctx) {
     const auto& history = ctx->commit_history();
@@ -108,9 +116,16 @@ an<Translation> BestInputFilter::Apply(an<Translation> translation,
   static_logp.reserve(pool.size());
   for (const auto& cand : pool) {
     texts.push_back(cand->text());
-    // librime 的 Candidate 不直接暴露词库权重：拼音候选是 Phrase，取 entry().weight()
+    // librime 的 Candidate 不直接暴露词库权重：拼音候选是 Phrase，取 entry().weight()。
+    // 简繁转换（simplifier）会把候选包成 ShadowCandidate，真正的权重在 wrapped 里，
+    // 不剥一层的话权重全是 0、p0 退化为均匀分布；uniquifier 混进的 SimpleCandidate
+    // 拿不到权重，也只能按 0 处理——首次落地时要真机验证这条路径的候选构成。
+    an<Candidate> inner = cand;
+    if (auto shadow = As<ShadowCandidate>(cand)) {
+      inner = shadow->wrapped();
+    }
     double w = 0.0;
-    if (auto phrase = As<Phrase>(cand)) {
+    if (auto phrase = As<Phrase>(inner)) {
       w = phrase->weight();
     }
     static_logp.push_back(w);
@@ -121,12 +136,20 @@ an<Translation> BestInputFilter::Apply(an<Translation> translation,
 
   // 4) 稳定排序 + 换位阈值：在位者先站住，挑战者要多出 margin 才顶得上去。
   //    margin 的语义与 proto/engine.py 的 _apply_margin 一致。
+  // 记忆表只增不减会一直吃内存：先清掉过 TTL 的条目。
+  for (auto it = prev_order_.begin(); it != prev_order_.end();) {
+    if (now - it->second.first > kPrevOrderTtl) {
+      it = prev_order_.erase(it);
+    } else {
+      ++it;
+    }
+  }
   std::vector<size_t> order(pool.size());
   for (size_t i = 0; i < order.size(); ++i) order[i] = i;
   const std::string key = scope + "\t" + code;
   const std::vector<size_t>* remembered = nullptr;
   auto hit = prev_order_.find(key);
-  if (hit != prev_order_.end() && now - hit->second.first <= 12 * 3600.0) {
+  if (hit != prev_order_.end() && now - hit->second.first <= kPrevOrderTtl) {
     remembered = &hit->second.second;
   }
   std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
@@ -157,9 +180,13 @@ void BestInputFilter::OnCommit(Context* ctx) {
   if (text.empty()) return;
 
   const std::string scope = CurrentScope();
-  const std::string prev = last_text_;
-  store_->ObserveCommit(scope, last_code_ /* code 在 select 时记录，见下 */, text, prev);
+  // code 取提交时刻的输入串：commit_notifier 在输入被清空之前触发（engine.cc 的
+  // commit 路径）。整句一次上屏时这是整句的串，学习粒度是骨架级近似——落地时按
+  // segment 拆词，这是与 proto/engine.py 的「按 code 学习」对齐的最后一公里。
+  const std::string code = ctx->input();
+  store_->ObserveCommit(scope, code, text, last_text_);
 
+  last_code_ = code;
   last_text_ = text;
   last_commit_at_ = static_cast<double>(time(nullptr));
 }
