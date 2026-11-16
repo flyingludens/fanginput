@@ -2,3 +2,5 @@
 __pycache__/
 *.pyc
 mac/build/
+ios/BestInput.xcodeproj/
+ios/Resources/lexicon.tsv

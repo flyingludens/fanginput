@@ -90,3 +90,19 @@ integration/rime/ 插件骨架：filter / store / module / schema patch / CMake
 - 上下文项在强偏好场景里无收益，只在歧义时有用。
 - 多设备同步的证据合并没设计。
 - 真机延迟、内存、部署耗时全部待测（预算见 03 文档）。
+
+## iOS 版本（ios/）
+
+iPhone 键盘扩展，纯 Swift 引擎（音节表切分 + 模糊音 + 简拼 + 末段前缀补全 + 简化版学习），
+词库由 `tools/build_ios_lexicon.py` 从本机 Rime 词库编译成内嵌 TSV（8 万词条 / 2.1MB）。
+不依赖 librime——iOS 端没有现成构建，嵌入 58MB 表也超出键盘扩展预算；mac 端继续用 librime。
+
+```bash
+cd ios && ./install.sh        # 生成工程 → 真机构建 → 安装到已配对的 iPhone
+```
+
+前置：Xcode 登录 Apple ID（免费团队即可）、`brew install xcodegen`、设备开启开发者模式。
+免费签名 7 天过期，到期重跑 `./install.sh`。
+
+启用：设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 小方输入法。打拼音：候选栏点词上屏、
+空格上屏首选、回车上屏原文、「中/英」切换。没有整句解码，先打词组。
