@@ -27,7 +27,15 @@ struct ContentView: View {
             Section("输入") {
                 Toggle("模糊音（zh↔z、n↔l）", isOn: $settings.fuzzyEnabled)
                     .onChange(of: settings.fuzzyEnabled) { _ in persist() }
-                Text("关掉后精确拼写永远优先。")
+                Text("关掉后精确拼写永远优先。九键/全键也可以直接在键盘底行的「九」「全」键上切换。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("反馈") {
+                Toggle("按键震动", isOn: $settings.hapticsEnabled)
+                    .onChange(of: settings.hapticsEnabled) { _ in persist() }
+                Text("iOS 限制：震动需要在本键盘的设置里打开「允许完全访问」才生效（键盘离线不联网，开了也只是解锁触感与长按光标移动）。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

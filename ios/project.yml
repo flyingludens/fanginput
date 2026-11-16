@@ -62,4 +62,6 @@ targets:
             # TIGetDefaultDictationLanguagesForKeyboardLanguage(nil)：
             # 「setObject:forKey: key cannot be nil」——2026-11-16 闪退事故根因
             PrimaryLanguage: zh-Hans
-        RequestsOpenAccess: false
+        # 开放「允许完全访问」开关：震动反馈（UIFeedbackGenerator）在键盘扩展里
+        # 只有开了它才生效。键盘本身零网络零上传，开了也不碰任何数据。
+        RequestsOpenAccess: true

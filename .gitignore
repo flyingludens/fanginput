@@ -4,3 +4,4 @@ __pycache__/
 mac/build/
 ios/BestInput.xcodeproj/
 ios/Resources/lexicon.tsv
+/build/

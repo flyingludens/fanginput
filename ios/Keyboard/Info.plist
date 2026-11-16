@@ -33,6 +33,6 @@
 		<string>$(PRODUCT_MODULE_NAME).KeyboardViewController</string>
 	</dict>
 	<key>RequestsOpenAccess</key>
-	<false/>
+	<true/>
 </dict>
 </plist>

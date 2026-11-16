@@ -2,7 +2,11 @@ import AppKit
 import CoreText
 
 // 用《小篆》字体把「方」渲染成图标。字体 OFL 1.1，可商用可修改。
-let otfPath = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/xiaozhuan/xiaozhuan/Chine-Culture-Xiaozhuan-1.000/Chine-Culture-Xiaozhuan.otf"
+// 字体已入库 assets/fonts/（此前默认 /tmp 会被系统清掉——2026-11-16 字体丢失事故）
+let otfPath = CommandLine.arguments.count > 1
+    ? CommandLine.arguments[1]
+    : URL(fileURLWithPath: (#filePath as NSString).deletingLastPathComponent)
+        .appendingPathComponent("../../assets/fonts/Chine-Culture-Xiaozhuan.otf").path
 let outDir = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "build/icon.iconset"
 
 let url = URL(fileURLWithPath: otfPath)

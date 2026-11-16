@@ -15,6 +15,7 @@ final class KeyboardViewController: UIInputViewController {
     private var candidates: [Candidate] = []
     private var chineseMode = true
     private var shiftOn = false
+    private var symbolLayer = false      // 123 进入的符号层
     private let haptic = UIImpactFeedbackGenerator(style: .light)
 
     // MARK: - 视图
@@ -118,23 +119,47 @@ final class KeyboardViewController: UIInputViewController {
 
     private func rebuildMainKeys() {
         mainStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        if settings.t9Enabled { buildT9Keys() } else { buildQwertyKeys() }
+        if symbolLayer {
+            buildSymbolKeys()
+        } else if settings.t9Enabled {
+            buildT9Keys()
+        } else {
+            buildQwertyKeys()
+        }
         refresh()
     }
 
     private func buildQwertyKeys() {
         mainStack.addArrangedSubview(letterRow("qwertyuiop"))
-        mainStack.addArrangedSubview(letterRow("asdfghjkl"))
+        mainStack.addArrangedSubview(letterRow("asdfghjkl", inset: 16))
         mainStack.addArrangedSubview(letterRow("zxcvbnm",
             leading: ("⇧", #selector(shiftTap), shiftStyle),
             trailing: ("⌫", #selector(backspace), functionStyle)))
-        mainStack.addArrangedSubview(bottomRow([
-            ("中", #selector(toggleMode)),
-            ("，", #selector(insertComma)),
-            ("空格", #selector(spaceKey)),
-            ("。", #selector(insertPeriod)),
-            ("回车", #selector(returnKey)),
-        ]))
+        mainStack.addArrangedSubview(systemBottomRow())
+    }
+
+    /// 底行按系统键盘结构：123 / 九全 / 中英 / 空格 / 回车（空格自动撑满剩余）
+    private func systemBottomRow() -> UIStackView {
+        let rowStack = UIStackView()
+        rowStack.axis = .horizontal
+        rowStack.spacing = 5
+        rowStack.distribution = .fill
+        func add(_ title: String, action: Selector, width: CGFloat) {
+            let button = makeKey(title: title, sub: nil, style: .function, action: action)
+            button.accessibilityIdentifier = title
+            if title == "中" { modeButton = button }
+            button.widthAnchor.constraint(equalToConstant: width).isActive = true
+            rowStack.addArrangedSubview(button)
+        }
+        add("123", action: #selector(toggle123), width: 46)
+        add(settings.t9Enabled ? "全" : "九", action: #selector(toggleLayout), width: 44)
+        add(chineseMode ? "中" : "英", action: #selector(toggleMode), width: 44)
+        spaceButton = makeKey(title: "空格", sub: nil, style: .space, action: #selector(spaceKey))
+        spaceButton.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        spaceButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        rowStack.addArrangedSubview(spaceButton)
+        add("回车", action: #selector(returnKey), width: 52)
+        return rowStack
     }
 
     private func buildT9Keys() {
@@ -146,36 +171,59 @@ final class KeyboardViewController: UIInputViewController {
         for chunk in stride(from: 0, to: digits.count, by: 3) {
             mainStack.addArrangedSubview(t9Row(Array(digits[chunk ..< min(chunk + 3, digits.count)])))
         }
-        mainStack.addArrangedSubview(bottomRow([
-            ("中", #selector(toggleMode)),
-            ("⌫", #selector(backspace)),
-            ("空格", #selector(spaceKey)),
-            ("回车", #selector(returnKey)),
+        mainStack.addArrangedSubview(uniformRow([
+            ("123", nil, #selector(toggle123), .function),
+            (settings.t9Enabled ? "全" : "九", nil, #selector(toggleLayout), .function),
+            (chineseMode ? "中" : "英", nil, #selector(toggleMode), .function),
+            ("⌫", nil, #selector(backspace), .function),
+            ("空格", nil, #selector(spaceKey), .space),
+            ("回车", nil, #selector(returnKey), .function),
+        ]))
+    }
+
+    /// 符号层（123 进入）：直插字符，不打断中文组合
+    private func buildSymbolKeys() {
+        let rows: [[String]] = [
+            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+            ["-", "/", ":", ";", "(", ")", "$", "&", "@", "\""],
+            [".", ",", "?", "!", "'", "#"],
+        ]
+        for chars in rows {
+            mainStack.addArrangedSubview(uniformRow(
+                chars.map { ($0, nil, #selector(insertLiteral), .letter) }
+            ))
+        }
+        mainStack.addArrangedSubview(uniformRow([
+            ("ABC", nil, #selector(toggle123), .function),
+            (settings.t9Enabled ? "全" : "九", nil, #selector(toggleLayout), .function),
+            (chineseMode ? "中" : "英", nil, #selector(toggleMode), .function),
+            ("⌫", nil, #selector(backspace), .function),
+            ("空格", nil, #selector(spaceKey), .space),
+            ("回车", nil, #selector(returnKey), .function),
         ]))
     }
 
     private var shiftStyle: KeyStyle { .function }
     private var functionStyle: KeyStyle { .function }
 
-    private func letterRow(_ letters: String,
+    private func letterRow(_ letters: String, inset: CGFloat = 0,
                            leading: (String, Selector, KeyStyle)? = nil,
                            trailing: (String, Selector, KeyStyle)? = nil) -> UIStackView {
         var keys: [(String, String?, Selector, KeyStyle)] = []
         if let leading { keys.append((leading.0, nil, leading.1, leading.2)) }
         for ch in letters { keys.append((String(ch), nil, #selector(letterTap), .letter)) }
         if let trailing { keys.append((trailing.0, nil, trailing.1, trailing.2)) }
-        return uniformRow(keys)
+        let rowStack = uniformRow(keys)
+        if inset > 0 {
+            rowStack.isLayoutMarginsRelativeArrangement = true
+            rowStack.layoutMargins = UIEdgeInsets(top: 0, left: inset, bottom: 0, right: inset)
+        }
+        return rowStack
     }
 
     private func t9Row(_ digits: [(String, String)]) -> UIStackView {
         uniformRow(digits.map { id, sub in
             (id, sub, #selector(digitTap), KeyStyle.letter)
-        })
-    }
-
-    private func bottomRow(_ items: [(String, Selector)]) -> UIStackView {
-        uniformRow(items.map { title, action in
-            (title, nil, action, title == "空格" ? KeyStyle.space : KeyStyle.function)
         })
     }
 
@@ -198,17 +246,25 @@ final class KeyboardViewController: UIInputViewController {
 
     private enum KeyStyle { case letter, function, space }
 
+    private func buzz() {
+        guard settings.hapticsEnabled else { return }
+        haptic.impactOccurred()
+    }
+
     private func makeKey(title: String, sub: String?, style: KeyStyle, action: Selector) -> UIButton {
         var config = UIButton.Configuration.plain()
         config.title = title
         config.subtitle = sub
+        let normal: UIColor = style == .function ? .tertiarySystemFill : .systemBackground
+        // 显式清掉默认背景：Configuration.plain 在新系统上自带玻璃/模糊层，
+        // 会把候选词糊住（2026-11-16「待选词被模糊一层遮住」的原因）
+        config.background = .clear()
+        config.background.backgroundColor = normal
         config.titleAlignment = .center
         config.cornerStyle = .medium
-        let normal: UIColor = style == .function ? .tertiarySystemFill : .systemBackground
-        config.background.backgroundColor = normal
-        config.baseForegroundColor = .label
-        config.titleLineBreakMode = .byTruncatingTail
-        let titleSize: CGFloat = style == .letter ? 22 : (title == "空格" ? 14 : 13)
+        config.contentInsets = NSDirectionalEdgeInsets(top: 1, leading: 0, bottom: 1, trailing: 0)
+        config.titleLineBreakMode = .byClipping
+        let titleSize: CGFloat = style == .letter ? 21 : (title == "空格" ? 14 : 13)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var out = incoming
             out.font = UIFont.systemFont(ofSize: titleSize,
@@ -224,7 +280,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
-            self?.haptic.impactOccurred()
+            self?.buzz()
         })
         button.configurationUpdateHandler = { [normal] button in
             button.configuration?.background.backgroundColor =
@@ -256,9 +312,29 @@ final class KeyboardViewController: UIInputViewController {
         refresh()
     }
 
+    @objc private func insertLiteral(_ sender: UIButton) {
+        buzz()
+        if let text = sender.accessibilityIdentifier {
+            textDocumentProxy.insertText(text)
+        }
+    }
+
+    @objc private func toggle123() {
+        symbolLayer.toggle()
+        rebuildMainKeys()
+    }
+
+    /// 九键/全键切换：写回设置（App Group / 本地双写），键上按钮与设置页双向同步
+    @objc private func toggleLayout() {
+        settings.t9Enabled.toggle()
+        SharedSettings.save(settings)
+        symbolLayer = false
+        rebuildMainKeys()
+    }
+
     @objc private func shiftTap() {
         shiftOn.toggle()
-        haptic.impactOccurred()
+        buzz()
     }
 
     @objc private func toggleMode() {
@@ -333,6 +409,7 @@ final class KeyboardViewController: UIInputViewController {
             var config = UIButton.Configuration.plain()
             config.title = cand.word
             config.cornerStyle = .medium
+            config.background = .clear()
             config.background.backgroundColor = idx == 0 ? .secondarySystemBackground : .clear
             config.baseForegroundColor = idx == 0 ? .label : .secondaryLabel
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
@@ -343,7 +420,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             let button = UIButton(configuration: config)
             button.addAction(UIAction { [weak self] _ in
-                self?.haptic.impactOccurred()
+                self?.buzz()
                 self?.commit(cand)
             }, for: .touchUpInside)
             candidateStack.addArrangedSubview(button)

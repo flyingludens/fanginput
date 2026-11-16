@@ -9,6 +9,7 @@ import Security
 struct KeyboardSettings: Codable, Equatable {
     var t9Enabled = false
     var fuzzyEnabled = true
+    var hapticsEnabled = true
 }
 
 enum SharedSettings {
