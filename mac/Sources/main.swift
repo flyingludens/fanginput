@@ -182,9 +182,12 @@ if CommandLine.arguments.contains("--preview-polish") {
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
             let panel = PolishPanel()
-            panel.show(PolishSuggestion(original: "这个这个方案其实吧我觉得挺好的，就是说还要再想想。",
-                                        polished: "这个方案我觉得挺好的，还要再想想。",
-                                        note: "去掉口语填充「其实吧」· 重复了「这个」"),
+            panel.show(title: "润色 · 去掉口语填充「其实吧」· 重复了「这个」",
+                       body: "这个方案我觉得挺好的，还要再想想。",
+                       hint: "Tab 采纳    Esc 忽略",
+                       suggestion: PolishSuggestion(original: "这个这个方案其实吧我觉得挺好的，就是说还要再想想。",
+                                                    polished: "这个方案我觉得挺好的，还要再想想。",
+                                                    note: "去掉口语填充「其实吧」· 重复了「这个」"),
                        near: NSRect(x: 420, y: 600, width: 2, height: 20))
         }
     }

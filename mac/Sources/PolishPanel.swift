@@ -65,35 +65,27 @@ final class PolishPanel: NSPanel {
         contentView = card
     }
 
-    func show(_ suggestion: PolishSuggestion, near caret: NSRect) {
+    /// 只有一种形态：标题 + 正文 + 一行提示。建议只是正文里的一种内容，
+    /// 不再分 show / showNotice 两条路——分岔就是漏掉自动关闭、Esc 判错的来源。
+    /// - Parameter suggestion: 非 nil 时 Tab 可采纳，正文就是要替换成的那句
+    func show(title: String, body: String, hint: String,
+              suggestion: PolishSuggestion?, near caret: NSRect) {
         self.suggestion = suggestion
-        titleLabel.stringValue = "润色 · \(suggestion.note)"
-        bodyLabel.stringValue = suggestion.polished
-        hintLabel.stringValue = "Tab 采纳    Esc 忽略"
-        hintLabel.isHidden = false
+        titleLabel.stringValue = title
+        bodyLabel.stringValue = body
+        hintLabel.stringValue = hint
         layoutCard(above: caret)
         orderFrontRegardless()
         scheduleAutoHide()
     }
 
-    /// 一段时间没人动就自己关：Esc 在输入法失焦时收不到，得有一条兜底路径
+    /// 一段时间没人处理就自己关。Esc 要在输入法持有焦点时才收得到，
+    /// 定时器是不依赖任何外部通道的兜底。
     private func scheduleAutoHide() {
         autoHideTask?.cancel()
         let task = DispatchWorkItem { [weak self] in self?.hidePanel() }
         autoHideTask = task
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: task)
-    }
-
-    /// 无建议时也显示：调试期用它区分「热键没生效」和「生效了但没有内容」
-    func showNotice(_ title: String, detail: String, near caret: NSRect) {
-        suggestion = nil
-        titleLabel.stringValue = title
-        bodyLabel.stringValue = detail
-        hintLabel.stringValue = ""
-        hintLabel.isHidden = true
-        layoutCard(above: caret)
-        orderFrontRegardless()
-        scheduleAutoHide()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: task)
     }
 
     /// 点面板任意位置即关闭

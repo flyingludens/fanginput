@@ -29,7 +29,8 @@ final class BestInputController: IMKInputController {
     // 润色：当前待采纳的建议。句子在按快捷键的那一刻现读，不攒缓冲——
     // 攒缓冲要拦在 flushCommit 里，多一次对象消息就可能把上屏路径带崩
     // （2026-11-17 SIGBUS at flushCommit），而且跨控制器/跨输入法都对不上。
-    private var pendingSuggestion: PolishSuggestion?
+    /// 有建议时面板自己持有；控制器不再维护第二份状态（两份状态必然分叉）
+    private var pendingSuggestion: PolishSuggestion? { PolishPanel.shared.suggestion }
     private var polishGeneration: Int {
         get { AppState.polishGeneration }
         set { AppState.polishGeneration = newValue }
@@ -223,30 +224,29 @@ final class BestInputController: IMKInputController {
         Log.write("polish: 触发 enabled=\(Prefs.polishEnabled)")
 
         guard Prefs.polishEnabled else {
-            PolishPanel.shared.showNotice("润色未开启",
-                                          detail: "在设置里勾选「润色建议」",
-                                          near: caretRect())
+            PolishPanel.shared.show(title: "润色未开启", body: "在设置里勾选「润色建议」",
+                                    hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
         guard let client else {
-            PolishPanel.shared.showNotice("小方还没接管这里",
-                                          detail: "在输入框里点一下，切到小方输入法再按一次",
-                                          near: caretRect())
+            PolishPanel.shared.show(title: "小方还没接管这里",
+                                    body: "在输入框里点一下，切到小方输入法再按一次",
+                                    hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
         guard let captured = Self.currentSentence(in: client) else {
             // 光标不在文本里、或应用不提供文本（Chromium 系常见）
-            PolishPanel.shared.showNotice("这里读不到文字",
-                                          detail: "把光标放进一个输入框再按一次",
-                                          near: caretRect())
+            PolishPanel.shared.show(title: "这里读不到文字",
+                                    body: "把光标放进一个输入框再按一次",
+                                    hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
         let sentence = captured.text
         Log.write("polish: 读到 \(sentence.count) 字")
         guard sentence.count >= 2 else {
-            PolishPanel.shared.showNotice("这句还没成句",
-                                          detail: "光标前不足两个字，先打几个字",
-                                          near: caretRect())
+            PolishPanel.shared.show(title: "这句还没成句",
+                                    body: "光标前不足两个字，先打几个字",
+                                    hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
         let anchor = captured.startRect
@@ -256,14 +256,15 @@ final class BestInputController: IMKInputController {
         PolishService.preferred.polish(sentence) { [weak self] suggestion in
             DispatchQueue.main.async {
                 guard let suggestion else {
-                    PolishPanel.shared.showNotice("这一句没有建议",
-                                                  detail: "已通读，不需要改",
-                                                  near: anchor)
+                    PolishPanel.shared.show(title: "这一句没有建议", body: "已通读，不需要改",
+                                            hint: "Esc 关闭", suggestion: nil, near: anchor)
                     return
                 }
                 guard let self, generation == self.polishGeneration else { return }
-                self.pendingSuggestion = suggestion
-                PolishPanel.shared.show(suggestion, near: anchor)
+                PolishPanel.shared.show(title: "润色 · \(suggestion.note)",
+                                        body: suggestion.polished,
+                                        hint: "Tab 采纳    Esc 忽略",
+                                        suggestion: suggestion, near: anchor)
             }
         }
     }
@@ -334,7 +335,6 @@ final class BestInputController: IMKInputController {
     }
 
     private func dismissSuggestion() {
-        pendingSuggestion = nil
         polishGeneration += 1
         PolishPanel.shared.hidePanel()
     }
