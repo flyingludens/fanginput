@@ -24,10 +24,18 @@ EOF
 fi
 
 BIN="$DEST/BestInput.app/Contents/MacOS/BestInput"
-"$BIN" --register
-# 重装会替换 bundle，系统可能把这个输入源从「当前使用的输入源」
-# 列表里摘掉——那时切过去敲字只会出英文。这里重新选中一次。
-"$BIN" --activate
+# 只在尚未注册/未启用时才注册并选中；已注册就不要每次 TISRegisterInputSource
+# 重新注册（重复注册会把这个输入源从系统列表里摘掉，表现为需要重新登录才能恢复）。
+set +e
+"$BIN" --check-source >/dev/null 2>&1
+NEEDS_REG=$?
+set -e
+if [ "$NEEDS_REG" -ne 0 ]; then
+  "$BIN" --register
+  "$BIN" --activate
+else
+  echo "输入源已注册启用，跳过重新注册（避免被摘掉、无需重登）"
+fi
 set +e
 "$BIN" --check-source
 CODE=$?
