@@ -269,19 +269,31 @@ final class BestInputController: IMKInputController {
                                     hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
-        // 有选区就润色选中的内容，没选区就顺着光标续写
+        // 有选区就润色选中的内容，没选区就顺着光标续写（续写要读光标前一大段上下文，不是只读最后一句）
         let selection = client.selectedRange()
         let isRewrite = selection.length > 0
-        let captured = isRewrite
-            ? Self.selection(in: client, range: selection)
-            : Self.currentSentence(in: client)
-        guard let captured else {
-            PolishPanel.shared.show(title: "这里读不到文字",
-                                    body: plain("把光标放进一个输入框再按一次"),
-                                    hint: "Esc 关闭", suggestion: nil, near: caretRect())
-            return
+        let anchor: NSRect
+        let modelBefore: String
+        if isRewrite {
+            guard let cap = Self.selection(in: client, range: selection) else {
+                PolishPanel.shared.show(title: "这里读不到文字",
+                                        body: plain("把光标放进一个输入框再按一次"),
+                                        hint: "Esc 关闭", suggestion: nil, near: caretRect())
+                return
+            }
+            anchor = cap.startRect
+            modelBefore = cap.text
+        } else {
+            guard let ctx = Self.contextBeforeCaret(in: client) else {
+                PolishPanel.shared.show(title: "这里读不到文字",
+                                        body: plain("把光标放进一个输入框再按一次"),
+                                        hint: "Esc 关闭", suggestion: nil, near: caretRect())
+                return
+            }
+            anchor = Self.caretAnchor(in: client, at: selection.location)
+            modelBefore = ctx
         }
-        let payloadLength = isRewrite ? selection.length : (captured.text as NSString).length
+        let payloadLength = (modelBefore as NSString).length
         Log.write("polish: \(isRewrite ? "润色" : "续写") 读到 \(payloadLength) 字")
         guard payloadLength >= 2 else {
             PolishPanel.shared.show(title: "内容太短",
@@ -289,7 +301,6 @@ final class BestInputController: IMKInputController {
                                     hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
-        let anchor = captured.startRect
 
         polishGeneration += 1
         let generation = polishGeneration
@@ -301,12 +312,12 @@ final class BestInputController: IMKInputController {
 
         // 先占位：模型要几秒，中间不给反馈等于让用户以为没生效
         PolishPanel.shared.show(title: "\(polisher.name) · \(mode.verb)中",
-                                body: plain(captured.text),
+                                body: plain(isRewrite ? modelBefore : String(modelBefore.suffix(80))),
                                 hint: "Esc 取消",
                                 suggestion: nil, near: anchor)
 
-        polisher.suggest(mode: mode, selected: isRewrite ? captured.text : nil,
-                         before: captured.text, after: pendingAfter) { [weak self] suggestion in
+        polisher.suggest(mode: mode, selected: isRewrite ? modelBefore : nil,
+                         before: modelBefore, after: pendingAfter) { [weak self] suggestion in
             DispatchQueue.main.async {
                 guard let self, generation == self.polishGeneration else { return }
                 guard let suggestion else {
@@ -336,6 +347,29 @@ final class BestInputController: IMKInputController {
         // 选区起点拿不到精确矩形，用当前插入点代替；跨行时由面板按屏幕边界收敛
         return (attributed.string, NSRect(x: caret.minX, y: caret.minY,
                                           width: 2, height: caret.height))
+    }
+
+    /// 光标之前的一大段文字，作为续写/润色的上下文（不只最后一句）。默认最多 400 字。
+    static func contextBeforeCaret(in client: IMKTextInput, limit: Int = 400) -> String? {
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound, selection.location > 0 else { return nil }
+        let end = selection.location
+        let start = max(0, end - limit)
+        let range = NSRange(location: start, length: end - start)
+        guard let attributed = client.attributedSubstring(from: range) else { return nil }
+        let text = attributed.string
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+    }
+
+    /// 取光标在屏幕上的矩形；attributes 取不到时用 firstRect 兜底（末尾常常取不到）。
+    static func caretAnchor(in client: IMKTextInput, at location: Int) -> NSRect {
+        var rect = caretRectFromClient(client)
+        if rect == .zero {
+            var actual = NSRange()
+            let fr = client.firstRect(forCharacterRange: NSRange(location: location, length: 0), actualRange: &actual)
+            if fr != .zero { rect = fr }
+        }
+        return rect
     }
 
     /// 光标之后的一小段文字，只用于展示（续写时半透明显示下文）
