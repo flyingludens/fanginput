@@ -172,11 +172,36 @@ if let i = CommandLine.arguments.firstIndex(of: "--polish-llm-test") {
     let group = DispatchGroup()
     group.enter()
     let started = Date()
-    llm.polish(arg) { suggestion in
+    llm.suggest(mode: .rewrite, selected: arg, before: arg) { suggestion in
         let spent = Date().timeIntervalSince(started)
         if let suggestion {
             print(String(format: "耗时：%.1f 秒", spent))
-            print("建议：\(suggestion.polished)")
+            print("建议：\(suggestion.replacement)")
+        } else {
+            print(String(format: "耗时：%.1f 秒（无结果）", spent))
+        }
+        group.leave()
+    }
+    _ = group.wait(timeout: .now() + 15)
+    exit(0)
+}
+
+if let i = CommandLine.arguments.firstIndex(of: "--continue-test") {
+    let arg = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1]
+        : "这个方案整体可以，不过还有几个问题要处理。"
+    guard let llm = LLMPolisher.fromDefaults() else {
+        print("没有配置模型")
+        exit(1)
+    }
+    print("上文：\(arg)")
+    let group = DispatchGroup()
+    group.enter()
+    let started = Date()
+    llm.suggest(mode: .continueWriting, selected: nil, before: arg) { suggestion in
+        let spent = Date().timeIntervalSince(started)
+        if let suggestion {
+            print(String(format: "耗时：%.1f 秒", spent))
+            print("续写：\(suggestion.replacement)")
         } else {
             print(String(format: "耗时：%.1f 秒（无结果）", spent))
         }
@@ -190,9 +215,9 @@ if let i = CommandLine.arguments.firstIndex(of: "--polish-test") {
     // 规则后端的自检：把入参跑一遍，有建议就打印改写与理由
     let text = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1]
         : "这个这个方案其实吧我觉得挺好的，就是说还要再想想。"
-    if let s = RulePolisher.apply(text) {
+    if let s = RulePolisher.apply(text, mode: .rewrite) {
         print("原句：\(s.original)")
-        print("建议：\(s.polished)")
+        print("建议：\(s.replacement)")
         print("理由：\(s.note)")
     } else {
         print("原句：\(text)")
@@ -207,14 +232,73 @@ if CommandLine.arguments.contains("--preview-polish") {
     app.setActivationPolicy(.accessory)
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
+            let old = "这个这个方案其实吧我觉得挺好的，就是说还要再想想。"
+            let new = "这个方案整体可行，仍需进一步斟酌。"
+            let font = Fang.font(Fang.Text.lg, .regular)
+            let body = NSMutableAttributedString()
+            let steps = BestInputController.diff(old, new)
+            let oldFont = Fang.font(Fang.Text.md, .regular)
+            for step in steps {
+                switch step {
+                case .same(let t):
+                    body.append(NSAttributedString(string: t, attributes: [
+                        .font: oldFont, .foregroundColor: Fang.inkTertiary]))
+                case .removed(let t):
+                    body.append(NSAttributedString(string: t, attributes: [
+                        .font: oldFont, .foregroundColor: Fang.danger,
+                        .strikethroughStyle: NSUnderlineStyle.single.rawValue]))
+                case .inserted:
+                    break
+                }
+            }
+            body.append(NSAttributedString(string: "\n", attributes: [.font: oldFont]))
+            for step in steps {
+                switch step {
+                case .same(let t):
+                    body.append(NSAttributedString(string: t, attributes: [
+                        .font: font, .foregroundColor: Fang.inkPrimary]))
+                case .removed:
+                    break
+                case .inserted(let t):
+                    body.append(NSAttributedString(string: t, attributes: [
+                        .font: font, .foregroundColor: Fang.accent]))
+                }
+            }
             let panel = PolishPanel()
-            panel.show(title: "润色 · 去掉口语填充「其实吧」· 重复了「这个」",
-                       body: "这个方案我觉得挺好的，还要再想想。",
+            panel.show(title: "润色 · 模型改写",
+                       body: body,
                        hint: "Tab 采纳    Esc 忽略",
-                       suggestion: PolishSuggestion(original: "这个这个方案其实吧我觉得挺好的，就是说还要再想想。",
-                                                    polished: "这个方案我觉得挺好的，还要再想想。",
+                       suggestion: PolishSuggestion(mode: .rewrite,
+                                                    original: "这个这个方案其实吧我觉得挺好的，就是说还要再想想。",
+                                                    replacement: "这个方案我觉得挺好的，还要再想想。",
                                                     note: "去掉口语填充「其实吧」· 重复了「这个」"),
                        near: NSRect(x: 420, y: 600, width: 2, height: 20))
+        }
+    }
+    app.run()
+}
+
+if CommandLine.arguments.contains("--preview-continue") {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            let font = Fang.font(Fang.Text.lg, .regular)
+            let body = NSMutableAttributedString()
+            body.append(NSAttributedString(string: "还有几个问题要处理。", attributes: [
+                .font: font, .foregroundColor: Fang.inkTertiary]))
+            body.append(NSAttributedString(string: "首先，接口超时策略需要细化，其次异常回滚机制也要明确。", attributes: [
+                .font: font, .foregroundColor: Fang.inkPrimary]))
+            body.append(NSAttributedString(string: "这些做完再上线。", attributes: [
+                .font: font, .foregroundColor: Fang.inkTertiary]))
+            let panel = PolishPanel()
+            panel.show(title: "续写 · 模型续写", body: body,
+                       hint: "Tab 采纳    Esc 忽略",
+                       suggestion: PolishSuggestion(mode: .continueWriting,
+                                                    original: "这个方案整体可以，不过还有几个问题要处理。",
+                                                    replacement: "首先，接口超时策略需要细化，其次异常回滚机制也要明确。",
+                                                    note: "模型续写"),
+                       near: NSRect(x: 420, y: 500, width: 2, height: 20))
         }
     }
     app.run()

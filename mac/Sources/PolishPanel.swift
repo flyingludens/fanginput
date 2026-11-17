@@ -68,11 +68,11 @@ final class PolishPanel: NSPanel {
     /// 只有一种形态：标题 + 正文 + 一行提示。建议只是正文里的一种内容，
     /// 不再分 show / showNotice 两条路——分岔就是漏掉自动关闭、Esc 判错的来源。
     /// - Parameter suggestion: 非 nil 时 Tab 可采纳，正文就是要替换成的那句
-    func show(title: String, body: String, hint: String,
+    func show(title: String, body: NSAttributedString, hint: String,
               suggestion: PolishSuggestion?, near caret: NSRect) {
         self.suggestion = suggestion
         titleLabel.stringValue = title
-        bodyLabel.stringValue = body
+        bodyLabel.attributedStringValue = body
         hintLabel.stringValue = hint
         layoutCard(above: caret)
         orderFrontRegardless()

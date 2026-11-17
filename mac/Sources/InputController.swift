@@ -31,6 +31,10 @@ final class BestInputController: IMKInputController {
     // （2026-11-17 SIGBUS at flushCommit），而且跨控制器/跨输入法都对不上。
     /// 有建议时面板自己持有；控制器不再维护第二份状态（两份状态必然分叉）
     private var pendingSuggestion: PolishSuggestion? { PolishPanel.shared.suggestion }
+    /// 采纳时替换/插入的范围（润色=选区，续写=光标处的空范围）
+    private var pendingRange: NSRange?
+    /// 续写展示用的下文（光标之后的文字，半透明显示）
+    private var pendingAfter = ""
     private var polishGeneration: Int {
         get { AppState.polishGeneration }
         set { AppState.polishGeneration = newValue }
@@ -224,28 +228,33 @@ final class BestInputController: IMKInputController {
         Log.write("polish: 触发 enabled=\(Prefs.polishEnabled)")
 
         guard Prefs.polishEnabled else {
-            PolishPanel.shared.show(title: "润色未开启", body: "在设置里勾选「润色建议」",
+            PolishPanel.shared.show(title: "润色未开启", body: plain("在设置里勾选「润色建议」"),
                                     hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
         guard let client else {
             PolishPanel.shared.show(title: "小方还没接管这里",
-                                    body: "在输入框里点一下，切到小方输入法再按一次",
+                                    body: plain("在输入框里点一下，切到小方输入法再按一次"),
                                     hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
-        guard let captured = Self.currentSentence(in: client) else {
-            // 光标不在文本里、或应用不提供文本（Chromium 系常见）
+        // 有选区就润色选中的内容，没选区就顺着光标续写
+        let selection = client.selectedRange()
+        let isRewrite = selection.length > 0
+        let captured = isRewrite
+            ? Self.selection(in: client, range: selection)
+            : Self.currentSentence(in: client)
+        guard let captured else {
             PolishPanel.shared.show(title: "这里读不到文字",
-                                    body: "把光标放进一个输入框再按一次",
+                                    body: plain("把光标放进一个输入框再按一次"),
                                     hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
-        let sentence = captured.text
-        Log.write("polish: 读到 \(sentence.count) 字")
-        guard sentence.count >= 2 else {
-            PolishPanel.shared.show(title: "这句还没成句",
-                                    body: "光标前不足两个字，先打几个字",
+        let payloadLength = isRewrite ? selection.length : (captured.text as NSString).length
+        Log.write("polish: \(isRewrite ? "润色" : "续写") 读到 \(payloadLength) 字")
+        guard payloadLength >= 2 else {
+            PolishPanel.shared.show(title: "内容太短",
+                                    body: plain(isRewrite ? "选中至少两个字" : "先在前面打几个字"),
                                     hint: "Esc 关闭", suggestion: nil, near: caretRect())
             return
         }
@@ -254,23 +263,29 @@ final class BestInputController: IMKInputController {
         polishGeneration += 1
         let generation = polishGeneration
 
-        // 先占位：模型要几秒，中间不给反馈等于让用户以为没生效
+        let mode: PolishMode = isRewrite ? .rewrite : .continueWriting
         let polisher = PolishService.preferred
-        PolishPanel.shared.show(title: "\(polisher.name) · 改写中",
-                                body: sentence,
+        pendingRange = isRewrite ? selection : NSRange(location: selection.location, length: 0)
+        pendingAfter = isRewrite ? "" : Self.textAfterCaret(in: client)
+
+        // 先占位：模型要几秒，中间不给反馈等于让用户以为没生效
+        PolishPanel.shared.show(title: "\(polisher.name) · \(mode.verb)中",
+                                body: plain(captured.text),
                                 hint: "Esc 取消",
                                 suggestion: nil, near: anchor)
 
-        polisher.polish(sentence) { [weak self] suggestion in
+        polisher.suggest(mode: mode, selected: isRewrite ? captured.text : nil,
+                         before: captured.text) { [weak self] suggestion in
             DispatchQueue.main.async {
+                guard let self, generation == self.polishGeneration else { return }
                 guard let suggestion else {
-                    PolishPanel.shared.show(title: "没有取到改写", body: "这一句已足够好，或请求失败",
+                    PolishPanel.shared.show(title: "没有取到建议",
+                                            body: self.plain("这一句已足够好，或请求失败"),
                                             hint: "Esc 关闭", suggestion: nil, near: anchor)
                     return
                 }
-                guard let self, generation == self.polishGeneration else { return }
-                PolishPanel.shared.show(title: "润色 · \(suggestion.note)",
-                                        body: suggestion.polished,
+                PolishPanel.shared.show(title: "\(suggestion.mode.verb) · \(suggestion.note)",
+                                        body: self.render(suggestion),
                                         hint: "Tab 采纳    Esc 忽略",
                                         suggestion: suggestion, near: anchor)
             }
@@ -281,6 +296,26 @@ final class BestInputController: IMKInputController {
     ///
     /// 只在按下热键时读一次：输入法每次上屏都去读宿主文档，跨进程取文本一旦卡住
     /// 就是整机输入法卡死；用户主动要建议，才值得承担这一次读取。
+    /// 选区内容与它的起始位置
+    static func selection(in client: IMKTextInput, range: NSRange) -> (text: String, startRect: NSRect)? {
+        guard let attributed = client.attributedSubstring(from: range), attributed.length > 0 else {
+            return nil
+        }
+        let caret = caretRectFromClient(client)
+        // 选区起点拿不到精确矩形，用当前插入点代替；跨行时由面板按屏幕边界收敛
+        return (attributed.string, NSRect(x: caret.minX, y: caret.minY,
+                                          width: 2, height: caret.height))
+    }
+
+    /// 光标之后的一小段文字，只用于展示（续写时半透明显示下文）
+    static func textAfterCaret(in client: IMKTextInput, limit: Int = 40) -> String {
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound else { return "" }
+        let range = NSRange(location: selection.location, length: limit)
+        guard let attributed = client.attributedSubstring(from: range) else { return "" }
+        return attributed.string
+    }
+
     static func currentSentence(in client: IMKTextInput) -> (text: String, startRect: NSRect)? {
         let selection = client.selectedRange()
         guard selection.location != NSNotFound, selection.location > 0 else { return nil }
@@ -324,22 +359,143 @@ final class BestInputController: IMKInputController {
         return rect
     }
 
-    /// 采纳：把原句替换成建议。替换前把范围里的内容读回来比对——
-    /// 光标被鼠标挪过、或在别处编辑过时，同一段偏移已经不再是那句话。
+    /// 采纳。润色替换选区，续写插入到光标处。
+    /// 替换前把范围里的内容读回来比对——光标被鼠标挪过、或在别处编辑过时，
+    /// 同一段偏移已经不再是那段文字。
     private func acceptSuggestion() {
-        guard let s = pendingSuggestion else { return }
+        guard let s = pendingSuggestion, let range = pendingRange, let client else { return }
         defer { dismissSuggestion() }
-        guard let client else { return }
-        let length = (s.original as NSString).length
-        let selection = client.selectedRange()
-        guard selection.location != NSNotFound, selection.location >= length else { return }
-        let range = NSRange(location: selection.location - length, length: length)
-        guard let actual = client.attributedSubstring(from: range)?.string, actual == s.original else {
-            Log.write("polish: 范围校验失败，放弃替换")
-            return
+
+        switch s.mode {
+        case .rewrite:
+            guard let actual = client.attributedSubstring(from: range)?.string,
+                  actual == s.original else {
+                Log.write("polish: 选区已变，放弃替换")
+                return
+            }
+            client.insertText(s.replacement, replacementRange: range)
+        case .continueWriting:
+            let insertion = NSRange(location: client.selectedRange().location, length: 0)
+            client.insertText(s.replacement, replacementRange: insertion)
         }
-        client.insertText(s.polished, replacementRange: range)
-        Log.write("polish: 采纳 \(s.note)")
+        Log.write("polish: 采纳 \(s.mode.verb)")
+    }
+
+    // MARK: - 渲染
+
+    private func plain(_ text: String) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: Fang.font(Fang.Text.lg, Fang.Weight.normal),
+            .foregroundColor: Fang.inkPrimary,
+        ])
+    }
+
+    /// 润色出 diff（删的带走删除线，加的高亮）；续写把上下文压成半透明
+    private func render(_ suggestion: PolishSuggestion) -> NSAttributedString {
+        let font = Fang.font(Fang.Text.lg, Fang.Weight.normal)
+        let out = NSMutableAttributedString()
+
+        switch suggestion.mode {
+        case .rewrite:
+            // 中文逐字 diff 交错起来读不成句，改成两行对照：
+            // 上行原文（删掉的标红划线），下行新文（加上的标朱红）
+            let steps = Self.diff(suggestion.original, suggestion.replacement)
+            let oldFont = Fang.font(Fang.Text.md, Fang.Weight.normal)
+            for step in steps {
+                switch step {
+                case .same(let text):
+                    out.append(NSAttributedString(string: text, attributes: [
+                        .font: oldFont, .foregroundColor: Fang.inkTertiary,
+                    ]))
+                case .removed(let text):
+                    out.append(NSAttributedString(string: text, attributes: [
+                        .font: oldFont,
+                        .foregroundColor: Fang.danger,
+                        .strikethroughStyle: NSUnderlineStyle.single.rawValue,
+                    ]))
+                case .inserted:
+                    break
+                }
+            }
+            out.append(NSAttributedString(string: "\n", attributes: [.font: oldFont]))
+            for step in steps {
+                switch step {
+                case .same(let text):
+                    out.append(NSAttributedString(string: text, attributes: [
+                        .font: font, .foregroundColor: Fang.inkPrimary,
+                    ]))
+                case .removed:
+                    break
+                case .inserted(let text):
+                    out.append(NSAttributedString(string: text, attributes: [
+                        .font: font, .foregroundColor: Fang.accent,
+                    ]))
+                }
+            }
+        case .continueWriting:
+            let tail = String(suggestion.original.suffix(24))
+            let head = String(pendingAfter.prefix(24))
+            if !tail.isEmpty {
+                out.append(NSAttributedString(string: tail, attributes: [
+                    .font: font, .foregroundColor: Fang.inkTertiary,
+                ]))
+            }
+            out.append(NSAttributedString(string: suggestion.replacement, attributes: [
+                .font: font, .foregroundColor: Fang.inkPrimary,
+            ]))
+            if !head.isEmpty {
+                out.append(NSAttributedString(string: head, attributes: [
+                    .font: font, .foregroundColor: Fang.inkTertiary,
+                ]))
+            }
+        }
+        return out
+    }
+
+    enum DiffStep {
+        case same(String), removed(String), inserted(String)
+    }
+
+    /// 字级 LCS diff。只用于展示，长度上限压在 300 字以内，避免 O(n²) 拖慢面板
+    static func diff(_ old: String, _ new: String) -> [DiffStep] {
+        let a = Array(old.prefix(300))
+        let b = Array(new.prefix(300))
+        var table = Array(repeating: Array(repeating: 0, count: b.count + 1), count: a.count + 1)
+        if !a.isEmpty, !b.isEmpty {
+            for i in stride(from: a.count - 1, through: 0, by: -1) {
+                for j in stride(from: b.count - 1, through: 0, by: -1) {
+                    table[i][j] = a[i] == b[j] ? table[i + 1][j + 1] + 1
+                                               : max(table[i + 1][j], table[i][j + 1])
+                }
+            }
+        }
+        var steps: [DiffStep] = []
+        var i = 0, j = 0
+        func push(_ step: DiffStep) {
+            switch step {
+            case .same(let t):
+                if case .same(let prev) = steps.last { steps[steps.count - 1] = .same(prev + t) }
+                else { steps.append(step) }
+            case .removed(let t):
+                if case .removed(let prev) = steps.last { steps[steps.count - 1] = .removed(prev + t) }
+                else { steps.append(step) }
+            case .inserted(let t):
+                if case .inserted(let prev) = steps.last { steps[steps.count - 1] = .inserted(prev + t) }
+                else { steps.append(step) }
+            }
+        }
+        while i < a.count, j < b.count {
+            if a[i] == b[j] {
+                push(.same(String(a[i]))); i += 1; j += 1
+            } else if table[i + 1][j] >= table[i][j + 1] {
+                push(.removed(String(a[i]))); i += 1
+            } else {
+                push(.inserted(String(b[j]))); j += 1
+            }
+        }
+        while i < a.count { push(.removed(String(a[i]))); i += 1 }
+        while j < b.count { push(.inserted(String(b[j]))); j += 1 }
+        return steps
     }
 
     private func dismissSuggestion() {

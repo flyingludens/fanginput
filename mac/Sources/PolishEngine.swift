@@ -1,19 +1,53 @@
 import Foundation
 
-/// 一条润色建议。
-struct PolishSuggestion {
-    /// 原句（用来校验替换范围，也是对比的基准）
-    let original: String
-    /// 建议表达
-    let polished: String
-    /// 一句话说明改了什么，显示在小窗标题旁
-    let note: String
+/// 两种模式由「有没有选区」决定：选中的是润色，光标是续写。
+enum PolishMode {
+    /// 改写选中的文字
+    case rewrite
+    /// 接着光标处往下写
+    case continueWriting
+
+    var verb: String {
+        switch self {
+        case .rewrite: return "润色"
+        case .continueWriting: return "续写"
+        }
+    }
 }
 
-/// 润色后端。原型里有两个实现：本地规则（默认，不联网）与 OpenAI 兼容接口。
+/// 一条建议。两种模式共用同一个类型，靠 mode 区分渲染与采纳方式。
+struct PolishSuggestion {
+    let mode: PolishMode
+    /// rewrite：选中的原文；continueWriting：光标前的文字
+    let original: String
+    /// rewrite：改写结果；continueWriting：接下来要写的文字
+    let replacement: String
+    /// 一句话说明，显示在窗标题上
+    let note: String
+    /// continueWriting 展示用：上文尾巴（半透明显示）
+    let contextBefore: String
+    /// continueWriting 展示用：下文开头（半透明显示）
+    let contextAfter: String
+
+    init(mode: PolishMode, original: String, replacement: String, note: String,
+         contextBefore: String = "", contextAfter: String = "") {
+        self.mode = mode
+        self.original = original
+        self.replacement = replacement
+        self.note = note
+        self.contextBefore = contextBefore
+        self.contextAfter = contextAfter
+    }
+}
+
+/// 后端。原型里有两个实现：本地规则（默认，不联网）与 OpenAI 兼容接口。
 protocol Polisher {
     var name: String { get }
-    func polish(_ sentence: String, completion: @escaping (PolishSuggestion?) -> Void)
+    /// - Parameters:
+    ///   - selected: 有选区的润色模式下是选中的文字；续写时为 nil
+    ///   - before: 光标之前的文字（续写要用，润色用来做上下文）
+    func suggest(mode: PolishMode, selected: String?, before: String,
+                 completion: @escaping (PolishSuggestion?) -> Void)
 }
 
 // MARK: - 本地规则后端
@@ -22,13 +56,19 @@ protocol Polisher {
 struct RulePolisher: Polisher {
     let name = "本地规则"
 
-    func polish(_ sentence: String, completion: @escaping (PolishSuggestion?) -> Void) {
-        completion(Self.apply(sentence))
+    func suggest(mode: PolishMode, selected: String?, before: String,
+                 completion: @escaping (PolishSuggestion?) -> Void) {
+        // 规则能做的只有「把病句改掉」，续写要理解语义，不是规则该干的
+        guard mode == .rewrite, let selected else {
+            completion(nil)
+            return
+        }
+        completion(Self.apply(selected, mode: .rewrite))
     }
 
     /// 规则按「改动最小、理由说得清」筛：宁可少提，不提没法解释的。
     /// 一句里通常不止一处问题，所以三类规则链式跑，直到不再变化。
-    static func apply(_ sentence: String) -> PolishSuggestion? {
+    static func apply(_ sentence: String, mode: PolishMode) -> PolishSuggestion? {
         var current = sentence
         var notes: [String] = []
         for _ in 0 ..< 4 {
@@ -45,7 +85,7 @@ struct RulePolisher: Polisher {
             if !changed { break }
         }
         guard current != sentence else { return nil }
-        return PolishSuggestion(original: sentence, polished: current,
+        return PolishSuggestion(mode: mode, original: sentence, replacement: current,
                                 note: notes.joined(separator: " · "))
     }
 
@@ -120,23 +160,44 @@ struct LLMPolisher: Polisher {
                            model: model.isEmpty ? "gpt-4o-mini" : model)
     }
 
-    func polish(_ sentence: String, completion: @escaping (PolishSuggestion?) -> Void) {
+    func suggest(mode: PolishMode, selected: String?, before: String,
+                 completion: @escaping (PolishSuggestion?) -> Void) {
+        let payload: String
+        switch mode {
+        case .rewrite:
+            payload = selected ?? ""
+        case .continueWriting:
+            payload = before
+        }
+        guard !payload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            completion(nil)
+            return
+        }
+
         var req = URLRequest(url: endpoint)
         req.httpMethod = "POST"
-        req.timeoutInterval = 10
+        req.timeoutInterval = 15
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
 
-        let instruction = """
-        你是中文写作助手。把用户这句话改得更书面、更简洁，保持原意与语气，不改专有名词。
-        只输出改写后的句子本身，不要解释、不要引号、不要前后缀。如果原句已经足够好，输出原句。
-        """
+        let instruction: String
+        switch mode {
+        case .rewrite:
+            instruction = """
+            你是中文写作助手。把用户给出的这段文字改得更书面、更简洁，保持原意、            语气与专有名词不变。只输出改写后的文字本身：不要解释、不要引号、            不要前后缀。若原句已经足够好，原样输出。
+            """
+        case .continueWriting:
+            instruction = """
+            用户在写中文。给你的是光标之前的文字，请顺着往下写一到两句。            风格与上文一致，不要重复上文已有的内容，不要解释，不要加引号。            只输出接下来要写的文字本身。
+            """
+        }
+
         let body: [String: Any] = [
             "model": model,
-            "temperature": 0.3,
+            "temperature": mode == .rewrite ? 0.3 : 0.7,
             "messages": [
                 ["role": "system", "content": instruction],
-                ["role": "user", "content": sentence],
+                ["role": "user", "content": payload],
             ],
         ]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
@@ -151,11 +212,19 @@ struct LLMPolisher: Polisher {
                 return
             }
             let out = content.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !out.isEmpty, out != sentence else {
+            guard !out.isEmpty else {
                 completion(nil)
                 return
             }
-            completion(PolishSuggestion(original: sentence, polished: out, note: "模型改写"))
+            switch mode {
+            case .rewrite:
+                guard out != payload else { completion(nil); return }
+                completion(PolishSuggestion(mode: .rewrite, original: payload,
+                                            replacement: out, note: "模型改写"))
+            case .continueWriting:
+                completion(PolishSuggestion(mode: .continueWriting, original: payload,
+                                            replacement: out, note: "模型续写"))
+            }
         }.resume()
     }
 }
