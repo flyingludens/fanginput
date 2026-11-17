@@ -13,6 +13,8 @@ final class PolishPanel: NSPanel {
     private let hintLabel = NSTextField(labelWithString: "Tab 采纳    Esc 忽略")
     /// 面板当前展示的建议；采纳时按它校验替换范围
     private(set) var suggestion: PolishSuggestion?
+    /// 无人处理时自动关掉：弹出去就不管的窗，用户不知道该怎么收
+    private var autoHideTask: DispatchWorkItem?
 
     init() {
         super.init(contentRect: .zero,
@@ -25,6 +27,8 @@ final class PolishPanel: NSPanel {
         hidesOnDeactivate = false
         // 不能抢焦点：输入法弹的窗一旦成为 key window，按键就进不来
         isMovable = false
+        // 点穿：面板只是提示，不该挡住下面的编辑区；也没有按钮可点
+        ignoresMouseEvents = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
 
         let card = NSView()
@@ -69,6 +73,15 @@ final class PolishPanel: NSPanel {
         hintLabel.isHidden = false
         layoutCard(above: caret)
         orderFrontRegardless()
+        scheduleAutoHide()
+    }
+
+    /// 一段时间没人动就自己关：Esc 在输入法失焦时收不到，得有一条兜底路径
+    private func scheduleAutoHide() {
+        autoHideTask?.cancel()
+        let task = DispatchWorkItem { [weak self] in self?.hidePanel() }
+        autoHideTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: task)
     }
 
     /// 无建议时也显示：调试期用它区分「热键没生效」和「生效了但没有内容」
@@ -83,6 +96,8 @@ final class PolishPanel: NSPanel {
     }
 
     func hidePanel() {
+        autoHideTask?.cancel()
+        autoHideTask = nil
         suggestion = nil
         orderOut(nil)
     }

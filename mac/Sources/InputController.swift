@@ -522,6 +522,7 @@ final class BestInputController: IMKInputController {
     }
 
     override func deactivateServer(_ sender: Any!) {
+        dismissSuggestion()
         RimeBridge.shared().clearComposition()
         refresh()
         super.deactivateServer(sender)
