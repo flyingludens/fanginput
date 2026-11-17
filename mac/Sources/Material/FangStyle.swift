@@ -135,8 +135,9 @@ enum FangStyle {
     enum Semantic {
         static var background: NSColor { M3.Color.surface }
         static var surfaceHigh: NSColor { M3.Color.surfaceContainerHigh }
-        static var accent: NSColor { M3.Color.primary }
-        static var onAccent: NSColor { M3.Color.onPrimary }
+        /// 强调色 = 朱红本体（primaryContainer #c3272b）。此前误映射成 primary(浅粉) 是错的。
+        static var accent: NSColor { M3.Color.primaryContainer }
+        static var onAccent: NSColor { NSColor.white }
         static var danger: NSColor { M3.Color.error }
         /// 增量/成功绿：M3 无标准 success 角色，本项目语义色（偏暗绿，纯黑底可读）
         static var positive: NSColor { NSColor(srgbRed: 0.1804, green: 0.6275, blue: 0.2627, alpha: 1) }
