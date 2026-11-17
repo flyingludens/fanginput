@@ -23,7 +23,7 @@ struct M3Button: View {
         switch variant {
         case .filled: return .white
         case .tonal: return Theme.onSurface
-        case .outlined, .text: return accentOrDanger
+        case .outlined, .text: return destructive ? Theme.danger : Theme.onSurface
         }
     }
     private var container: Color {
@@ -37,7 +37,8 @@ struct M3Button: View {
         guard enabled else { return .clear }
         switch variant {
         case .filled: return .white
-        case .tonal, .outlined, .text: return accentOrDanger
+        case .tonal: return Theme.onSurface
+        case .outlined, .text: return destructive ? Theme.danger : Theme.onSurface
         }
     }
 
