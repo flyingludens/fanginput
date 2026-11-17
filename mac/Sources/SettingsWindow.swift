@@ -218,6 +218,142 @@ enum RimeConfig {
         return write(lines.joined(separator: "\n"), to: dictURL)
     }
 
+    // MARK: - 模糊音 / 词库 设置
+
+    /// 当前激活方案名（default.yaml schema_list 第一项）
+    static var activeSchemaName: String? { value(after: "- schema:", in: read(defaults)) }
+
+    /// 开/关模糊音：写/删 <方案>.custom.yaml，向 speller algebra 追加模糊音组。
+    /// 模糊音用 derive 追加别名，精确拼写仍命中且排在前，所以"精确优先"天然成立。
+    @discardableResult
+    static func setFuzzyPinyin(_ on: Bool) -> Bool {
+        guard let schema = activeSchemaName else { return false }
+        let url = dir.appendingPathComponent("\(schema).custom.yaml")
+        if on {
+            let groups = ["模糊音_z_zh", "模糊音_c_ch", "模糊音_s_sh", "模糊音_nl",
+                          "模糊音_hf", "模糊音_kg", "模糊音_rl", "模糊音_en_eng", "模糊音_in_ing"]
+            var lines = ["# 由 BestInput 设置：模糊音（derive 追加别名，精确输入仍优先）",
+                         "patch:", "  speller/algebra/__patch:", "    - wanxiang_algebra:/base/全拼"]
+            for g in groups { lines.append("    - wanxiang_algebra:/\(g)") }
+            return write(lines.joined(separator: "\n") + "\n", to: url)
+        } else {
+            try? FileManager.default.removeItem(at: url)
+            return true
+        }
+    }
+
+    /// 词典文件（活方案）的 import_tables 行区间
+    private static func importTableRegion() -> (url: URL, lines: [String], bodyStart: Int, bodyEnd: Int)? {
+        guard let url = try? activeDictYaml() else { return nil }
+        let lines = read(url).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        guard let i = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("import_tables:") }) else { return nil }
+        var j = i + 1
+        while j < lines.count {
+            let t = lines[j].trimmingCharacters(in: .whitespaces)
+            if t.isEmpty || t.hasPrefix("- ") || t.hasPrefix("#") { j += 1; continue }
+            break
+        }
+        return (url, lines, i + 1, j)
+    }
+
+    /// 取某行里的词典名（"  - dicts/jichu  #..." -> "jichu"）
+    private static func dictName(inLine line: String) -> String? {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard let r = t.range(of: "- ") else { return nil }
+        var rest = String(t[r.upperBound...])
+        if let h = rest.firstIndex(of: "#") { rest = String(rest[..<h]) }
+        rest = rest.trimmingCharacters(in: .whitespaces)
+        guard !rest.isEmpty else { return nil }
+        return (rest as NSString).lastPathComponent.replacingOccurrences(of: ".dict.yaml", with: "")
+            .replacingOccurrences(of: ".userdb", with: "")
+    }
+
+    /// 已导入的词典名字（import_tables 里未注释项）
+    static func importedDictionaries() -> [String] {
+        guard let r = importTableRegion() else { return [] }
+        var out: [String] = []
+        for k in r.bodyStart..<r.bodyEnd {
+            let t = r.lines[k].trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("#") || !t.hasPrefix("- ") { continue }
+            if let n = dictName(inLine: r.lines[k]) { out.append(n) }
+        }
+        return out
+    }
+
+    /// 某词典文件是否已在本地（dicts/ 或 user_dicts/）
+    static func dictFileExists(_ name: String) -> Bool {
+        FileManager.default.fileExists(atPath: dir.appendingPathComponent("dicts/\(name).dict.yaml").path)
+            || FileManager.default.fileExists(atPath: userDictDir.appendingPathComponent("\(name).dict.yaml").path)
+    }
+
+    /// 本地 dicts/ 里已有的词典名（可添加但当前未启用）
+    static func localDictionaryFiles() -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.appendingPathComponent("dicts").path)) ?? []
+        return names.filter { $0.hasSuffix(".dict.yaml") }
+            .map { $0.replacingOccurrences(of: ".dict.yaml", with: "") }.sorted()
+    }
+
+    /// 启/停某词典：在 import_tables 里注释/取消注释对应行；不存在则追加。
+    @discardableResult
+    static func setDictionary(_ name: String, enabled: Bool) -> Bool {
+        guard let r = importTableRegion() else { return false }
+        var lines = r.lines
+        // 找匹配行（含被注释的）
+        var found = -1
+        for k in r.bodyStart..<r.bodyEnd {
+            if dictName(inLine: lines[k]) == name { found = k; break }
+        }
+        if enabled {
+            if found >= 0 {
+                let t = lines[found].trimmingCharacters(in: .whitespaces)
+                if t.hasPrefix("#") {
+                    // 去掉注释符，恢复该行
+                    if let hash = lines[found].range(of: "#") {
+                        lines[found] = String(lines[found][..<hash.lowerBound]).trimmingCharacters(in: .whitespaces) + "  # 已启用"
+                    }
+                }
+            } else {
+                // 追加到 import_tables 末尾（沿用两空格缩进）
+                lines.insert("  - dicts/\(name)      # 由 BestInput 启用", at: r.bodyEnd)
+            }
+        } else {
+            if found >= 0 {
+                let indent = String(lines[found].prefix { $0 == " " })
+                let content = lines[found].trimmingCharacters(in: .whitespaces)
+                if !content.hasPrefix("#") {
+                    lines[found] = "\(indent)#\(content)"
+                }
+            }
+        }
+        return write(lines.joined(separator: "\n"), to: r.url)
+    }
+
+    /// 在线词库目录（万象数据发布：amzxyz/rime-wanxiang-data，dict-nightly）。
+    /// 这些是 wanxiang.dict.yaml 里注释掉的扩展词库；需先下载到 dicts/ 再启用。
+    static let onlineDictBase = "https://github.com/amzxyz/rime-wanxiang-data/releases/download/dict-nightly"
+    static func onlineDictionaries() -> [(name: String, title: String)] {
+        [("yixue", "医学"), ("huaxue", "化学"), ("yaopin", "药品"),
+         ("wuzhong", "物种多样性"), ("taifeng", "台风表"),
+         ("fangyan", "方言"), ("shici", "更多诗词")]
+    }
+
+    /// 下载在线词库到 dicts/<name>.dict.yaml。完成回调 (成功?, 消息)。
+    static func downloadDictionary(_ name: String, completion: @escaping (Bool, String) -> Void) {
+        guard let url = URL(string: "\(onlineDictBase)/\(name).dict.yaml") else { completion(false, "URL 无效"); return }
+        URLSession.shared.dataTask(with: url) { data, resp, err in
+            DispatchQueue.main.async {
+                if let err { completion(false, "下载失败：\(err.localizedDescription)"); return }
+                if let code = (resp as? HTTPURLResponse)?.statusCode, !(200..<300).contains(code) {
+                    completion(false, "下载失败：HTTP \(code)"); return
+                }
+                guard let data, !data.isEmpty else { completion(false, "下载为空"); return }
+                let dest = dir.appendingPathComponent("dicts/\(name).dict.yaml")
+                do { try data.write(to: dest); completion(true, "已下载 \(name)") }
+                catch { completion(false, "写入失败：\(error.localizedDescription)") }
+            }
+        }.resume()
+    }
+
     /// 重新部署：编译词典、重载配置。耗时几秒到几十秒。
     static func redeploy(completion: @escaping (String) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
@@ -280,6 +416,22 @@ enum Prefs {
     static var polishEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: polishKey) }
         set { UserDefaults.standard.set(newValue, forKey: polishKey) }
+    }
+
+    private static let animationsKey = "animationsEnabled"
+
+    /// 界面动效开关：候选窗/润色 tooltip 的弹出/收起动画。默认开。
+    static var animationsEnabled: Bool {
+        get { (UserDefaults.standard.object(forKey: animationsKey) as? Bool) ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: animationsKey) }
+    }
+
+    private static let fuzzyKey = "fuzzyPinyin"
+
+    /// 模糊音开关：开启后向 Rime 追加模糊音别名（derive 追加，精确码仍优先）。
+    static var fuzzyPinyin: Bool {
+        get { UserDefaults.standard.bool(forKey: fuzzyKey) }
+        set { UserDefaults.standard.set(newValue, forKey: fuzzyKey) }
     }
 
     // MARK: - 模型配置（可多套；主页只选当前模型，端点/密钥只在「配置模型」页出现）

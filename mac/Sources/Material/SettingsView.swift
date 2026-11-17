@@ -7,6 +7,8 @@ struct SettingsView: View {
     @State private var selectedModelID: String? = Prefs.selectedProfile?.id
     @State private var status: String?
     @State private var modelMenuOpen = false
+    @State private var fuzzyPinyin = Prefs.fuzzyPinyin
+    @State private var animations = Prefs.animationsEnabled
 
     private var modelName: [String: String] {
         Dictionary(uniqueKeysWithValues: Prefs.modelProfiles.map { ($0.id, $0.name) })
@@ -25,6 +27,16 @@ struct SettingsView: View {
                         Divider().overlay(Theme.outlineVariant.opacity(0.5))
                         ToggleRow(title: "润色建议", isOn: $polishEnabled)
                             .onChange(of: polishEnabled) { _, v in Prefs.polishEnabled = v }
+                        Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                        ToggleRow(title: "模糊音", isOn: $fuzzyPinyin)
+                            .onChange(of: fuzzyPinyin) { _, v in
+                                Prefs.fuzzyPinyin = v
+                                RimeConfig.setFuzzyPinyin(v)
+                                RimeConfig.redeploy { msg in status = msg }
+                            }
+                        Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                        ToggleRow(title: "动画", isOn: $animations)
+                            .onChange(of: animations) { _, v in Prefs.animationsEnabled = v }
                     }
                 }
 
@@ -48,9 +60,9 @@ struct SettingsView: View {
 
                 GroupCard {
                     NavRow(title: "配置模型…") { ModelConfigWindow.shared.present() }
-                    Divider().overlay(Theme.outlineVariant.opacity(0.5))
-                    NavRow(title: "导入词库…") { SettingsWindow.shared.doImportDict() }
                 }
+
+                DictionarySection(status: $status)
 
                 if let status {
                     Text(status).font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
@@ -225,5 +237,125 @@ struct NavRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// 词库条目
+struct DictRowModel: Identifiable {
+    let id: String          // 词库名（文件名去扩展名）
+    let title: String
+    var installed: Bool     // 本地已有文件
+    var enabled: Bool       // 已在 import_tables 生效
+    let online: Bool        // 需下载
+}
+
+/// 「词库」可展开区：点标题展开；内含 ＋添加词库 + 已导入/本地/在线词库，各带开关
+struct DictionarySection: View {
+    @Binding var status: String?
+    @State private var expanded = false
+    @State private var items: [DictRowModel] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                expanded.toggle()
+                if expanded { reload() }
+            } label: {
+                HStack {
+                    Text("词库").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.onSurfaceVariant)
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                }
+                .padding(.horizontal, Theme.Metric.rowPaddingH)
+                .padding(.vertical, Theme.Metric.rowPaddingV)
+                .frame(minHeight: Theme.Metric.rowHeight)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if expanded {
+                GroupCard {
+                    NavRow(title: "＋ 添加词库") {
+                        SettingsWindow.shared.doImportDict()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reload() }
+                    }
+                    ForEach(items) { item in
+                        Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                        DictToggleRow(item: item, onToggle: { on in toggle(item, on) })
+                    }
+                }
+            }
+        }
+        .onAppear { if expanded { reload() } }
+    }
+
+    private func reload() {
+        let imported = Set(RimeConfig.importedDictionaries())
+        let local = RimeConfig.localDictionaryFiles()
+        let online = RimeConfig.onlineDictionaries()
+        var map: [String: DictRowModel] = [:]
+        for n in imported {
+            map[n] = DictRowModel(id: n, title: titleFor(n), installed: true, enabled: true, online: false)
+        }
+        for n in local where map[n] == nil {
+            map[n] = DictRowModel(id: n, title: titleFor(n), installed: true, enabled: false, online: false)
+        }
+        for (n, t) in online {
+            if map[n] == nil {
+                let present = RimeConfig.dictFileExists(n)
+                map[n] = DictRowModel(id: n, title: t, installed: present, enabled: false, online: !present)
+            }
+        }
+        items = map.values.sorted { $0.title < $1.title }
+    }
+
+    private func titleFor(_ n: String) -> String {
+        let known = ["zi": "字表", "jichu": "基础词库", "cuoyin": "错音错字", "duoyin": "多音词库",
+                     "diming": "地名", "mingren": "名人", "yiren": "艺人",
+                     "yixue": "医学", "huaxue": "化学", "yaopin": "药品",
+                     "wuzhong": "物种多样性", "taifeng": "台风表", "fangyan": "方言", "shici": "更多诗词"]
+        return known[n] ?? n
+    }
+
+    private func toggle(_ item: DictRowModel, _ on: Bool) {
+        if on, item.online, !item.installed {
+            status = "下载 \(item.title)…"
+            RimeConfig.downloadDictionary(item.id) { ok, msg in
+                status = msg
+                if ok {
+                    RimeConfig.setDictionary(item.id, enabled: true)
+                    RimeConfig.redeploy { m in status = m }
+                    reload()
+                }
+            }
+        } else {
+            RimeConfig.setDictionary(item.id, enabled: on)
+            RimeConfig.redeploy { m in status = m }
+            reload()
+        }
+    }
+}
+
+/// 词库开关行
+struct DictToggleRow: View {
+    let item: DictRowModel
+    let onToggle: (Bool) -> Void
+    var body: some View {
+        HStack {
+            Text(item.title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
+            if item.online && !item.installed {
+                Text("需下载").font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
+            }
+            Spacer()
+            Toggle("", isOn: Binding(get: { item.enabled }, set: { onToggle($0) }))
+                .labelsHidden().toggleStyle(.switch).tint(Theme.accent)
+                .scaleEffect(0.75).frame(width: 54 * 0.75, height: 24 * 0.75)
+        }
+        .padding(.horizontal, Theme.Metric.rowPaddingH)
+        .padding(.vertical, Theme.Metric.rowPaddingV)
+        .frame(minHeight: Theme.Metric.rowHeight)
     }
 }

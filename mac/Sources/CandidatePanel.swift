@@ -197,7 +197,11 @@ final class CandidatePanel: NSPanel {
 
         // 弹出用弹簧动效；逐键更新内容(已可见)不再重播、也不动 alpha，避免掐断淡入
         visToken += 1
-        if isVisible && !isHiding {
+        if (isVisible && !isHiding) || !Prefs.animationsEnabled {
+            if !Prefs.animationsEnabled { isHiding = false }
+            alphaValue = 1
+            contentView?.layer?.removeAllAnimations()
+            contentView?.layer?.transform = CATransform3DIdentity
             orderFrontRegardless()
         } else {
             isHiding = false
@@ -243,6 +247,7 @@ final class CandidatePanel: NSPanel {
 
     func hidePanel() {
         hintPanel.orderOut(nil)
+        if !Prefs.animationsEnabled { orderOut(nil); alphaValue = 1; isHiding = false; return }
         guard isVisible, !isHiding else { if !isVisible { orderOut(nil) }; return }
         isHiding = true
         visToken += 1

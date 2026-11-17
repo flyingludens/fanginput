@@ -148,6 +148,13 @@ final class PolishPanel: NSPanel {
             return
         }
         isHiding = false
+        if !Prefs.animationsEnabled {
+            alphaValue = 1
+            setFrameOrigin(target)
+            orderFrontRegardless()
+            scheduleAutoHide()
+            return
+        }
         alphaValue = 0
         setFrameOrigin(NSPoint(x: target.x, y: target.y - 8))
         orderFrontRegardless()
@@ -185,6 +192,7 @@ final class PolishPanel: NSPanel {
         autoHideTask = nil
         suggestion = nil
         guard isVisible, !isHiding else { if !isVisible { orderOut(nil) }; return }
+        if !Prefs.animationsEnabled { orderOut(nil); alphaValue = 0; isHiding = false; return }
         isHiding = true
         // M3 emphasized-accelerate 退场
         NSAnimationContext.runAnimationGroup({ ctx in
