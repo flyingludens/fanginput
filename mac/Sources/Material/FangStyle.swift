@@ -62,6 +62,12 @@ enum FangStyle {
         static var spacing16: CGFloat { M3.Spacing.s16 }
         static var spacing24: CGFloat { M3.Spacing.s24 }
 
+        // ---- 候选条几何（我的定制：输入法候选条是紧凑浮层，不套设置页的列表行高）----
+        /// 候选行高：输入法候选条专用（16pt 字配 34 行高，上下有呼吸；26 太挤、48 太空）
+        static let candidateRowHeight: CGFloat = 34
+        /// 候选条内边距
+        static let candidatePadding: CGFloat = 8
+
         // ---- 表单几何（我的定制，M3 无规定值）----
         /// 表单字段标准宽
         static let fieldWidth: CGFloat = 300

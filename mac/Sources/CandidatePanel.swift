@@ -159,7 +159,7 @@ final class CandidatePanel: NSPanel {
                 row.widthAnchor.constraint(equalToConstant: w).isActive = true
                 row.lineBreakMode = .byClipping
                 // 高度给够，高亮块的上下留白才一致
-                row.heightAnchor.constraint(equalToConstant: FangStyle.Metric.listItemHeight).isActive = true
+                row.heightAnchor.constraint(equalToConstant: FangStyle.Metric.candidateRowHeight).isActive = true
                 row.attributedTitle = Self.rowTitle(number: n % columns + 1, word: item.word,
                                                     highlighted: false)
                 line.addArrangedSubview(row)
@@ -223,7 +223,7 @@ final class CandidatePanel: NSPanel {
 
     private func layout(above caret: NSRect) {
         let size = stack.fittingSize
-        let rowHeight = FangStyle.Metric.listItemHeight + FangStyle.Metric.spacing4   // 行高 + 行距
+        let rowHeight = FangStyle.Metric.candidateRowHeight + FangStyle.Metric.spacing4   // 行高 + 行距
         let rowsShown: CGFloat = expanded ? visibleRows : 1
         let maxHeight = rowHeight * rowsShown + 12
         let height = expanded ? min(size.height, maxHeight) : size.height
