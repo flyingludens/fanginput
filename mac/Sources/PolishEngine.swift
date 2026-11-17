@@ -16,45 +16,6 @@ protocol Polisher {
     func polish(_ sentence: String, completion: @escaping (PolishSuggestion?) -> Void)
 }
 
-/// 收集本输入法上屏的文字，凑够一句再交给润色后端。
-///
-/// 只用自己上屏的内容，不读宿主应用的文档：`attributedSubstring` 在部分应用里
-/// 会阻塞输入法（跨进程取文本），而输入法卡住是整机级的故障。
-final class SentenceBuffer {
-    /// 句末标记：命中即认为一句结束，触发一次润色
-    /// 逗号不算：它分句太频繁，每打一个逗号弹一次窗会打断思路
-    private static let enders: Set<Character> = ["。", "！", "？", "；", "\n", ".", "!", "?"]
-
-    private var current = ""
-    /// 最近一句已经结束的文本：快捷键按下去时若还没开始新的一句，就用它
-    private(set) var lastFinished = ""
-
-    var sentence: String { current }
-
-    /// 快捷键取哪一句：正在打的优先，否则用刚打完的那句
-    var latest: String { current.isEmpty ? lastFinished : current }
-
-    /// 追加一段上屏文本；返回刚刚结束的那一句
-    func append(_ text: String) -> String? {
-        current += text
-        guard let last = current.last, Self.enders.contains(last) else { return nil }
-        // 太短的片段不值得润色（「好。」「嗯，」）
-        guard current.count >= 4 else {
-            current = ""
-            return nil
-        }
-        let finished = current
-        current = ""
-        lastFinished = finished
-        return finished
-    }
-
-    func clear() {
-        current = ""
-        lastFinished = ""
-    }
-}
-
 // MARK: - 本地规则后端
 
 /// 不联网、立刻返回。原型默认用它，也是没配模型时的兜底。

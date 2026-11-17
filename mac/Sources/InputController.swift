@@ -6,9 +6,6 @@ enum AppState {
     /// 当前激活的输入控制器。全局热键要在任意应用里触发，只能从这里拿。
     static weak var activeController: BestInputController?
     static let hotKey = HotKey()
-    /// 句子缓冲放在全局：IMK 给每个输入上下文建一个控制器，写在控制器里的话
-    /// 在窗口之间切换就会丢（2026-11-17：热键触发时 buffer 恒为 0 的原因）。
-    static let sentenceBuffer = SentenceBuffer()
     /// 建议是异步回来的，全局递增以作废过期请求
     static var polishGeneration = 0
 }
@@ -29,9 +26,10 @@ final class BestInputController: IMKInputController {
 
     private var client: IMKTextInput? { self.client() }
 
-    // 润色：当前待采纳的建议（句子缓冲与代次在 AppState 里，跨控制器共享）
+    // 润色：当前待采纳的建议。句子在按快捷键的那一刻现读，不攒缓冲——
+    // 攒缓冲要拦在 flushCommit 里，多一次对象消息就可能把上屏路径带崩
+    // （2026-11-17 SIGBUS at flushCommit），而且跨控制器/跨输入法都对不上。
     private var pendingSuggestion: PolishSuggestion?
-    private var sentenceBuffer: SentenceBuffer { AppState.sentenceBuffer }
     private var polishGeneration: Int {
         get { AppState.polishGeneration }
         set { AppState.polishGeneration = newValue }
@@ -207,25 +205,15 @@ final class BestInputController: IMKInputController {
             let out = Prefs.asciiPunct ? Self.halfWidthPunctuation(text) : text
             Log.write("commit: \(out)")
             client?.insertText(out, replacementRange: NSRange(location: NSNotFound, length: 0))
-            feedPolish(out)
         }
     }
 
     // MARK: - 润色建议
 
-    /// 只记句子，不在句末自动弹窗——弹窗由 Cmd+; 触发（见 requestPolish）。
-    private func feedPolish(_ text: String) {
-        _ = sentenceBuffer.append(text)
-        // 无条件记一行：排查「按了快捷键没反应」时，这行能立刻区分是缓冲没攒到
-        // 还是热键没到。每次上屏一行，量比逐键日志小得多。
-        Log.write("polish: buffer=\(sentenceBuffer.sentence.count) 字 最近一句=\(sentenceBuffer.lastFinished.count) 字")
-    }
-
-    /// Cmd+; 的动作：对「当前这句」要一次建议，窗开在句首。
+    /// 热键的动作：现读光标前的内容，切出最后一句，要一次建议，窗开在句首。
     /// 每一步失败都弹窗说明原因——静默 return 会让人分不清是热键没到还是没内容。
     func requestPolish() {
-        let sentence = sentenceBuffer.latest
-        Log.write("polish: 触发 enabled=\(Prefs.polishEnabled) buffer=\(sentence.count) 字")
+        Log.write("polish: 触发 enabled=\(Prefs.polishEnabled)")
 
         guard Prefs.polishEnabled else {
             PolishPanel.shared.showNotice("润色未开启",
@@ -233,15 +221,25 @@ final class BestInputController: IMKInputController {
                                           near: caretRect())
             return
         }
-        guard sentence.count >= 2 else {
-            PolishPanel.shared.showNotice("没有可润色的内容",
-                                          detail: "当前缓冲区 \(sentence.count) 字，先打几个字再按",
+        guard let client else {
+            PolishPanel.shared.showNotice("没有输入焦点", detail: "先点进一个输入框", near: caretRect())
+            return
+        }
+        guard let captured = Self.currentSentence(in: client) else {
+            PolishPanel.shared.showNotice("读不到上下文",
+                                          detail: "这个应用不允许输入法读取前面的文字",
                                           near: caretRect())
             return
         }
-
-        // 位置在异步返回前算好：等回来时光标可能已经挪了
-        let anchor = sentenceStartRect(sentence)
+        let sentence = captured.text
+        Log.write("polish: 读到 \(sentence.count) 字")
+        guard sentence.count >= 2 else {
+            PolishPanel.shared.showNotice("没有可润色的内容",
+                                          detail: "光标前是空的，先打几个字",
+                                          near: caretRect())
+            return
+        }
+        let anchor = captured.startRect
 
         polishGeneration += 1
         let generation = polishGeneration
@@ -260,21 +258,49 @@ final class BestInputController: IMKInputController {
         }
     }
 
-    /// 这句话的句首矩形：拿光标位置往回推句子宽度。
-    /// 句子跨越换行时宽度推不准，交给面板做屏幕边界收敛。
-    private func sentenceStartRect(_ text: String) -> NSRect {
-        let caret = caretRect()
-        guard let client else { return caret }
-        let length = (text as NSString).length
-        guard length > 0 else { return caret }
+    /// 从宿主应用里读光标前的一段文字，切出最后一句，并算出它在屏幕上的句首位置。
+    ///
+    /// 只在按下热键时读一次：输入法每次上屏都去读宿主文档，跨进程取文本一旦卡住
+    /// 就是整机输入法卡死；用户主动要建议，才值得承担这一次读取。
+    static func currentSentence(in client: IMKTextInput) -> (text: String, startRect: NSRect)? {
         let selection = client.selectedRange()
-        guard selection.location != NSNotFound, selection.location >= length else { return caret }
-        let range = NSRange(location: selection.location - length, length: length)
+        guard selection.location != NSNotFound, selection.location > 0 else { return nil }
+        let window = 240
+        let start = max(0, selection.location - window)
+        let range = NSRange(location: start, length: selection.location - start)
         guard let attributed = client.attributedSubstring(from: range), attributed.length > 0 else {
-            return caret
+            return nil
         }
-        let width = attributed.size().width
-        return NSRect(x: caret.minX - width, y: caret.minY, width: 2, height: caret.height)
+        let raw = attributed.string as NSString
+        guard raw.length > 0, raw.length == range.length else { return nil }
+
+        // 从句尾往回找句末标点，切出最后一句
+        let enders: Set<unichar> = [0x3002, 0xFF01, 0xFF1F, 0xFF1B, 0x000A, 0x2E, 0x21, 0x3F]
+        var cut = 0
+        var i = raw.length - 1
+        while i >= 0 {
+            if enders.contains(raw.character(at: i)) {
+                cut = i + 1
+                break
+            }
+            i -= 1
+        }
+        let sentence = raw.substring(from: cut)
+        guard !sentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+
+        // 句首位置：光标 x 减去句子之前的宽度。跨行时推不准，由面板按屏幕边界收敛
+        let caret = caretRectFromClient(client)
+        let prefix = attributed.attributedSubstring(from: NSRange(location: 0, length: cut))
+        let x = caret.minX - prefix.size().width
+        let rect = NSRect(x: x, y: caret.minY, width: 2, height: caret.height)
+        return (sentence, rect)
+    }
+
+    private static func caretRectFromClient(_ client: IMKTextInput) -> NSRect {
+        var rect = NSRect.zero
+        client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
+        if rect == .zero { rect = NSRect(origin: NSEvent.mouseLocation, size: .zero) }
+        return rect
     }
 
     /// 采纳：把原句替换成建议。替换前把范围里的内容读回来比对——
@@ -293,7 +319,6 @@ final class BestInputController: IMKInputController {
         }
         client.insertText(s.polished, replacementRange: range)
         Log.write("polish: 采纳 \(s.note)")
-        sentenceBuffer.clear()
     }
 
     private func dismissSuggestion() {
