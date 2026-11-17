@@ -101,7 +101,7 @@ final class PolishPanel: NSPanel {
         card.arrowH = arrowH
         card.arrowCenterX = arrowCenterX
 
-        titleLabel.font = FangStyle.fontRaw(M3.Typescale.titleSmall)
+        titleLabel.font = FangStyle.fontRaw(M3.Typescale.bodySmall)
         titleLabel.textColor = M3.Color.onSurfaceVariant
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.maximumNumberOfLines = 1
@@ -110,7 +110,7 @@ final class PolishPanel: NSPanel {
         bodyLabel.textColor = M3.Color.onSurface
         bodyLabel.preferredMaxLayoutWidth = FangStyle.Metric.fieldWidth - FangStyle.Metric.spacing24 * 2
 
-        hintLabel.font = FangStyle.fontRaw(M3.Typescale.bodyMedium)
+        hintLabel.font = FangStyle.fontRaw(M3.Typescale.labelSmall)
         hintLabel.textColor = M3.Color.onSurfaceVariant
 
         let stack = NSStackView(views: [titleLabel, bodyLabel, hintLabel])
