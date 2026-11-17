@@ -59,22 +59,9 @@ struct SettingsView: View {
                         }
                         .frame(maxWidth: .infinity)
                         // 配置模型：卡外的同级按钮，贴右
-                        Button { ModelConfigWindow.shared.present() } label: {
-                            Image(systemName: "gearshape")
-                                .font(.system(size: 14))
-                                .foregroundStyle(Theme.onSurface)
-                                .frame(width: 42)
-                                .frame(maxHeight: .infinity)
-                                .background(Theme.surfaceContainerHigh)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .stroke(Theme.outline.opacity(0.5), lineWidth: 1))
-                                .contentShape(Rectangle())
+                        M3IconButton(systemName: "gearshape", help: "配置模型") {
+                            ModelConfigWindow.shared.present()
                         }
-                        .buttonStyle(.plain)
-                        .focusEffectDisabled()
-                        .frame(maxHeight: .infinity)
-                        .help("配置模型")
                     }
                 }
 
@@ -403,5 +390,37 @@ struct MiniButton: View {
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// M3 outlined icon button：40×40 圆形、24dp 图标、on-surface-variant 图标色、1dp outline 描边、hover/pressed 状态层 8%/12%
+struct M3IconButton: View {
+    let systemName: String
+    var help: String = ""
+    let action: () -> Void
+    @State private var hovered = false
+    @State private var pressed = false
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle().fill(Theme.onSurfaceVariant.opacity(pressed ? 0.12 : (hovered ? 0.08 : 0)))
+                Image(systemName: systemName)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.onSurfaceVariant)
+            }
+            .frame(width: 40, height: 40)
+            .overlay(Circle().stroke(Theme.outline, lineWidth: M3.Component.outlineWidth))
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in pressed = true }
+                .onEnded { _ in pressed = false }
+        )
+        .help(help)
     }
 }
