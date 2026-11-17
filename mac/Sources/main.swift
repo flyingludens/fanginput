@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Cmd+; 触发润色。含 Command 的键到不了 IMK，只能向系统注册热键。
         let ok = AppState.hotKey.register(keyCode: UInt32(kVK_ANSI_Semicolon),
-                                          modifiers: [UInt32(cmdKey), UInt32(optionKey)]) {
+                                          modifiers: [UInt32(cmdKey)]) {
             // 没有活动会话就没有「这句话」，也就没有句首可锚——只记日志，
             // 不开窗。位置不能凭空造。
             if let controller = AppState.activeController {
@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Log.write("polish: 热键触发但没有活动控制器（不弹窗）")
             }
         }
-        Log.write("hotkey cmd+; register=\(ok)")
+        Log.write("hotkey Cmd+; register=\(ok)")
     }
 }
 

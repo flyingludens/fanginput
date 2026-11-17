@@ -54,12 +54,14 @@ final class BestInputController: IMKInputController {
 
     override func inputText(_ string: String!, key keyCode: Int, modifiers flags: Int,
                             client sender: Any!) -> Bool {
+        AppState.activeController = self   // 键盘事件到达即认为本控制器在用（重启后自愈）
         let mods = NSEvent.ModifierFlags(rawValue: UInt(flags))
         if !mods.intersection([.command, .control, .option]).isEmpty { return false }
         return forward(string)
     }
 
     override func inputText(_ string: String!, client sender: Any!) -> Bool {
+        AppState.activeController = self   // 键盘事件到达即认为本控制器在用（重启后自愈）
         if let event = NSApp.currentEvent,
            !event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
             return false
