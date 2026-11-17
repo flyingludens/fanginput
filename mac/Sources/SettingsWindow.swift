@@ -558,7 +558,7 @@ final class SettingsWindow: NSObject {
         row.addSubview(label)
         row.addSubview(toggle)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: M3.Metric.rowHeight),
+            row.heightAnchor.constraint(equalToConstant: M3.Metric.listItemHeight),
             label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: M3.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -M3.Metric.spacing16),
@@ -592,12 +592,12 @@ final class SettingsWindow: NSObject {
         row.addSubview(label)
         row.addSubview(dropdown)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: M3.Metric.rowHeight),
+            row.heightAnchor.constraint(equalToConstant: M3.Metric.fieldHeight),
             label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: M3.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -M3.Metric.spacing16),
             dropdown.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dropdown.widthAnchor.constraint(equalToConstant: 240),
+            dropdown.widthAnchor.constraint(equalToConstant: M3.Metric.controlWidth),
         ])
         return row
     }

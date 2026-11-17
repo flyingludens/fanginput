@@ -85,15 +85,47 @@ enum M3 {
         static let labelSmall = TypeStyle(size: 11, lineHeight: 16, weight: .medium)
     }
 
-    // MARK: - 高度 / 间距（M3 触摸目标与常见几何）
+    // MARK: - 尺寸（全部取自 @material/web 官方默认值，绝不手调）
+    //
+    // 数值来源：node_modules/@material/web 各组件的 CSS 变量默认值。
+    // 每个控件高度独立命名——不存在「一个 rowHeight 通吃」的糊概念。
 
     enum Metric {
-        /// M3 建议控件最小高度：56（文本字段 / 列表行）
-        static let rowHeight: CGFloat = 56
-        /// M3 按钮高度：40
+        /// 按钮容器高：--md-*-button-container-height 默认 40
         static let buttonHeight: CGFloat = 40
-        /// 触达目标最小 48
+        /// 文本字段 / 下拉容器高：outlined 上下各 16 + 正文行高 24 = 56
+        static let fieldHeight: CGFloat = 56
+        /// 列表项（单行）：M3 list-item 单行 56
+        static let listItemHeight: CGFloat = 56
+        /// 触达目标最小：M3 指针 44 / 触屏 48，取 48
         static let touchTarget: CGFloat = 48
+
+        /// 开关轨道：--md-switch-track-width/height 默认 52×32
+        static let switchTrackWidth: CGFloat = 52
+        static let switchTrackHeight: CGFloat = 32
+        /// 开关滑块：handle 默认 16，选中 24
+        static let switchHandle: CGFloat = 16
+        static let switchHandleSelected: CGFloat = 24
+        static let switchInset: CGFloat = 4
+
+        /// 文本字段左右内边距：outlined leading/trailing space 默认 16
+        static let fieldPaddingH: CGFloat = 16
+        /// 按钮左右内边距：24
+        static let buttonPaddingH: CGFloat = 24
+
+        /// 表单字段标准宽（M3 无强制值，取 M3 表单常用 300，令牌化免得散落）
+        static let fieldWidth: CGFloat = 300
+        /// 表单标签列宽（控件左对齐到其后）
+        static let labelColumnWidth: CGFloat = 72
+        /// 独立下拉/短字段宽
+        static let controlWidth: CGFloat = 240
+
+        /// 图标尺寸：M3 leading/trailing icon 默认 24（chevron 占位取此宽）
+        static let iconSize: CGFloat = 24
+        /// 描边宽：M3 outline 1px，聚焦 2px
+        static let outlineWidth: CGFloat = 1
+        static let outlineWidthFocused: CGFloat = 2
+
         /// 间距梯度（M3 spacing：4 基准）
         static let spacing2: CGFloat = 2
         static let spacing4: CGFloat = 4
@@ -101,7 +133,8 @@ enum M3 {
         static let spacing12: CGFloat = 12
         static let spacing16: CGFloat = 16
         static let spacing24: CGFloat = 24
-        /// 状态层透明度（M3 state layer）：hover 8% / focus 10% / pressed 10% / dragged 16%
+
+        /// 状态层透明度（M3 state layer）：hover 8% / focus 10% / pressed 10%
         static let hoverOpacity: CGFloat = 0.08
         static let focusOpacity: CGFloat = 0.10
         static let pressedOpacity: CGFloat = 0.10

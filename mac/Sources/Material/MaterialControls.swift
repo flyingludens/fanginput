@@ -131,11 +131,11 @@ final class M3Switch: NSControl {
         focusRingType = .none
     }
     required init?(coder: NSCoder) { fatalError() }
-    override var intrinsicContentSize: NSSize { NSSize(width: 52, height: 32) }
+    override var intrinsicContentSize: NSSize { NSSize(width: M3.Metric.switchTrackWidth, height: M3.Metric.switchTrackHeight) }
     override var acceptsFirstResponder: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        let trackH: CGFloat = 32, trackW: CGFloat = 52
+        let trackH = M3.Metric.switchTrackHeight, trackW = M3.Metric.switchTrackWidth
         let track = NSRect(x: 0, y: (bounds.height - trackH) / 2, width: trackW, height: trackH)
         let trackPath = NSBezierPath(roundedRect: track, xRadius: trackH / 2, yRadius: trackH / 2)
         (isOn ? M3.Color.primary : M3.Color.surfaceContainerHighest).setFill()
@@ -143,8 +143,8 @@ final class M3Switch: NSControl {
         if !isOn {
             M3.Color.outline.setStroke(); trackPath.lineWidth = 1; trackPath.stroke()
         }
-        let d: CGFloat = isOn ? 24 : 16
-        let knobX = isOn ? track.maxX - d - 4 : track.minX + 4
+        let d: CGFloat = isOn ? M3.Metric.switchHandleSelected : M3.Metric.switchHandle
+        let knobX = isOn ? track.maxX - d - M3.Metric.switchInset : track.minX + M3.Metric.switchInset
         let knob = NSRect(x: knobX, y: track.midY - d / 2, width: d, height: d)
         (isOn ? M3.Color.onPrimary : M3.Color.outline).setFill()
         NSBezierPath(ovalIn: knob).fill()
@@ -174,7 +174,7 @@ final class M3TextField: NSView, NSTextFieldDelegate {
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
         layer?.cornerRadius = M3.Shape.extraSmall
-        heightAnchor.constraint(equalToConstant: 56).isActive = true
+        heightAnchor.constraint(equalToConstant: M3.Metric.fieldHeight).isActive = true
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -187,8 +187,8 @@ final class M3TextField: NSView, NSTextFieldDelegate {
         field.delegate = self
         addSubview(field)
         NSLayoutConstraint.activate([
-            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
-            field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M3.Metric.fieldPaddingH),
+            field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M3.Metric.fieldPaddingH),
             field.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
     }
@@ -219,7 +219,7 @@ final class M3TextField: NSView, NSTextFieldDelegate {
         // 描边：未聚焦 outline，聚焦 primary 且更粗；hover 稍亮
         let borderColor = focused ? M3.Color.primary : (hovered ? M3.Color.onSurface : M3.Color.outline)
         borderColor.setStroke()
-        path.lineWidth = focused ? 2 : 1
+        path.lineWidth = focused ? M3.Metric.outlineWidthFocused : M3.Metric.outlineWidth
         path.stroke()
     }
 }
@@ -259,7 +259,7 @@ enum M3UI {
                 line.wantsLayer = true
                 line.layer?.backgroundColor = M3.Color.outlineVariant.withAlphaComponent(0.5).cgColor
                 line.translatesAutoresizingMaskIntoConstraints = false
-                line.heightAnchor.constraint(equalToConstant: 1).isActive = true
+                line.heightAnchor.constraint(equalToConstant: M3.Metric.outlineWidth).isActive = true
                 stack.addArrangedSubview(line)
                 line.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
             }
@@ -302,7 +302,7 @@ final class M3ListRow: NSControl {
         focusRingType = .none
     }
     required init?(coder: NSCoder) { fatalError() }
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: M3.Metric.rowHeight) }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: M3.Metric.listItemHeight) }
 
     override func draw(_ dirtyRect: NSRect) {
         if hovered {
@@ -312,9 +312,9 @@ final class M3ListRow: NSControl {
         let ts = M3.Typescale.bodyLarge
         let attrs: [NSAttributedString.Key: Any] = [.font: ts.font, .foregroundColor: M3.Color.onSurface]
         let size = (title as NSString).size(withAttributes: attrs)
-        (title as NSString).draw(at: NSPoint(x: 16, y: (bounds.height - size.height) / 2), withAttributes: attrs)
+        (title as NSString).draw(at: NSPoint(x: M3.Metric.fieldPaddingH, y: (bounds.height - size.height) / 2), withAttributes: attrs)
 
-        var rightX = bounds.maxX - 16
+        var rightX = bounds.maxX - M3.Metric.fieldPaddingH
         if chevron {
             let p = NSBezierPath()
             p.lineWidth = 1.5; p.lineCapStyle = .round
@@ -323,7 +323,7 @@ final class M3ListRow: NSControl {
             p.line(to: NSPoint(x: cx + 2, y: cy))
             p.line(to: NSPoint(x: cx - 4, y: cy - 5))
             M3.Color.onSurfaceVariant.setStroke(); p.stroke()
-            rightX -= 20
+            rightX -= M3.Metric.iconSize
         }
         if let trailing, !trailing.isEmpty {
             let tsAttrs: [NSAttributedString.Key: Any] = [
@@ -364,7 +364,7 @@ final class M3Dropdown: NSView {
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
         layer?.cornerRadius = M3.Shape.extraSmall
-        heightAnchor.constraint(equalToConstant: 48).isActive = true
+        heightAnchor.constraint(equalToConstant: M3.Metric.fieldHeight).isActive = true
 
         button.isBordered = false
         button.title = ""
@@ -385,7 +385,7 @@ final class M3Dropdown: NSView {
         let font = M3.Typescale.bodyLarge.font
         let texts = items.isEmpty ? [placeholder] : items
         let w = texts.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-        return NSSize(width: max(160, w + 56), height: 48)
+        return NSSize(width: max(M3.Metric.controlWidth, w + M3.Metric.spacing24 * 2 + M3.Metric.spacing8), height: M3.Metric.fieldHeight)
     }
 
     private func rebuildMenu() {
@@ -431,11 +431,11 @@ final class M3Dropdown: NSView {
             .foregroundColor: items.isEmpty ? M3.Color.onSurfaceVariant : M3.Color.onSurface,
         ]
         let size = (text as NSString).size(withAttributes: attrs)
-        (text as NSString).draw(at: NSPoint(x: 16, y: (bounds.height - size.height) / 2), withAttributes: attrs)
+        (text as NSString).draw(at: NSPoint(x: M3.Metric.fieldPaddingH, y: (bounds.height - size.height) / 2), withAttributes: attrs)
         // 尾部下拉箭头
         let p = NSBezierPath()
         p.lineWidth = 1.5; p.lineCapStyle = .round
-        let cx = bounds.maxX - 16, cy = bounds.midY
+        let cx = bounds.maxX - M3.Metric.fieldPaddingH, cy = bounds.midY
         p.move(to: NSPoint(x: cx - 5, y: cy + 2))
         p.line(to: NSPoint(x: cx, y: cy - 3))
         p.line(to: NSPoint(x: cx + 5, y: cy + 2))
@@ -452,7 +452,7 @@ extension M3UI {
         v.wantsLayer = true
         v.layer?.backgroundColor = M3.Color.outlineVariant.withAlphaComponent(0.5).cgColor
         v.translatesAutoresizingMaskIntoConstraints = false
-        v.heightAnchor.constraint(equalToConstant: 1).isActive = true
+        v.heightAnchor.constraint(equalToConstant: M3.Metric.outlineWidth).isActive = true
         return v
     }
 
@@ -506,7 +506,7 @@ extension M3UI {
     }
 
     /// 表单字段行：标签左（固定列）、控件跟随其后左对齐。M3 表单密度。
-    static func fieldRow(_ title: String, control: NSView, width: CGFloat = 300) -> NSView {
+    static func fieldRow(_ title: String, control: NSView, width: CGFloat = M3.Metric.fieldWidth) -> NSView {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
         let label = NSTextField(labelWithString: title)
@@ -516,10 +516,10 @@ extension M3UI {
         row.addSubview(label)
         row.addSubview(control)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: M3.Metric.rowHeight),
+            row.heightAnchor.constraint(equalToConstant: M3.Metric.fieldHeight),
             label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: M3.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            label.widthAnchor.constraint(equalToConstant: 72),
+            label.widthAnchor.constraint(equalToConstant: M3.Metric.labelColumnWidth),
             control.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: M3.Metric.spacing8),
             control.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             control.widthAnchor.constraint(equalToConstant: width),
