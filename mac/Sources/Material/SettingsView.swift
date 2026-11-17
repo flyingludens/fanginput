@@ -59,8 +59,22 @@ struct SettingsView: View {
                         }
                         .frame(maxWidth: .infinity)
                         // 配置模型：卡外的同级按钮，贴右
-                        MiniButton(title: "配置模型") { ModelConfigWindow.shared.present() }
-                            .fixedSize()
+                        Button { ModelConfigWindow.shared.present() } label: {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 14))
+                                .foregroundStyle(Theme.onSurface)
+                                .frame(width: 42)
+                                .frame(maxHeight: .infinity)
+                                .background(Theme.surfaceContainerHigh)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .stroke(Theme.outline.opacity(0.5), lineWidth: 1))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .focusEffectDisabled()
+                        .frame(maxHeight: .infinity)
+                        .help("配置模型")
                     }
                 }
 
@@ -368,7 +382,7 @@ struct DictToggleRow: View {
     }
 }
 
-/// 小按钮（用于行内，如「配置模型」）
+/// 小按钮（用于行内，如「配置模型」）：纵向撑满所在行，与左侧卡片等高
 struct MiniButton: View {
     let title: String
     let action: () -> Void
@@ -379,7 +393,7 @@ struct MiniButton: View {
                 .foregroundStyle(Theme.onSurface)
                 .fixedSize()
                 .padding(.horizontal, 14)
-                .frame(height: Theme.Metric.controlHeight)
+                .frame(maxHeight: .infinity)
                 .background(Theme.surfaceContainerHigh)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -388,5 +402,6 @@ struct MiniButton: View {
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
+        .frame(maxHeight: .infinity)
     }
 }
