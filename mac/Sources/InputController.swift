@@ -505,7 +505,7 @@ final class BestInputController: IMKInputController {
                 case .removed(let text):
                     out.append(NSAttributedString(string: text, attributes: [
                         .font: oldFont,
-                        .foregroundColor: FangStyle.Semantic.danger,
+                        .foregroundColor: FangStyle.Semantic.dangerDim,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                         .paragraphStyle: oldStyle,
                     ]))

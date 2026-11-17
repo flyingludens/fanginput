@@ -108,7 +108,7 @@ final class PolishPanel: NSPanel {
 
         bodyLabel.font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
         bodyLabel.textColor = M3.Color.onSurface
-        bodyLabel.preferredMaxLayoutWidth = FangStyle.Metric.fieldWidth - FangStyle.Metric.spacing24 * 2
+        bodyLabel.preferredMaxLayoutWidth = 460   // 放宽容器宽度，能不跨行就不跨行
 
         hintLabel.font = FangStyle.fontRaw(M3.Typescale.labelSmall)
         hintLabel.textColor = M3.Color.onSurfaceVariant

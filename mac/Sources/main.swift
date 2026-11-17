@@ -262,7 +262,7 @@ if CommandLine.arguments.contains("--preview-polish") {
                         .paragraphStyle: oldStyle]))
                 case .removed(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: oldFont, .foregroundColor: FangStyle.Semantic.danger,
+                        .font: oldFont, .foregroundColor: FangStyle.Semantic.dangerDim,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                         .paragraphStyle: oldStyle]))
                 case .inserted:

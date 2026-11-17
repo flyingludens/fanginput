@@ -139,6 +139,8 @@ enum FangStyle {
         static var accent: NSColor { M3.Color.primaryContainer }
         static var onAccent: NSColor { NSColor.white }
         static var danger: NSColor { M3.Color.error }
+        /// 暗红：diff 删除项用（比 error 的亮红更沉，近黑底上不刺眼）
+        static var dangerDim: NSColor { NSColor(srgbRed: 0.65, green: 0.12, blue: 0.12, alpha: 1) }
         /// 增量/成功绿：M3 无标准 success 角色，本项目语义色（偏暗绿，纯黑底可读）
         static var positive: NSColor { NSColor(srgbRed: 0.1804, green: 0.6275, blue: 0.2627, alpha: 1) }
         static var inkFaint: NSColor { M3.Color.onSurfaceVariant.withAlphaComponent(0.45) }
