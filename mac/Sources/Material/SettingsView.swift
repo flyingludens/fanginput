@@ -227,26 +227,24 @@ struct GroupCard<Content: View>: View {
 struct ToggleRow: View {
     let title: String
     @Binding var isOn: Bool
+    @State private var hoverSwitch = false
     var body: some View {
-        Button { isOn.toggle() } label: {
-            HStack {
-                Text(title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
-                Spacer()
-                Toggle("", isOn: $isOn)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .tint(Theme.accent)
-                    .scaleEffect(0.75)
-                    .frame(width: 54 * 0.75, height: 24 * 0.75)
-                    .allowsHitTesting(false)   // 点击交给整行
-            }
-            .padding(.horizontal, Theme.Metric.rowPaddingH)
-            .padding(.vertical, Theme.Metric.rowPaddingV)
-            .frame(minHeight: Theme.Metric.rowHeight)
-            .contentShape(Rectangle())
+        HStack {
+            Text(title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
+            Spacer()
+            Toggle("", isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(Theme.accent)
+                .scaleEffect(0.75)
+                .frame(width: 54 * 0.75, height: 24 * 0.75)
+                .padding(4)
+                .background(Capsule().fill(Theme.onSurface.opacity(hoverSwitch ? 0.10 : 0)))
+                .onHover { hoverSwitch = $0 }
         }
-        .buttonStyle(.plain)
-        .hoverLayer()
+        .padding(.horizontal, Theme.Metric.rowPaddingH)
+        .padding(.vertical, Theme.Metric.rowPaddingV)
+        .frame(minHeight: Theme.Metric.rowHeight)
     }
 }
 
@@ -379,26 +377,24 @@ struct DictionarySection: View {
 struct DictToggleRow: View {
     let item: DictRowModel
     let onToggle: (Bool) -> Void
+    @State private var hoverSwitch = false
     var body: some View {
-        Button { onToggle(!item.enabled) } label: {
-            HStack {
-                Text(item.title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
-                if item.online && !item.installed {
-                    Text("需下载").font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
-                }
-                Spacer()
-                Toggle("", isOn: Binding(get: { item.enabled }, set: { onToggle($0) }))
-                    .labelsHidden().toggleStyle(.switch).tint(Theme.accent)
-                    .scaleEffect(0.75).frame(width: 54 * 0.75, height: 24 * 0.75)
-                    .allowsHitTesting(false)
+        HStack {
+            Text(item.title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
+            if item.online && !item.installed {
+                Text("需下载").font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
             }
-            .padding(.horizontal, Theme.Metric.rowPaddingH)
-            .padding(.vertical, Theme.Metric.rowPaddingV)
-            .frame(minHeight: Theme.Metric.rowHeight)
-            .contentShape(Rectangle())
+            Spacer()
+            Toggle("", isOn: Binding(get: { item.enabled }, set: { onToggle($0) }))
+                .labelsHidden().toggleStyle(.switch).tint(Theme.accent)
+                .scaleEffect(0.75).frame(width: 54 * 0.75, height: 24 * 0.75)
+                .padding(4)
+                .background(Capsule().fill(Theme.onSurface.opacity(hoverSwitch ? 0.10 : 0)))
+                .onHover { hoverSwitch = $0 }
         }
-        .buttonStyle(.plain)
-        .hoverLayer()
+        .padding(.horizontal, Theme.Metric.rowPaddingH)
+        .padding(.vertical, Theme.Metric.rowPaddingV)
+        .frame(minHeight: Theme.Metric.rowHeight)
     }
 }
 
