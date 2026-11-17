@@ -228,19 +228,25 @@ struct ToggleRow: View {
     let title: String
     @Binding var isOn: Bool
     var body: some View {
-        HStack {
-            Text(title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
-            Spacer()
-            Toggle("", isOn: $isOn)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .tint(Theme.accent)
-                .scaleEffect(0.75)
-                .frame(width: 54 * 0.75, height: 24 * 0.75)
+        Button { isOn.toggle() } label: {
+            HStack {
+                Text(title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
+                Spacer()
+                Toggle("", isOn: $isOn)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .tint(Theme.accent)
+                    .scaleEffect(0.75)
+                    .frame(width: 54 * 0.75, height: 24 * 0.75)
+                    .allowsHitTesting(false)   // 点击交给整行
+            }
+            .padding(.horizontal, Theme.Metric.rowPaddingH)
+            .padding(.vertical, Theme.Metric.rowPaddingV)
+            .frame(minHeight: Theme.Metric.rowHeight)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, Theme.Metric.rowPaddingH)
-        .padding(.vertical, Theme.Metric.rowPaddingV)
-        .frame(minHeight: Theme.Metric.rowHeight)
+        .buttonStyle(.plain)
+        .hoverLayer()
     }
 }
 
@@ -374,19 +380,24 @@ struct DictToggleRow: View {
     let item: DictRowModel
     let onToggle: (Bool) -> Void
     var body: some View {
-        HStack {
-            Text(item.title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
-            if item.online && !item.installed {
-                Text("需下载").font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
+        Button { onToggle(!item.enabled) } label: {
+            HStack {
+                Text(item.title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
+                if item.online && !item.installed {
+                    Text("需下载").font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
+                }
+                Spacer()
+                Toggle("", isOn: Binding(get: { item.enabled }, set: { onToggle($0) }))
+                    .labelsHidden().toggleStyle(.switch).tint(Theme.accent)
+                    .scaleEffect(0.75).frame(width: 54 * 0.75, height: 24 * 0.75)
+                    .allowsHitTesting(false)
             }
-            Spacer()
-            Toggle("", isOn: Binding(get: { item.enabled }, set: { onToggle($0) }))
-                .labelsHidden().toggleStyle(.switch).tint(Theme.accent)
-                .scaleEffect(0.75).frame(width: 54 * 0.75, height: 24 * 0.75)
+            .padding(.horizontal, Theme.Metric.rowPaddingH)
+            .padding(.vertical, Theme.Metric.rowPaddingV)
+            .frame(minHeight: Theme.Metric.rowHeight)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, Theme.Metric.rowPaddingH)
-        .padding(.vertical, Theme.Metric.rowPaddingV)
-        .frame(minHeight: Theme.Metric.rowHeight)
+        .buttonStyle(.plain)
         .hoverLayer()
     }
 }
