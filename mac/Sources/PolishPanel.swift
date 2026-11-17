@@ -81,7 +81,7 @@ final class PolishPanel: NSPanel {
         autoHideTask?.cancel()
         let task = DispatchWorkItem { [weak self] in self?.hidePanel() }
         autoHideTask = task
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: task)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: task)
     }
 
     /// 无建议时也显示：调试期用它区分「热键没生效」和「生效了但没有内容」
@@ -93,6 +93,7 @@ final class PolishPanel: NSPanel {
         hintLabel.isHidden = true
         layoutCard(above: caret)
         orderFrontRegardless()
+        scheduleAutoHide()
     }
 
     func hidePanel() {

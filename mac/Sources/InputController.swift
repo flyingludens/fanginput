@@ -213,6 +213,13 @@ final class BestInputController: IMKInputController {
     /// 热键的动作：现读光标前的内容，切出最后一句，要一次建议，窗开在句首。
     /// 每一步失败都弹窗说明原因——静默 return 会让人分不清是热键没到还是没内容。
     func requestPolish() {
+        // 再按一次收起。热键走 Carbon，不经过 IMK——输入法通道坏掉时这是唯一
+        // 还能用的关闭方式（Esc 与「继续打字」都依赖输入法事件）
+        if PolishPanel.shared.isVisible {
+            dismissSuggestion()
+            PolishPanel.shared.hidePanel()
+            return
+        }
         Log.write("polish: 触发 enabled=\(Prefs.polishEnabled)")
 
         guard Prefs.polishEnabled else {
