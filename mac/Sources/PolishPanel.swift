@@ -109,7 +109,12 @@ final class PolishPanel: NSPanel {
     }
 
     private func layoutCard(above caret: NSRect) {
-        guard let content = contentView else { return }
+        // 没有插入点就不显示：位置只有一个来源（这句话的句首），
+        // 拿不到宁可不出窗，也不自己挑一个地方
+        guard caret != .zero, let content = contentView else {
+            orderOut(nil)
+            return
+        }
         var size = content.fittingSize
         size.width = max(size.width, Fang.widthCompact)
         size.height = max(size.height, Fang.space24 * 3)

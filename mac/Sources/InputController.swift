@@ -231,14 +231,14 @@ final class BestInputController: IMKInputController {
         guard let client else {
             PolishPanel.shared.showNotice("小方还没接管这里",
                                           detail: "在输入框里点一下，切到小方输入法再按一次",
-                                          near: Self.fallbackAnchor())
+                                          near: caretRect())
             return
         }
         guard let captured = Self.currentSentence(in: client) else {
             // 光标不在文本里、或应用不提供文本（Chromium 系常见）
             PolishPanel.shared.showNotice("这里读不到文字",
                                           detail: "把光标放进一个输入框再按一次",
-                                          near: Self.fallbackAnchor())
+                                          near: caretRect())
             return
         }
         let sentence = captured.text
@@ -246,7 +246,7 @@ final class BestInputController: IMKInputController {
         guard sentence.count >= 2 else {
             PolishPanel.shared.showNotice("这句还没成句",
                                           detail: "光标前不足两个字，先打几个字",
-                                          near: Self.fallbackAnchor())
+                                          near: caretRect())
             return
         }
         let anchor = captured.startRect
@@ -298,26 +298,20 @@ final class BestInputController: IMKInputController {
         let sentence = raw.substring(from: cut)
         guard !sentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
 
-        // 句首位置：光标 x 减去句子之前的宽度。跨行时推不准，由面板按屏幕边界收敛
+        // 句首位置 = 光标 x − **这一句**的宽度（不是句子之前所有文字的宽度）。
+        // 句子跨行时按单行量出来的宽度会偏大，由面板按屏幕边界收敛。
         let caret = caretRectFromClient(client)
-        let prefix = attributed.attributedSubstring(from: NSRange(location: 0, length: cut))
-        let x = caret.minX - prefix.size().width
+        let sentenceRange = NSRange(location: cut, length: raw.length - cut)
+        let sentenceAttr = attributed.attributedSubstring(from: sentenceRange)
+        let x = caret.minX - sentenceAttr.size().width
         let rect = NSRect(x: x, y: caret.minY, width: 2, height: caret.height)
         return (sentence, rect)
-    }
-
-    /// 拿不到插入点时的锚点：主屏可见区域顶部居中。
-    /// 不用鼠标位置——提示窗跟着光标跑毫无道理，用户也没法预期它出现在哪。
-    static func fallbackAnchor() -> NSRect {
-        guard let screen = NSScreen.main else { return .zero }
-        let frame = screen.visibleFrame
-        return NSRect(x: frame.midX, y: frame.maxY - Fang.space16 * 4, width: 2, height: Fang.Text.mdLine)
     }
 
     private static func caretRectFromClient(_ client: IMKTextInput) -> NSRect {
         var rect = NSRect.zero
         client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
-        if rect == .zero { rect = Self.fallbackAnchor() }
+        // 取不到插入点就返回零矩形：调用方据此不弹窗，而不是自己找个位置
         return rect
     }
 
@@ -481,7 +475,7 @@ final class BestInputController: IMKInputController {
         if let client {
             client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
         }
-        if rect == .zero { rect = Self.fallbackAnchor() }
+        // 取不到插入点就返回零矩形：调用方据此不弹窗，而不是自己找个位置
         return rect
     }
 
