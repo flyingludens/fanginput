@@ -138,7 +138,7 @@ final class BestInputController: IMKInputController {
             }
             guard RimeBridge.shared().hasComposition() else { return false }
             return send(UInt32(Key.escape))      // esc
-        // [ ] 在候选行间上下移动；移到本页两端时翻页，翻完停在新页的第一/最后一行。
+        // [ ] 在当前页内上下移动高亮，不会自己翻页；翻页是 Page Up/Down 的事。
         // 没有候选时不吃这两个键：返回 false，让它们作为普通字符正常上屏
         case 0xF700: return moveHighlight(-1)   // ↑
         case 0xF701: return moveHighlight(+1)   // ↓
@@ -539,33 +539,14 @@ final class BestInputController: IMKInputController {
         client?.setMarkedText(preedit,
                               selectionRange: NSRange(location: (preedit as NSString).length, length: 0),
                               replacementRange: NSRange(location: NSNotFound, length: 0))
-        let page = RimeBridge.shared().candidates()
-        candidates = expanded ? gatherPages(Int(RimeConfig.rowsPerPage), first: page) : page
+        // 只取当前页。展开后翻页走 Page Up/Down，不是多取几页拼一屏——
+        // 拼一屏会让翻页消失（2026-11-17 的改动把原有设计改没了）
+        candidates = RimeBridge.shared().candidates()
         updatePanel()
         // 按键级明细含用户输入原文，默认关（隐私）；抓现场时 BESTINPUT_DEBUG=1
         if Log.verbose {
             Log.write("query: preedit=\(preedit) n=\(candidates.count) top=\(candidates.prefix(5))")
         }
-    }
-
-    /// 展开时向后多取几页拼成一屏。
-    /// 声调键开着时一页只有 6 个候选，只取当前页的话展开就只有一行，
-    /// 按 ] 看起来像没反应。取完把引擎翻回原页，翻页与高亮状态不受影响。
-    private func gatherPages(_ pageCount: Int, first: [String]) -> [String] {
-        guard !first.isEmpty, pageCount > 1 else { return first }
-        var all = first
-        var advanced = 0
-        while advanced < pageCount - 1, !RimeBridge.shared().isLastPage() {
-            guard RimeBridge.shared().processKey(Key.pageDown, modifiers: 0) else { break }
-            let next = RimeBridge.shared().candidates()
-            if next.isEmpty { break }
-            all += next
-            advanced += 1
-        }
-        for _ in 0 ..< advanced {
-            RimeBridge.shared().processKey(Key.pageUp, modifiers: 0)
-        }
-        return all
     }
 
     /// 选候选。展开态用的是跨页拼接后的全局序号，折叠态只有当前页，
@@ -595,8 +576,6 @@ final class BestInputController: IMKInputController {
         if !expanded {
             expanded = true
             highlight = 0
-            // 展开这一刻才去取后面几页；此后每次按键 refresh 会按展开态继续聚合
-            candidates = gatherPages(Int(RimeConfig.rowsPerPage), first: candidates)
             updatePanel()
             return true
         }
@@ -620,7 +599,7 @@ final class BestInputController: IMKInputController {
         let hasMore = !RimeBridge.shared().isLastPage() || candidates.count > candidatePanel.columns
         let hint: String
         if expanded {
-            hint = "[ ] 切换行    数字选当前行前 6 个"
+            hint = "[ ] 移动高亮    数字选当前行    Page↑↓ 翻页"
         } else if hasMore {
             hint = "[ ] 展开全部"
         } else if page > 1 {
