@@ -295,7 +295,7 @@ if CommandLine.arguments.contains("--preview-continue") {
             body.append(NSAttributedString(string: "…个问题要处理。", attributes: [
                 .font: font, .foregroundColor: Fang.inkFaint]))
             body.append(NSAttributedString(string: "比如接口文档的更新以及异常回滚机制，这两块需要补充具体说明。", attributes: [
-                .font: font, .foregroundColor: Fang.positive]))
+                .font: font, .foregroundColor: Fang.inkPrimary]))
             body.append(NSAttributedString(string: "处理完之后…", attributes: [
                 .font: font, .foregroundColor: Fang.inkFaint]))
             let panel = PolishPanel()

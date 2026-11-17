@@ -447,7 +447,7 @@ final class BestInputController: IMKInputController {
                 ]))
             }
             out.append(NSAttributedString(string: suggestion.replacement, attributes: [
-                .font: font, .foregroundColor: Fang.positive,
+                .font: font, .foregroundColor: Fang.inkPrimary,
             ]))
             if !head.isEmpty {
                 out.append(NSAttributedString(string: "\(head)…", attributes: [

@@ -228,11 +228,31 @@ struct LLMPolisher: Polisher {
                 completion(PolishSuggestion(mode: .rewrite, original: payload,
                                             replacement: out, note: "模型改写"))
             case .continueWriting:
+                let joined = trimDuplicatePunctuation(previous: before, addition: out, next: after)
+                guard !joined.isEmpty else { completion(nil); return }
                 completion(PolishSuggestion(mode: .continueWriting, original: payload,
-                                            replacement: out, note: "模型续写"))
+                                            replacement: joined, note: "模型续写"))
             }
         }.resume()
     }
+}
+
+/// 接续处不要出现两个连续标点。两个边界都要看：
+/// 上文已用标点收尾 → 续写不以标点开头；下文以标点开头 → 续写末尾不重复补。
+/// prompt 里已经要求模型注意，但模型不总会照做，出口再兜一道。
+func trimDuplicatePunctuation(previous: String, addition: String, next: String) -> String {
+    let marks: Set<Character> = ["，", "。", "；", "：", "！", "？", "、", ",", ".", ";", ":"]
+    var out = addition
+
+    if let last = previous.last, marks.contains(last),
+       let first = out.first, marks.contains(first) {
+        out = String(out.dropFirst())
+    }
+    if let first = next.first, marks.contains(first),
+       let last = out.last, marks.contains(last) {
+        out = String(out.dropLast())
+    }
+    return out
 }
 
 // MARK: - 对外入口
