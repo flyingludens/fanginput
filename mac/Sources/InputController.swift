@@ -422,14 +422,14 @@ final class BestInputController: IMKInputController {
 
     private func plain(_ text: String) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [
-            .font: Fang.font(Fang.Text.lg, Fang.Weight.normal),
-            .foregroundColor: Fang.inkPrimary,
+            .font: FangStyle.font(M3.Typescale.bodyLarge),
+            .foregroundColor: M3.Color.onSurface,
         ])
     }
 
     /// 润色出 diff（删的带走删除线，加的高亮）；续写把上下文压成半透明
     private func render(_ suggestion: PolishSuggestion) -> NSAttributedString {
-        let font = Fang.font(Fang.Text.lg, Fang.Weight.normal)
+        let font = FangStyle.font(M3.Typescale.bodyLarge)
         let out = NSMutableAttributedString()
 
         switch suggestion.mode {
@@ -437,21 +437,21 @@ final class BestInputController: IMKInputController {
             // 中文逐字 diff 交错起来读不成句，改成两行对照：
             // 上行原文（删掉的标红划线），下行新文（加上的标朱红）
             let steps = Self.diff(suggestion.original, suggestion.replacement)
-            let oldFont = Fang.font(Fang.Text.md, Fang.Weight.normal)
+            let oldFont = FangStyle.font(M3.Typescale.bodyMedium)
             // 两行之间要拉开：段后间距给第一行，换行符上的 before 不生效
             let oldStyle = NSMutableParagraphStyle()
-            oldStyle.paragraphSpacing = Fang.space12
+            oldStyle.paragraphSpacing = FangStyle.Metric.spacing12
             for step in steps {
                 switch step {
                 case .same(let text):
                     out.append(NSAttributedString(string: text, attributes: [
-                        .font: oldFont, .foregroundColor: Fang.inkTertiary,
+                        .font: oldFont, .foregroundColor: M3.Color.onSurfaceVariant,
                         .paragraphStyle: oldStyle,
                     ]))
                 case .removed(let text):
                     out.append(NSAttributedString(string: text, attributes: [
                         .font: oldFont,
-                        .foregroundColor: Fang.danger,
+                        .foregroundColor: FangStyle.Semantic.danger,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                         .paragraphStyle: oldStyle,
                     ]))
@@ -464,13 +464,13 @@ final class BestInputController: IMKInputController {
                 switch step {
                 case .same(let text):
                     out.append(NSAttributedString(string: text, attributes: [
-                        .font: font, .foregroundColor: Fang.inkPrimary,
+                        .font: font, .foregroundColor: M3.Color.onSurface,
                     ]))
                 case .removed:
                     break
                 case .inserted(let text):
                     out.append(NSAttributedString(string: text, attributes: [
-                        .font: font, .foregroundColor: Fang.positive,
+                        .font: font, .foregroundColor: FangStyle.Semantic.positive,
                     ]))
                 }
             }
@@ -480,15 +480,15 @@ final class BestInputController: IMKInputController {
             let head = String(pendingAfter.prefix(6))
             if !tail.isEmpty {
                 out.append(NSAttributedString(string: "…\(tail)", attributes: [
-                    .font: font, .foregroundColor: Fang.inkFaint,
+                    .font: font, .foregroundColor: FangStyle.Semantic.inkFaint,
                 ]))
             }
             out.append(NSAttributedString(string: suggestion.replacement, attributes: [
-                .font: font, .foregroundColor: Fang.inkPrimary,
+                .font: font, .foregroundColor: M3.Color.onSurface,
             ]))
             if !head.isEmpty {
                 out.append(NSAttributedString(string: "\(head)…", attributes: [
-                    .font: font, .foregroundColor: Fang.inkFaint,
+                    .font: font, .foregroundColor: FangStyle.Semantic.inkFaint,
                 ]))
             }
         }

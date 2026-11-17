@@ -248,21 +248,21 @@ if CommandLine.arguments.contains("--preview-polish") {
         MainActor.assumeIsolated {
             let old = "这个这个方案其实吧我觉得挺好的，就是说还要再想想。"
             let new = "这个方案整体可行，仍需进一步斟酌。"
-            let font = Fang.font(Fang.Text.lg, .regular)
+            let font = FangStyle.font(M3.Typescale.bodyLarge)
             let body = NSMutableAttributedString()
             let steps = BestInputController.diff(old, new)
-            let oldFont = Fang.font(Fang.Text.md, .regular)
+            let oldFont = FangStyle.font(M3.Typescale.bodyMedium)
             let oldStyle = NSMutableParagraphStyle()
-            oldStyle.paragraphSpacing = Fang.space12
+            oldStyle.paragraphSpacing = FangStyle.Metric.spacing12
             for step in steps {
                 switch step {
                 case .same(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: oldFont, .foregroundColor: Fang.inkTertiary,
+                        .font: oldFont, .foregroundColor: M3.Color.onSurfaceVariant,
                         .paragraphStyle: oldStyle]))
                 case .removed(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: oldFont, .foregroundColor: Fang.danger,
+                        .font: oldFont, .foregroundColor: FangStyle.Semantic.danger,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                         .paragraphStyle: oldStyle]))
                 case .inserted:
@@ -274,12 +274,12 @@ if CommandLine.arguments.contains("--preview-polish") {
                 switch step {
                 case .same(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: font, .foregroundColor: Fang.inkPrimary]))
+                        .font: font, .foregroundColor: M3.Color.onSurface]))
                 case .removed:
                     break
                 case .inserted(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: font, .foregroundColor: Fang.positive]))
+                        .font: font, .foregroundColor: FangStyle.Semantic.positive]))
                 }
             }
             let panel = PolishPanel()
@@ -301,14 +301,14 @@ if CommandLine.arguments.contains("--preview-continue") {
     app.setActivationPolicy(.accessory)
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
-            let font = Fang.font(Fang.Text.lg, .regular)
+            let font = FangStyle.font(M3.Typescale.bodyLarge)
             let body = NSMutableAttributedString()
             body.append(NSAttributedString(string: "…个问题要处理。", attributes: [
-                .font: font, .foregroundColor: Fang.inkFaint]))
+                .font: font, .foregroundColor: FangStyle.Semantic.inkFaint]))
             body.append(NSAttributedString(string: "比如接口文档的更新以及异常回滚机制，这两块需要补充具体说明。", attributes: [
-                .font: font, .foregroundColor: Fang.inkPrimary]))
+                .font: font, .foregroundColor: M3.Color.onSurface]))
             body.append(NSAttributedString(string: "处理完之后…", attributes: [
-                .font: font, .foregroundColor: Fang.inkFaint]))
+                .font: font, .foregroundColor: FangStyle.Semantic.inkFaint]))
             let panel = PolishPanel()
             panel.show(title: "续写 · 模型续写", body: body,
                        hint: "Tab 采纳    Esc 忽略",

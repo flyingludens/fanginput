@@ -45,37 +45,37 @@ final class PolishPanel: NSPanel {
         let card = ClickCard()
         card.onClick = { [weak self] in self?.hidePanel() }
         card.wantsLayer = true
-        card.layer?.backgroundColor = Fang.surfaceHigh.cgColor
-        card.layer?.borderColor = Fang.inkEdge.cgColor
+        card.layer?.backgroundColor = FangStyle.Semantic.surfaceHigh.cgColor
+        card.layer?.borderColor = M3.Color.outlineVariant.cgColor
         card.layer?.borderWidth = 1
-        card.layer?.cornerRadius = Fang.radiusMD
+        card.layer?.cornerRadius = M3.Shape.medium
         card.layer?.cornerCurve = .continuous
 
-        titleLabel.font = Fang.font(Fang.Text.md, Fang.Weight.medium)
-        titleLabel.textColor = Fang.inkTertiary
+        titleLabel.font = FangStyle.font(M3.Typescale.titleSmall)
+        titleLabel.textColor = M3.Color.onSurfaceVariant
         // 标题里拼了模型返回的 note：必须能截断，否则长 note 会把面板撑到屏幕外
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.maximumNumberOfLines = 1
 
-        bodyLabel.font = Fang.font(Fang.Text.lg, Fang.Weight.normal)
-        bodyLabel.textColor = Fang.inkPrimary
-        bodyLabel.preferredMaxLayoutWidth = Fang.widthMedium - Fang.space24 * 2
+        bodyLabel.font = FangStyle.font(M3.Typescale.bodyLarge)
+        bodyLabel.textColor = M3.Color.onSurface
+        bodyLabel.preferredMaxLayoutWidth = FangStyle.Metric.fieldWidth - FangStyle.Metric.spacing24 * 2
 
-        hintLabel.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
-        hintLabel.textColor = Fang.inkTertiary
+        hintLabel.font = FangStyle.font(M3.Typescale.bodyMedium)
+        hintLabel.textColor = M3.Color.onSurfaceVariant
 
         let stack = NSStackView(views: [titleLabel, bodyLabel, hintLabel])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = Fang.space8
-        stack.setCustomSpacing(Fang.space4, after: titleLabel)
+        stack.spacing = FangStyle.Metric.spacing8
+        stack.setCustomSpacing(FangStyle.Metric.spacing4, after: titleLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: Fang.space16),
-            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: Fang.space16),
-            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -Fang.space16),
-            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -Fang.space16),
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: FangStyle.Metric.spacing16),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: FangStyle.Metric.spacing16),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -FangStyle.Metric.spacing16),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -FangStyle.Metric.spacing16),
         ])
         contentView = card
     }
@@ -126,22 +126,22 @@ final class PolishPanel: NSPanel {
 
         let vf = screen.visibleFrame
         var size = content.fittingSize
-        size.width = max(size.width, Fang.widthCompact)
-        size.height = max(size.height, Fang.space24 * 3)
+        size.width = max(size.width, FangStyle.Metric.controlWidth)
+        size.height = max(size.height, FangStyle.Metric.spacing24 * 3)
         // 宽高都要有上限，否则长标题 / 长段落会把面板撑出屏幕
-        size.width = min(size.width, vf.width - Fang.space16)
-        size.height = min(size.height, vf.height - Fang.space16)
+        size.width = min(size.width, vf.width - FangStyle.Metric.spacing16)
+        size.height = min(size.height, vf.height - FangStyle.Metric.spacing16)
         setContentSize(size)
 
         var x = caret.minX
-        var y = caret.maxY + Fang.space8
+        var y = caret.maxY + FangStyle.Metric.spacing8
         // 输入行贴着屏幕顶端时翻到下方
         if y + size.height > vf.maxY {
-            y = caret.minY - size.height - Fang.space8
+            y = caret.minY - size.height - FangStyle.Metric.spacing8
         }
         // 双侧收敛：只往一侧夹会让面板被推到 visibleFrame 之外
-        y = min(max(y, vf.minY + Fang.space4), vf.maxY - size.height - Fang.space4)
-        x = min(max(x, vf.minX + Fang.space4), vf.maxX - size.width - Fang.space4)
+        y = min(max(y, vf.minY + FangStyle.Metric.spacing4), vf.maxY - size.height - FangStyle.Metric.spacing4)
+        x = min(max(x, vf.minX + FangStyle.Metric.spacing4), vf.maxX - size.width - FangStyle.Metric.spacing4)
         setFrameOrigin(NSPoint(x: x, y: y))
         return true
     }

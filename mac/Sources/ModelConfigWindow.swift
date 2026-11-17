@@ -28,16 +28,16 @@ final class ModelConfigWindow: NSObject {
         }
         let content = build()
         content.translatesAutoresizingMaskIntoConstraints = false
-        content.widthAnchor.constraint(equalToConstant: 440).isActive = true
-        content.heightAnchor.constraint(equalToConstant: 480).isActive = true
-        let w = NSWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: 440, height: 480)),
+        content.widthAnchor.constraint(equalToConstant: FangStyle.Metric.configWindowInit.width).isActive = true
+        content.heightAnchor.constraint(equalToConstant: FangStyle.Metric.configWindowInit.height).isActive = true
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: FangStyle.Metric.configWindowInit),
                          styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "模型配置"
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = M3.Color.surface
         w.contentView = content
-        w.minSize = NSSize(width: 440, height: 480)
+        w.minSize = FangStyle.Metric.configWindowMin
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
@@ -59,7 +59,7 @@ final class ModelConfigWindow: NSObject {
         let listCard = M3UI.groupCardContaining(listStack)
 
         statusLabel = NSTextField(labelWithString: "")
-        statusLabel.font = M3.Typescale.bodySmall.font
+        statusLabel.font = FangStyle.font(M3.Typescale.bodySmall)
         statusLabel.textColor = M3.Color.onSurfaceVariant
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.isHidden = true
@@ -68,12 +68,12 @@ final class ModelConfigWindow: NSObject {
         let column = NSStackView(views: [listHeader, listCard, statusLabel])
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = M3.Metric.spacing24
-        column.setCustomSpacing(M3.Metric.spacing8, after: listHeader)
+        column.spacing = FangStyle.Metric.spacing24
+        column.setCustomSpacing(FangStyle.Metric.spacing8, after: listHeader)
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
-        let gutter = M3.Metric.spacing24
+        let gutter = FangStyle.Metric.spacing24
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: page.topAnchor, constant: gutter),
             column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: gutter),
@@ -119,7 +119,7 @@ final class ModelConfigWindow: NSObject {
         statusLabel.stringValue = text
     }
 
-    @objc private func pickRow(_ sender: FangRow) {
+    @objc private func pickRow(_ sender: M3ListRow) {
         let list = Prefs.modelProfiles
         guard sender.tag >= 0, sender.tag < list.count else { return }
         openEditor(profileID: list[sender.tag].id)
@@ -177,7 +177,7 @@ final class ModelConfigWindow: NSObject {
 
         // 内联错误：固定占位（用 visibility 而非隐藏），出现时不把按钮往下挤，避免鼠标点空
         let error = NSTextField(labelWithString: "")
-        error.font = M3.Typescale.bodySmall.font
+        error.font = FangStyle.font(M3.Typescale.bodySmall)
         error.textColor = M3.Color.error
         error.lineBreakMode = .byTruncatingTail
         error.translatesAutoresizingMaskIntoConstraints = false
@@ -189,13 +189,13 @@ final class ModelConfigWindow: NSObject {
         let column = NSStackView(views: [form, error, actions])
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = M3.Metric.spacing12
-        column.setCustomSpacing(M3.Metric.spacing12, after: form)
-        column.setCustomSpacing(M3.Metric.spacing12, after: error)
+        column.spacing = FangStyle.Metric.spacing12
+        column.setCustomSpacing(FangStyle.Metric.spacing12, after: form)
+        column.setCustomSpacing(FangStyle.Metric.spacing12, after: error)
         column.translatesAutoresizingMaskIntoConstraints = false
         error.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
 
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: NSSize(width: 560, height: 320)),
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: NSSize(width: FangStyle.Metric.editorPanelWidth, height: FangStyle.Metric.editorPanelMinHeight)),
                             styleMask: [.titled, .closable],
                             backing: .buffered, defer: false)
         panel.title = isNew ? "添加模型" : "编辑模型"
@@ -215,23 +215,23 @@ final class ModelConfigWindow: NSObject {
         container.wantsLayer = true
         container.layer?.backgroundColor = M3.Color.surface.cgColor
         container.translatesAutoresizingMaskIntoConstraints = true
-        container.frame = NSRect(origin: .zero, size: NSSize(width: 470, height: 400))
+        container.frame = NSRect(origin: .zero, size: NSSize(width: FangStyle.Metric.editorPanelWidth, height: 400))
         container.autoresizingMask = [.width, .height]
         container.addSubview(column)
         NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: container.topAnchor, constant: M3.Metric.spacing24),
-            column.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: M3.Metric.spacing24),
-            column.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -M3.Metric.spacing24),
+            column.topAnchor.constraint(equalTo: container.topAnchor, constant: FangStyle.Metric.spacing24),
+            column.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: FangStyle.Metric.spacing24),
+            column.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -FangStyle.Metric.spacing24),
         ])
 
         panel.contentView = container
-        panel.setContentSize(NSSize(width: 470, height: column.fittingSize.height + M3.Metric.spacing24 * 2))
+        panel.setContentSize(NSSize(width: FangStyle.Metric.editorPanelWidth, height: column.fittingSize.height + FangStyle.Metric.spacing24 * 2))
         editPanel = panel
 
         // 居中于主窗口
         if let main = window, let screen = main.screen ?? NSScreen.main {
             let vf = screen.visibleFrame
-            panel.setFrameOrigin(NSPoint(x: vf.midX - 235, y: vf.midY - 160))
+            panel.setFrameOrigin(NSPoint(x: vf.midX - FangStyle.Metric.editorPanelWidth / 2, y: vf.midY - 160))
         }
         // 打开即获得焦点：面板成 key window，首字段（名称）进编辑态，用户可立即打字
         NSApp.activate(ignoringOtherApps: true)

@@ -341,128 +341,7 @@ enum Prefs {
     }
 }
 
-/// 小开关：固定 36×20 轨道 + 16 内核，开态填朱红 accent。
-/// 不用系统 NSSwitch——它在 13pt 界面里过大、且用系统蓝，跟色板不搭。
-final class FangSwitch: NSControl {
-    var isOn = false { didSet { needsDisplay = true } }
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        focusRingType = .none
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: Fang.switchWidth, height: Fang.switchHeight)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let trackH = Fang.switchHeight
-        let track = NSRect(x: 0, y: (bounds.height - trackH) / 2,
-                           width: Fang.switchWidth, height: trackH)
-        let trackPath = NSBezierPath(roundedRect: track, xRadius: trackH / 2, yRadius: trackH / 2)
-        (isOn ? Fang.accent : Fang.layer2).setFill()
-        trackPath.fill()
-
-        let d = Fang.switchKnob
-        let knobX = isOn ? track.maxX - d - Fang.switchInset : track.minX + Fang.switchInset
-        let knob = NSRect(x: knobX, y: track.midY - d / 2, width: d, height: d)
-        (isOn ? Fang.onAccent : Fang.inkSecondary).setFill()
-        NSBezierPath(ovalIn: knob).fill()
-    }
-
-    override var acceptsFirstResponder: Bool { true }
-
-    override func mouseDown(with event: NSEvent) {
-        isOn.toggle()
-        sendAction(action, to: target)
-    }
-
-    override func keyDown(with event: NSEvent) {
-        if event.charactersIgnoringModifiers == " " {
-            isOn.toggle()
-            sendAction(action, to: target)
-        } else {
-            super.keyDown(with: event)
-        }
-    }
-}
-
-/// 胶囊按钮：透明底 + ink-secondary 文字，hover 走状态填充档，焦点用环而不是描边。
-/// 高度由使用方按 `--fang-btn-height` 的某一档约束。
-final class PillButton: NSButton {
-    private var trackingAreaRef: NSTrackingArea?
-    private let primary: Bool
-
-    init(title: String, target: AnyObject?, action: Selector?, primary: Bool = false) {
-        self.primary = primary
-        super.init(frame: .zero)
-        self.title = title
-        self.target = target
-        self.action = action
-        isBordered = false
-        focusRingType = .none
-        wantsLayer = true
-        layer?.cornerCurve = .continuous
-        if primary {
-            layer?.backgroundColor = Fang.accent.cgColor
-            applyTitle(Fang.onAccent)
-        } else {
-            // 规范：透明底、无描边（“不是描边小胶囊”），hover 走水洗填充
-            layer?.backgroundColor = NSColor.clear.cgColor
-            applyTitle(Fang.inkSecondary)
-        }
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    /// 文字色随状态变，字体固定 md
-    private func applyTitle(_ color: NSColor) {
-        attributedTitle = NSAttributedString(string: title, attributes: [
-            .font: Fang.font(Fang.Text.md, Fang.Weight.medium),
-            .foregroundColor: color,
-        ])
-    }
-
-    override var intrinsicContentSize: NSSize {
-        let base = super.intrinsicContentSize
-        return NSSize(width: base.width + Fang.space24, height: Fang.btnHeightSM)
-    }
-
-    override func layout() {
-        super.layout()
-        layer?.cornerRadius = bounds.height / 2
-    }
-
-    private func setBackground(_ color: NSColor) {
-        layer?.backgroundColor = color.cgColor
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let trackingAreaRef { removeTrackingArea(trackingAreaRef) }
-        let area = NSTrackingArea(rect: bounds,
-                                  options: [.mouseEnteredAndExited, .activeInKeyWindow],
-                                  owner: self)
-        addTrackingArea(area)
-        trackingAreaRef = area
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        setBackground(primary ? NSColor(srgbRed: 0.68, green: 0.13, blue: 0.14, alpha: 1) : Fang.hoverFill)
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        setBackground(primary ? Fang.accent : NSColor.clear)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        setBackground(primary ? NSColor(srgbRed: 0.60, green: 0.11, blue: 0.12, alpha: 1) : Fang.activeFill)
-        super.mouseDown(with: event)
-        setBackground(primary ? Fang.accent : NSColor.clear)
-    }
-}
 
 /// 设置窗口：把 Rime 里常用的开关摆出来，改完自动重新部署。
 @MainActor
@@ -478,15 +357,15 @@ final class SettingsWindow: NSObject {
             return
         }
         let content = build()
-        let size = NSSize(width: 440, height: 420)
+        let size = NSSize(width: FangStyle.Metric.settingsWindowInit.width, height: FangStyle.Metric.settingsWindowInit.height)
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "小方输入法"
         w.appearance = NSAppearance(named: .darkAqua)
-        w.backgroundColor = Fang.bg
+        w.backgroundColor = M3.Color.surface
         w.contentView = content
-        w.minSize = NSSize(width: 360, height: 300)
+        w.minSize = NSSize(width: FangStyle.Metric.settingsWindowMin.width, height: FangStyle.Metric.settingsWindowMin.height)
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
@@ -495,7 +374,7 @@ final class SettingsWindow: NSObject {
     private func build() -> NSView {
         let page = NSView()
         page.wantsLayer = true
-        page.layer?.backgroundColor = Fang.bg.cgColor
+        page.layer?.backgroundColor = M3.Color.surface.cgColor
 
         let inputHeader = M3UI.sectionTitle("输入")
         let inputCard = M3UI.groupCard([
@@ -511,7 +390,7 @@ final class SettingsWindow: NSObject {
             M3UI.listRow("导入词库…", chevron: true, target: self, action: #selector(importDict)),
         ])
 
-        statusLabel.font = M3.Typescale.bodySmall.font
+        statusLabel.font = FangStyle.font(M3.Typescale.bodySmall)
         statusLabel.textColor = M3.Color.onSurfaceVariant
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.alignment = .left
@@ -522,13 +401,13 @@ final class SettingsWindow: NSObject {
                                          actionsCard, statusLabel])
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = M3.Metric.spacing24
-        column.setCustomSpacing(M3.Metric.spacing8, after: inputHeader)
-        column.setCustomSpacing(M3.Metric.spacing8, after: modelHeader)
+        column.spacing = FangStyle.Metric.spacing24
+        column.setCustomSpacing(FangStyle.Metric.spacing8, after: inputHeader)
+        column.setCustomSpacing(FangStyle.Metric.spacing8, after: modelHeader)
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
-        let gutter = M3.Metric.spacing24
+        let gutter = FangStyle.Metric.spacing24
         let fill = column.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -gutter * 2)
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: page.topAnchor, constant: gutter),
@@ -547,7 +426,7 @@ final class SettingsWindow: NSObject {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
         let label = NSTextField(labelWithString: title)
-        label.font = M3.Typescale.bodyLarge.font
+        label.font = FangStyle.font(M3.Typescale.bodyLarge)
         label.textColor = M3.Color.onSurface
         label.translatesAutoresizingMaskIntoConstraints = false
         let toggle = M3Switch()
@@ -558,10 +437,10 @@ final class SettingsWindow: NSObject {
         row.addSubview(label)
         row.addSubview(toggle)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: M3.Metric.listItemHeight),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: M3.Metric.spacing16),
+            row.heightAnchor.constraint(equalToConstant: FangStyle.Metric.listItemHeight),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: FangStyle.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -M3.Metric.spacing16),
+            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -FangStyle.Metric.spacing16),
             toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
         ])
         return row
@@ -572,7 +451,7 @@ final class SettingsWindow: NSObject {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
         let label = NSTextField(labelWithString: "当前模型")
-        label.font = M3.Typescale.bodyLarge.font
+        label.font = FangStyle.font(M3.Typescale.bodyLarge)
         label.textColor = M3.Color.onSurface
         label.translatesAutoresizingMaskIntoConstraints = false
 
@@ -592,23 +471,14 @@ final class SettingsWindow: NSObject {
         row.addSubview(label)
         row.addSubview(dropdown)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: M3.Metric.fieldHeight + M3.Metric.spacing8 * 2),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: M3.Metric.spacing16),
+            row.heightAnchor.constraint(equalToConstant: FangStyle.Metric.fieldHeight + FangStyle.Metric.spacing8 * 2),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: FangStyle.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -M3.Metric.spacing16),
+            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -FangStyle.Metric.spacing16),
             dropdown.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dropdown.widthAnchor.constraint(equalToConstant: M3.Metric.controlWidth),
+            dropdown.widthAnchor.constraint(equalToConstant: FangStyle.Metric.controlWidth),
         ])
         return row
-    }
-
-    private func pillButton(_ title: String, action: Selector) -> NSButton {
-        let b = PillButton(title: title, target: self, action: action)
-        b.font = Fang.font(Fang.Text.md, Fang.Weight.medium)
-        b.translatesAutoresizingMaskIntoConstraints = false
-        b.widthAnchor.constraint(greaterThanOrEqualToConstant: Fang.space24 * 2 + Fang.btnHeightSM).isActive = true
-        b.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
-        return b
     }
 
     @objc private func importDict() {
@@ -628,11 +498,11 @@ final class SettingsWindow: NSObject {
         }
     }
 
-    @objc private func togglePunct(_ sender: FangSwitch) {
+    @objc private func togglePunct(_ sender: M3Switch) {
         Prefs.asciiPunct = sender.isOn
     }
 
-    @objc private func togglePolish(_ sender: FangSwitch) {
+    @objc private func togglePolish(_ sender: M3Switch) {
         Prefs.polishEnabled = sender.isOn
     }
 
