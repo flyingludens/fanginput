@@ -88,7 +88,7 @@ struct EditorSheet: View {
         }
     }
 
-    private var fieldDivider: some View { Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity)) }
+    private var fieldDivider: some View { M3Divider() }
 
     private func applyPreset() {
         if endpoint.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -146,18 +146,20 @@ struct EditorSheet: View {
     }
 }
 
-/// 字段行：固定标签列 + 控件
+/// 字段行：固定标签列 + 控件。
+/// 标签色与行高跟设置页的行完全一致（onSurface + rowHeight），否则两处看起来不是一套界面。
 struct FieldRow<Content: View>: View {
     let label: String
     @ViewBuilder var content: Content
     var body: some View {
         HStack(spacing: Theme.Metric.spacing8) {
-            Text(label).font(Theme.Font.body).foregroundStyle(Theme.onSurfaceVariant)
+            Text(label).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
                 .frame(width: Theme.Metric.fieldLabelWidth, alignment: .leading)
             content
         }
         .padding(.horizontal, Theme.Metric.rowPaddingH)
-        .frame(height: Theme.Metric.fieldRowHeight)
+        .padding(.vertical, Theme.Metric.rowPaddingV)
+        .frame(minHeight: Theme.Metric.rowHeight)
     }
 }
 
@@ -221,11 +223,13 @@ extension View {
     func m3Field() -> some View {
         self
             .textFieldStyle(.plain)
+            .font(Theme.Font.body)
+            .foregroundStyle(Theme.onSurface)
             .padding(.horizontal, Theme.Metric.fieldInnerPaddingH)
             .frame(height: Theme.Metric.controlHeight)
             .background(Theme.surfaceContainerHigh)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous)
-                .stroke(Theme.outline.opacity(Theme.Metric.borderOpacity), lineWidth: M3.Component.outlineWidth))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .circular)
+                .stroke(Theme.fieldOutline, lineWidth: Theme.Metric.hairlineWidth))
     }
 }

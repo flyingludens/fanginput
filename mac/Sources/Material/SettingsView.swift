@@ -7,7 +7,7 @@ private struct HoverLayer: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                RoundedRectangle(cornerRadius: radius, style: .circular)
                     .fill(Theme.onSurface.opacity(on ? M3.State.hover : 0))
                     .allowsHitTesting(false)
             )
@@ -59,13 +59,19 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 /// 布局取官方 navigation-drawer 的分工：抽屉管"去哪"，详情管"这一页有什么"。
 /// 桌面不套 360px 触屏抽屉宽度，按文字宽度定 200（见 FangStyle.Metric.sidebarWidth）。
 struct SettingsView: View {
+    /// 窗口关闭回调（无标题栏窗口自己管关闭）
+    var onClose: (() -> Void)? = nil
     @State private var section: SettingsSection = .input
 
     var body: some View {
         HStack(spacing: 0) {
             Sidebar(selection: $section)
-            Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
-            DetailPane(section: section)
+            // 侧栏与详情之间的竖向分隔：1px 竖线（不能用 M3Divider——那是列表横向分隔，
+            // 在 HStack 里会按矩形占宽，把详情区挤掉一半）
+            Rectangle()
+                .fill(Theme.divider)
+                .frame(width: M3.Divider.thickness)
+            DetailPane(section: section, onClose: onClose)
         }
         .background(Theme.surface)
     }
@@ -145,13 +151,21 @@ private struct SidebarItem: View {
 /// 右侧详情页：只承载当前分区的设置项，页头写分区名。
 private struct DetailPane: View {
     let section: SettingsSection
+    var onClose: (() -> Void)?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Metric.sectionGap) {
-                Text(section.detailTitle)
-                    .font(Theme.Font.title)
-                    .foregroundStyle(Theme.onSurface)
+                // 页头：标题 + 右上角圆形关闭按钮（无标题栏窗口的唯一关闭入口）
+                HStack(spacing: Theme.Metric.spacing8) {
+                    Text(section.detailTitle)
+                        .font(Theme.Font.title)
+                        .foregroundStyle(Theme.onSurface)
+                    Spacer(minLength: 0)
+                    if let onClose {
+                        WindowCloseButton(action: onClose)
+                    }
+                }
 
                 switch section {
                 case .input: InputPane()
@@ -165,6 +179,43 @@ private struct DetailPane: View {
         .scrollIndicators(.never)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.surface)
+    }
+}
+
+/// 圆形关闭按钮：M3 standard icon button 的形状（40×40 圆形 + 完全圆角状态层），
+/// 图标用 xmark，墨色 on-surface-variant，hover/pressed 叠 8%/12% 状态层。
+/// 不用 filled 变体——关闭是次要动作，实心朱红圆会跟"保存"抢注意力。
+private struct WindowCloseButton: View {
+    let action: () -> Void
+    @State private var hovered = false
+    @State private var pressed = false
+
+    private var stateOpacity: CGFloat {
+        if pressed { return M3.State.pressed }
+        if hovered { return M3.State.hover }
+        return 0
+    }
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle().fill(Theme.onSurfaceVariant.opacity(stateOpacity))
+                Image(systemName: "xmark")
+                    .font(.system(size: M3.Component.iconButtonIconSize * 0.6, weight: .medium))
+                    .foregroundStyle(Theme.onSurfaceVariant)
+            }
+            .frame(width: M3.Component.iconButtonWidth, height: M3.Component.iconButtonHeight)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in pressed = true }
+                .onEnded { _ in pressed = false }
+        )
+        .help("关闭")
     }
 }
 
@@ -204,10 +255,14 @@ private struct InputPane: View {
     }
 }
 
-/// 模型页：当前模型下拉 + 配置模型入口
+/// 模型页：当前模型下拉 + 「配置新模型」入口 + 已配置模型列表（各带开关）。
+/// 开关关掉 = 该模型停用（保留配置，只是不参与选择），见 Prefs.setProfileEnabled。
 private struct ModelPane: View {
     @State private var selectedModelID: String? = Prefs.selectedProfile?.id
     @State private var modelMenuOpen = false
+    @State private var profiles: [ModelProfile] = Prefs.modelProfiles
+    @State private var editing: ModelConfigView.EditTarget?
+    @State private var status: String?
 
     private var modelName: [String: String] {
         Dictionary(uniqueKeysWithValues: Prefs.modelProfiles.map { ($0.id, $0.name) })
@@ -217,7 +272,8 @@ private struct ModelPane: View {
     }
 
     var body: some View {
-        HStack(spacing: Theme.Metric.rowPaddingH) {
+        VStack(alignment: .leading, spacing: Theme.Metric.sectionGap) {
+            // 「当前模型」是选择器，单独一块
             GroupCard {
                 HStack(spacing: Theme.Metric.rowPaddingH) {
                     Text("当前模型").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
@@ -232,10 +288,37 @@ private struct ModelPane: View {
                 .padding(.vertical, Theme.Metric.rowPaddingV)
                 .frame(minHeight: Theme.Metric.rowHeight)
             }
-            .frame(maxWidth: .infinity)
 
-            M3IconButton(systemName: "gearshape", help: "配置模型") {
-                ModelConfigWindow.shared.present()
+            // 「已配置模型」是一个列表域：新建入口与各模型行同属一类，行样式一致
+            GroupCard {
+                ModelRow(
+                    title: "配置新模型",
+                    isDefault: false,
+                    enabled: nil,
+                    onToggle: nil,
+                    onSelect: nil
+                ) { openNew() }
+
+                ForEach(profiles) { p in
+                    M3Divider()
+                    ModelRow(
+                        title: p.name.isEmpty ? p.model : p.name,
+                        isDefault: p.id == selectedModelID,
+                        enabled: Prefs.isProfileEnabled(p.id),
+                        onToggle: { on in
+                            Prefs.setProfileEnabled(p.id, on)
+                            reload()
+                        },
+                        onSelect: {
+                            selectedModelID = p.id
+                            Prefs.selectedProfileID = p.id
+                        }
+                    ) { openEditor(p) }
+                }
+            }
+
+            if let status {
+                Text(status).font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
             }
         }
         .overlayPreferenceValue(SelectAnchorKey.self) { anchor in
@@ -247,7 +330,7 @@ private struct ModelPane: View {
                             .contentShape(Rectangle())
                             .onTapGesture { modelMenuOpen = false }
                         SelectMenu(
-                            options: Prefs.modelProfiles.map { Optional($0.id) },
+                            options: profiles.filter { Prefs.isProfileEnabled($0.id) }.map { Optional($0.id) },
                             label: { id in id.flatMap { modelName[$0] } ?? "未配置" },
                             selection: $selectedModelID,
                             onPick: { modelMenuOpen = false }
@@ -259,6 +342,114 @@ private struct ModelPane: View {
             }
         }
         .onChange(of: selectedModelID) { _, v in Prefs.selectedProfileID = v }
+        .onAppear { reload() }
+        .sheet(item: $editing) { target in
+            EditorSheet(
+                target: target,
+                onSave: { profile, key in save(profile, key: key) },
+                onDelete: target.isNew ? nil : { delete(target.id) }
+            )
+        }
+    }
+
+    private func reload() {
+        profiles = Prefs.modelProfiles
+        selectedModelID = Prefs.selectedProfileID ?? profiles.first?.id
+    }
+
+    private func openEditor(_ p: ModelProfile) {
+        editing = ModelConfigView.EditTarget(
+            id: p.id, isNew: false, profile: p, key: Prefs.apiKey(for: p.id)
+        )
+    }
+
+    private func openNew() {
+        let preset = ModelProfile(id: UUID().uuidString, name: "",
+                                  endpoint: "https://api.openai.com/v1/chat/completions",
+                                  model: "gpt-4o-mini")
+        editing = ModelConfigView.EditTarget(id: preset.id, isNew: true, profile: preset, key: "")
+    }
+
+    private func save(_ p: ModelProfile, key: String) {
+        var list = Prefs.modelProfiles
+        if let i = list.firstIndex(where: { $0.id == p.id }) { list[i] = p } else { list.append(p) }
+        Prefs.modelProfiles = list
+        Prefs.setAPIKey(key, for: p.id)
+        if Prefs.selectedProfileID == nil { Prefs.selectedProfileID = p.id }
+        Prefs.setProfileEnabled(p.id, true)   // 新建/保存后默认启用
+        reload()
+        status = "已保存"
+    }
+
+    private func delete(_ id: String) {
+        var list = Prefs.modelProfiles
+        list.removeAll { $0.id == id }
+        Prefs.modelProfiles = list
+        Prefs.setAPIKey("", for: id)
+        Prefs.setProfileEnabled(id, false)
+        if Prefs.selectedProfileID == id { Prefs.selectedProfileID = list.first?.id }
+        reload()
+        status = "已删除"
+    }
+}
+
+/// 模型列表行：所有行共用同一样式（标题 + 默认标签 + 尾部开关/箭头）。
+/// 「配置新模型」也是这一行：enabled 传 nil 就不画开关，改画尾部箭头。
+private struct ModelRow: View {
+    let title: String
+    let isDefault: Bool
+    /// nil = 这一行不是可开关的模型（如"配置新模型"），尾部画箭头
+    let enabled: Bool?
+    let onToggle: ((Bool) -> Void)?
+    /// nil = 这一行不可被选为当前模型
+    let onSelect: (() -> Void)?
+    let action: () -> Void
+
+    @State private var hoverSwitch = false
+    @State private var hoverRow = false
+
+    private var ink: Color {
+        if let enabled, !enabled { return Theme.onSurfaceVariant }
+        return Theme.onSurface
+    }
+
+    var body: some View {
+        HStack(spacing: Theme.Metric.spacing8) {
+            Button(action: onSelect ?? action) {
+                HStack(spacing: Theme.Metric.spacing8) {
+                    Text(title).font(Theme.Font.body).foregroundStyle(ink).lineLimit(1)
+                    if isDefault {
+                        Text("默认").font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+
+            if let enabled, let onToggle {
+                Toggle("", isOn: Binding(get: { enabled }, set: { onToggle($0) }))
+                    .labelsHidden().toggleStyle(.switch).tint(Theme.accent)
+                    .scaleEffect(Theme.Metric.nativeSwitchScale)
+                    .frame(width: Theme.Metric.nativeSwitchW * Theme.Metric.nativeSwitchScale,
+                           height: Theme.Metric.nativeSwitchH * Theme.Metric.nativeSwitchScale)
+                    .padding(Theme.Metric.switchHaloPadding)
+                    .background(Capsule().fill(Theme.onSurface.opacity(hoverSwitch ? Theme.Metric.switchHaloOpacity : 0)))
+                    .onHover { hoverSwitch = $0 }
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: Theme.Metric.navChevron, weight: .semibold))
+                    .foregroundStyle(Theme.onSurfaceVariant)
+            }
+        }
+        .padding(.horizontal, Theme.Metric.rowPaddingH)
+        .padding(.vertical, Theme.Metric.rowPaddingV)
+        .frame(minHeight: Theme.Metric.rowHeight)
+        .background(Theme.onSurface.opacity(hoverRow ? M3.State.hover : 0))
+        .contentShape(Rectangle())
+        .onHover { hoverRow = $0 }
+        .onTapGesture { action() }
     }
 }
 
@@ -334,9 +525,7 @@ private struct DictionaryPane: View {
 }
 
 /// 卡片内的分隔线（与设置页一致）
-private var fieldDivider: some View {
-    Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
-}
+private var fieldDivider: some View { M3Divider() }
 
 // MARK: - 可复用控件
 
@@ -366,9 +555,10 @@ struct SelectTrigger: View {
             .padding(.horizontal, Theme.Metric.menuItemPaddingH)
             .frame(height: Theme.Metric.controlHeight)
             .background(Theme.surfaceContainerHigh)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous)
-                .stroke(open ? Theme.accent : Theme.outline.opacity(Theme.Metric.borderOpacity), lineWidth: M3.Component.outlineWidth))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .circular)
+                .stroke(open ? Theme.fieldOutlineFocused : Theme.fieldOutline,
+                        lineWidth: Theme.Metric.hairlineWidth))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -405,7 +595,7 @@ struct SelectMenu<Value: Hashable>: View {
                     .frame(height: Theme.Metric.menuItemHeight)
                     .background(opt == hovered ? Theme.surfaceContainerHighest
                                 : (opt == selection ? Theme.surfaceContainerHighest.opacity(Theme.Metric.borderOpacity) : Color.clear))
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.menuItemCorner, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.menuItemCorner, style: .circular))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -415,9 +605,9 @@ struct SelectMenu<Value: Hashable>: View {
         }
         .padding(Theme.Metric.menuPadding)
         .background(Theme.surfaceContainerHigh)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.menuCorner, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Metric.menuCorner, style: .continuous)
-            .stroke(Theme.outlineVariant.opacity(Theme.Metric.menuBorderOpacity), lineWidth: M3.Component.outlineWidth))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.menuCorner, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Metric.menuCorner, style: .circular)
+            .stroke(Theme.cardOutline, lineWidth: Theme.Metric.hairlineWidth))
         .modifier(MenuElevation())
     }
 }
@@ -435,15 +625,29 @@ struct MenuElevation: ViewModifier {
     }
 }
 
+/// M3 列表分隔线：官方 md-comp-divider —— 线宽 1px，左右各缩进 16px
+/// （md-comp-list.divider-leading/trailing-space），与卡片内容对齐。
+///
+/// 只用于**横向**列表分隔。竖线请直接用 1px 宽 Rectangle：
+/// 本组件内部是 Rectangle，在 HStack 里会按矩形抢占宽度，把相邻区域挤掉。
+struct M3Divider: View {
+    var body: some View {
+        Rectangle()
+            .fill(Theme.divider)
+            .frame(height: M3.Divider.thickness)
+            .padding(.horizontal, M3.Divider.inset)
+    }
+}
+
 /// 分组卡：surface-container 底 + outline 描边 + 圆角
 struct GroupCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) { content }
             .background(Theme.surfaceContainer)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.cornerRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Metric.cornerRadius, style: .continuous)
-                .stroke(Theme.outlineVariant.opacity(Theme.Metric.borderOpacity), lineWidth: M3.Component.outlineWidth))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.cornerRadius, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Metric.cornerRadius, style: .circular)
+                .stroke(Theme.cardOutline, lineWidth: Theme.Metric.hairlineWidth))
     }
 }
 
@@ -527,47 +731,5 @@ struct DictToggleRow: View {
         .padding(.horizontal, Theme.Metric.rowPaddingH)
         .padding(.vertical, Theme.Metric.rowPaddingV)
         .frame(minHeight: Theme.Metric.rowHeight)
-    }
-}
-
-/// M3 filled icon button：容器 40×40 圆形、容器色主色、图标 24dp 用容器墨色；
-/// 状态层 hover 8% / focus 12% / pressed 12%（官方 md-comp-filled-icon-button + md-sys-state）。
-struct M3IconButton: View {
-    let systemName: String
-    var help: String = ""
-    let action: () -> Void
-    @State private var hovered = false
-    @State private var pressed = false
-    @FocusState private var focused: Bool
-
-    private var stateLayerOpacity: CGFloat {
-        if pressed { return M3.State.pressed }
-        if focused { return M3.State.focus }
-        if hovered { return M3.State.hover }
-        return 0
-    }
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle().fill(Theme.accent)
-                Circle().fill(Theme.onAccent.opacity(stateLayerOpacity))  // 官方状态层 = on-primary
-                Image(systemName: systemName)
-                    .font(.system(size: M3.Component.iconButtonIconSize))
-                    .foregroundStyle(Theme.onAccent)
-            }
-            .frame(width: M3.Component.iconButtonWidth, height: M3.Component.iconButtonHeight)
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .focused($focused)
-        .onHover { hovered = $0 }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in pressed = true }
-                .onEnded { _ in pressed = false }
-        )
-        .help(help)
     }
 }

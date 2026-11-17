@@ -463,6 +463,28 @@ enum Prefs {
         return list.first
     }
 
+    private static let disabledKey = "disabledModelProfileIDs"
+
+    /// 被停用的模型（开关关掉）。停用不影响已保存的配置，只是不参与轮换/选择。
+    static var disabledProfileIDs: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: disabledKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: disabledKey) }
+    }
+
+    static func isProfileEnabled(_ id: String) -> Bool {
+        !disabledProfileIDs.contains(id)
+    }
+
+    static func setProfileEnabled(_ id: String, _ enabled: Bool) {
+        var set = disabledProfileIDs
+        if enabled { set.remove(id) } else { set.insert(id) }
+        disabledProfileIDs = set
+        // 停用当前选中的模型时，退到第一个仍启用的模型
+        if !enabled, selectedProfileID == id {
+            selectedProfileID = modelProfiles.first { isProfileEnabled($0.id) }?.id
+        }
+    }
+
     private static let apiKeysKey = "modelAPIKeys"
     static func apiKey(for id: String) -> String {
         (UserDefaults.standard.dictionary(forKey: apiKeysKey) as? [String: String])?[id] ?? ""
@@ -494,6 +516,15 @@ enum Prefs {
     }
 }
 
+/// 满尺寸承载视图：把系统给标题栏预留的安全区压成 0。
+///
+/// 为什么需要：窗口用 `.titled + .fullSizeContentView` 才能拿到正确的布局尺寸，
+/// 但这个组合会让 SwiftUI 自动在顶部留出标题栏高度的安全区——
+/// 标题栏已经隐藏，那段空白就纯属浪费。覆写 safeAreaInsets 把它清零。
+final class FullSizeHostingView<Content: View>: NSHostingView<Content> {
+    override var safeAreaInsets: NSEdgeInsets { NSEdgeInsets() }
+}
+
 /// 设置窗口（SwiftUI 版）：NSHostingView 承载 SettingsView；这里只做窗口壳与「导入词库」入口。
 @MainActor
 final class SettingsWindow: NSObject {
@@ -502,18 +533,27 @@ final class SettingsWindow: NSObject {
 
     func present() {
         if let w = window { w.makeKeyAndOrderFront(nil); return }
-        let host = NSHostingView(rootView: SettingsView())
         let size = NSSize(width: FangStyle.Metric.settingsWindowInit.width,
                           height: FangStyle.Metric.settingsWindowInit.height)
+        // 无标题栏的"隐藏标题栏"做法：保留 .titled 让 NSHostingView 拿到正确的窗口几何
+        // （.borderless 下 hosting view 尺寸会算错，侧栏会被挤没），
+        // 再把标题栏设成透明、隐藏文字与三个红绿灯，视觉上就是无标题栏。
+        // 关闭入口只有内容区右上角那个圆形按钮。
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                         styleMask: [.titled, .closable, .resizable],
+                         styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.title = "小方输入法"
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = M3.Color.surface
-        w.contentView = host
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        w.isMovableByWindowBackground = true
+        w.standardWindowButton(.closeButton)?.isHidden = true
+        w.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        w.standardWindowButton(.zoomButton)?.isHidden = true
         w.minSize = NSSize(width: FangStyle.Metric.settingsWindowMin.width,
                            height: FangStyle.Metric.settingsWindowMin.height)
+        w.contentView = FullSizeHostingView(rootView: SettingsView(onClose: { [weak w] in w?.close() }))
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w

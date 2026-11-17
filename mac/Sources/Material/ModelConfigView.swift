@@ -21,15 +21,16 @@ struct ModelConfigView: View {
                 VStack(alignment: .leading, spacing: Theme.Metric.spacing8) {
                     Text("已配置的模型").font(Theme.Font.smallStrong).foregroundStyle(Theme.onSurfaceVariant)
                     GroupCard {
-                        ForEach(Array(profiles.enumerated()), id: \.element.id) { idx, p in
-                            if idx > 0 { Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity)) }
+                        NavRow(title: "配置新模型") { openNew() }
+                        ForEach(profiles) { p in
+                            M3Divider()
                             SelectRowView(
-                                title: p.name,
-                                tag: p.id == selectedID ? "默认" : nil
+                                title: p.name.isEmpty ? p.model : p.name,
+                                tag: p.id == selectedID ? "默认" : nil,
+                                enabled: Prefs.isProfileEnabled(p.id),
+                                onToggle: { on in Prefs.setProfileEnabled(p.id, on); refresh() }
                             ) { openEditor(p) }
                         }
-                        if !profiles.isEmpty { Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity)) }
-                        NavRow(title: "＋ 添加模型") { openNew() }
                     }
                 }
                 if let status {
@@ -44,6 +45,11 @@ struct ModelConfigView: View {
             EditorSheet(target: target, onSave: { profile, key in save(profile, key: key) },
                         onDelete: target.isNew ? nil : { delete(target.id) })
         }
+    }
+
+    private func refresh() {
+        profiles = Prefs.modelProfiles
+        selectedID = Prefs.selectedProfileID ?? profiles.first?.id
     }
 
     private func openEditor(_ p: ModelProfile) {
@@ -77,24 +83,49 @@ struct ModelConfigView: View {
     }
 }
 
-/// 选择行：标题 + 可选"默认"标签
+/// 选择行：标题 + 可选"默认"标签 + 启用开关；点击行进入编辑
 struct SelectRowView: View {
     let title: String
     let tag: String?
+    var enabled: Bool = true
+    var onToggle: ((Bool) -> Void)? = nil
     let action: () -> Void
+    @State private var hoverSwitch = false
+    @State private var hoverRow = false
+
     var body: some View {
-        Button(action: action) {
-            HStack {
-                Text(title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
-                Spacer()
-                if let tag {
-                    Text(tag).font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
+        HStack(spacing: Theme.Metric.spacing8) {
+            Button(action: action) {
+                HStack(spacing: Theme.Metric.spacing8) {
+                    Text(title).font(Theme.Font.body)
+                        .foregroundStyle(enabled ? Theme.onSurface : Theme.onSurfaceVariant)
+                        .lineLimit(1)
+                    if let tag {
+                        Text(tag).font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
+                    }
+                    Spacer(minLength: 0)
                 }
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, Theme.Metric.rowPaddingH)
-            .frame(height: Theme.Metric.rowHeight)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+
+            if let onToggle {
+                Toggle("", isOn: Binding(get: { enabled }, set: { onToggle($0) }))
+                    .labelsHidden().toggleStyle(.switch).tint(Theme.accent)
+                    .scaleEffect(Theme.Metric.nativeSwitchScale)
+                    .frame(width: Theme.Metric.nativeSwitchW * Theme.Metric.nativeSwitchScale,
+                           height: Theme.Metric.nativeSwitchH * Theme.Metric.nativeSwitchScale)
+                    .padding(Theme.Metric.switchHaloPadding)
+                    .background(Capsule().fill(Theme.onSurface.opacity(hoverSwitch ? Theme.Metric.switchHaloOpacity : 0)))
+                    .onHover { hoverSwitch = $0 }
+            }
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, Theme.Metric.rowPaddingH)
+        .padding(.vertical, Theme.Metric.rowPaddingV)
+        .frame(minHeight: Theme.Metric.rowHeight)
+        .background(Theme.onSurface.opacity(hoverRow ? M3.State.hover : 0))
+        .contentShape(Rectangle())
+        .onHover { hoverRow = $0 }
     }
 }

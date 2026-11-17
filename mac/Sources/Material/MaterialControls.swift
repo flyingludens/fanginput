@@ -45,7 +45,7 @@ final class M3Switch: NSControl {
         // 朱红填充（on）/ 浅灰（off）；主题色是朱红，不用系统蓝
         (isOn ? M3.Color.primaryContainer : M3.Color.surfaceContainerHighest).setFill()
         trackPath.fill()
-        if !isOn { M3.Color.outline.withAlphaComponent(Theme.Metric.dividerOpacity).setStroke()
+        if !isOn { M3.Color.outlineVariant.setStroke()
             trackPath.lineWidth = M3.Component.outlineWidth
             trackPath.stroke() }
         // 白色滑块
@@ -159,7 +159,7 @@ enum M3UI {
         card.layer?.borderColor = M3.Color.outlineVariant.withAlphaComponent(0.6).cgColor
         card.layer?.borderWidth = 1
         card.layer?.cornerRadius = M3.Shape.large
-        card.layer?.cornerCurve = .continuous
+        card.layer?.cornerCurve = .circular
         card.layer?.masksToBounds = true
 
         let stack = NSStackView()
@@ -337,7 +337,7 @@ extension M3UI {
         card.layer?.borderColor = M3.Color.outlineVariant.withAlphaComponent(0.6).cgColor
         card.layer?.borderWidth = 1
         card.layer?.cornerRadius = M3.Shape.large
-        card.layer?.cornerCurve = .continuous
+        card.layer?.cornerCurve = .circular
         card.layer?.masksToBounds = true
         content.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(content)

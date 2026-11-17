@@ -134,6 +134,14 @@ enum M3 {
         static let railIndicatorHeight: CGFloat = 32
     }
 
+    // MARK: - 分隔线（官方 md-comp-divider + md-comp-list 缩进）
+    enum Divider {
+        /// 线宽：官方 md-comp-divider.thickness = 1px
+        static let thickness: CGFloat = 1
+        /// 列表内分隔线左缩进：官方 divider-leading-space = 16px
+        static let inset: CGFloat = 16
+    }
+
     // MARK: - 密度档（M3 density scale：height = 默认 + 4×档位）
     static let densityInterval: CGFloat = 4
 

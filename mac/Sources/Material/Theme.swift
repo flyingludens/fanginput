@@ -26,6 +26,20 @@ enum Theme {
     static let danger = Color(nsColor: M3.Color.error)
     /// 危险文字的次级色（删除等 diff，比 error 稍暗，来自 FangStyle 语义层）
     static let dangerDim = Color(nsColor: FangStyle.Semantic.dangerDim)
+    /// 输入控件（文本框/下拉）的默认描边：白色细线。
+    /// 不用 M3 的 outline 角色——本主题下它是粉棕 #aa8986，用户指定要白线。
+    /// 基色取 onSurface（近白 #f2f2f3），降到 55% 保留"细框"的观感而不抢文字。
+    static let fieldOutline = onSurface.opacity(0.55)
+    /// 控件聚焦时的描边：白色更实（M3 的 focus 用 primary，本主题会变粉，故不用）
+    static let fieldOutlineFocused = onSurface.opacity(0.85)
+    /// 卡片/容器描边：同一族白色，更淡（只做分区提示，不抢视线）
+    static let cardOutline = onSurface.opacity(0.16)
+    /// 列表内分隔线：结构照官方 md-comp-divider（1px、左右 16 缩进），颜色覆盖成白色族。
+    ///
+    /// 为什么覆盖：官方 divider 的默认色是 outline-variant，而本主题（朱红种子 + 纯黑底）
+    /// 算出来的 outline-variant 是 #5b403e——粉棕色。官方值是可覆盖的令牌，不是必须照抄的常量；
+    /// 用户要求"所有框线统一白色"，故这里用与卡片描边同族的白，只提一档透明度让分隔可见。
+    static let divider = onSurface.opacity(0.20)
 
     // 字号（macOS 系统字号体系）
     enum Font {
@@ -43,6 +57,10 @@ enum Theme {
         static let candidateNumber = SwiftUI.Font.system(size: 11)
         /// 页头标题：详情页分区名（M3 title-large 的角色，桌面取 15 配正文 13）
         static let title = SwiftUI.Font.system(size: 15, weight: .semibold)
+        /// 按钮标签：M3 label-large 角色（14px/500），经 FangStyle.pt 映射到 macOS 13pt。
+        /// 不直接用 M3.Component.buttonLabelSize(14)——那会让按钮比同屏其它文字大一号。
+        static let buttonLabel = SwiftUI.Font.system(size: FangStyle.pt(for: M3.Component.buttonLabelSize),
+                                                     weight: .medium)
     }
 
     // 几何（尺寸读 M3 间距刻度，不写裸值）
@@ -68,13 +86,12 @@ enum Theme {
         static let spacing16: CGFloat = M3.Spacing.s16
         static let spacing24: CGFloat = M3.Spacing.s24
 
-        /// 分隔线/描边的视觉权重（M3 无 hairline 令牌，取值见登记表）
-        /// 卡片内分隔线（Divider）的透明度
-        static let dividerOpacity: CGFloat = 0.5
+        /// 控件/卡片描边宽度：0.5pt = 2x 屏上的 1 物理像素，真正的"细线"。
+        /// 不用 M3.Component.outlineWidth（1pt）——它在 Retina 上渲染成 2px，肉眼偏粗。
+        static let hairlineWidth: CGFloat = 0.5
+
         /// 控件描边的透明度
         static let borderOpacity: CGFloat = 0.6
-        /// 菜单容器描边的透明度（比控件描边重一档，浮层需要边界）
-        static let menuBorderOpacity: CGFloat = 0.8
         /// 不可见点击遮罩的透明度：给"点外部关闭"提供命中区，不是视觉值
         static let hitTestOpacity: CGFloat = 0.001
 
@@ -84,8 +101,6 @@ enum Theme {
         static let editorContentWidth: CGFloat = 440
         /// 表单标签列宽（"提供商"/"端点"这类短标签）
         static let fieldLabelWidth: CGFloat = 56
-        /// 表单字段行高（比控件高，行内上下留白）
-        static let fieldRowHeight: CGFloat = 40
         /// 字段内水平内边距
         static let fieldInnerPaddingH: CGFloat = 10
 

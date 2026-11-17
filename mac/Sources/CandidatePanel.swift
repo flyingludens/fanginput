@@ -49,7 +49,7 @@ final class CandidatePanel: NSPanel {
         backdrop.layer?.borderColor = M3.Color.outlineVariant.cgColor
         backdrop.layer?.borderWidth = 1
         backdrop.layer?.cornerRadius = M3.Shape.medium
-        backdrop.layer?.cornerCurve = .continuous
+        backdrop.layer?.cornerCurve = .circular
         backdrop.layer?.masksToBounds = true
 
         stack.orientation = .vertical

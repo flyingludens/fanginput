@@ -80,7 +80,7 @@ struct M3Button: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: M3.Component.buttonLabelSize, weight: .medium))
+                .font(Theme.Font.buttonLabel)
                 .foregroundStyle(labelColor)
                 .padding(.horizontal, paddingH)
                 .frame(height: M3.Component.buttonHeight)
