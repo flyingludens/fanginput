@@ -19,6 +19,7 @@ final class CandidatePanel: NSPanel {
     private let stack = NSStackView()
     private var rows: [NSButton] = []
     private var visToken = 0
+    private var isHiding = false
     /// 每行几个候选（网格列数）
     var columns = 6
     /// 展开状态：收起时只显示一行，按 [ ] 才展开成多行网格
@@ -194,26 +195,27 @@ final class CandidatePanel: NSPanel {
         backdrop.layoutSubtreeIfNeeded()
         scrollView.hasVerticalScroller = expanded && stack.fittingSize.height > scrollView.contentSize.height
 
-        // 弹出/收起用 M3 动效；逐键更新内容(已可见)不再重复动画
+        // 弹出用弹簧动效；逐键更新内容(已可见)不再重播、也不动 alpha，避免掐断淡入
         visToken += 1
-        let appearing = !isVisible
-        if appearing {
+        if isVisible && !isHiding {
+            orderFrontRegardless()
+        } else {
+            isHiding = false
             alphaValue = 0
-            contentView?.layer?.transform = CATransform3DMakeScale(0.96, 0.96, 1)
+            contentView?.layer?.removeAllAnimations()
+            contentView?.layer?.transform = CATransform3DMakeScale(0.9, 0.9, 1)
             orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.18
+                ctx.duration = 0.2
                 ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
                 animator().alphaValue = 1
             }
-            let sc = CABasicAnimation(keyPath: "transform.scale")
-            sc.fromValue = 0.96; sc.toValue = 1.0; sc.duration = 0.18
-            sc.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
-            contentView?.layer?.add(sc, forKey: "m3-in")
+            let spring = CASpringAnimation(keyPath: "transform.scale")
+            spring.fromValue = 0.9; spring.toValue = 1.0
+            spring.mass = 1.0; spring.stiffness = 260; spring.damping = 12
+            spring.duration = spring.settlingDuration
+            contentView?.layer?.add(spring, forKey: "m3-in")
             contentView?.layer?.transform = CATransform3DIdentity
-        } else {
-            alphaValue = 1
-            orderFrontRegardless()
         }
     }
 
@@ -241,17 +243,19 @@ final class CandidatePanel: NSPanel {
 
     func hidePanel() {
         hintPanel.orderOut(nil)
-        guard isVisible else { return }
+        guard isVisible, !isHiding else { if !isVisible { orderOut(nil) }; return }
+        isHiding = true
         visToken += 1
         let token = visToken
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.12
+            ctx.duration = 0.14
             ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0.0, 0.8, 0.15)
             animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             guard let self, self.visToken == token else { return }
             self.orderOut(nil)
             self.alphaValue = 1
+            self.isHiding = false
         })
     }
 

@@ -151,20 +151,24 @@ final class PolishPanel: NSPanel {
         alphaValue = 0
         setFrameOrigin(NSPoint(x: target.x, y: target.y - 8))
         orderFrontRegardless()
-        card.layer?.transform = CATransform3DMakeScale(0.92, 0.92, 1)
-        // M3 emphasized-decelerate 进场
+        card.layer?.transform = CATransform3DMakeScale(0.88, 0.88, 1)
+        // 透明度淡入 + 位置上浮（emphasized decelerate）
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.25
+            ctx.duration = 0.2
             ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
             animator().alphaValue = 1
             animator().setFrameOrigin(target)
         }
-        let scale = CABasicAnimation(keyPath: "transform.scale")
-        scale.fromValue = 0.92
-        scale.toValue = 1.0
-        scale.duration = 0.25
-        scale.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
-        card.layer?.add(scale, forKey: "m3-in")
+        // 缩放用弹簧（低阻尼 → 有回弹）
+        let spring = CASpringAnimation(keyPath: "transform.scale")
+        spring.fromValue = 0.88
+        spring.toValue = 1.0
+        spring.mass = 1.0
+        spring.stiffness = 240
+        spring.damping = 11
+        spring.initialVelocity = 0
+        spring.duration = spring.settlingDuration
+        card.layer?.add(spring, forKey: "m3-spring")
         card.layer?.transform = CATransform3DIdentity
         scheduleAutoHide()
     }
@@ -210,10 +214,10 @@ final class PolishPanel: NSPanel {
         setContentSize(size)
 
         // 先按「箭头朝下、气泡在光标上方」算位置
-        var y = caret.maxY + FangStyle.Metric.spacing8
+        var y = caret.maxY + FangStyle.Metric.spacing16
         var below = false
         if y + size.height > vf.maxY {
-            y = caret.minY - size.height - FangStyle.Metric.spacing8
+            y = caret.minY - size.height - FangStyle.Metric.spacing16
             below = true
         }
         setArrow(down: !below)
