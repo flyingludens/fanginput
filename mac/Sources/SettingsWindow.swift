@@ -230,6 +230,14 @@ enum Prefs {
         get { UserDefaults.standard.bool(forKey: asciiPunctKey) }
         set { UserDefaults.standard.set(newValue, forKey: asciiPunctKey) }
     }
+
+    private static let polishKey = "polishEnabled"
+
+    /// 润色建议：一句结束上屏后，在输入行上方给建议表达
+    static var polishEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: polishKey) }
+        set { UserDefaults.standard.set(newValue, forKey: polishKey) }
+    }
 }
 
 /// 勾选行：方框 icon14 + radius xs，选中填 accent 画白勾，文字恒为主墨色。
@@ -372,7 +380,7 @@ final class SettingsWindow: NSObject {
         }
         // 宽度取 compact 档（440），高度固定：框的尺寸不随内容变化
         let height = Fang.frameGutter + Fang.Text.xlLine + Fang.space24
-            + (Fang.space4 + Fang.rowHeight + Fang.space4) + Fang.space16
+            + (Fang.space4 + Fang.rowHeight * 2 + Fang.space4) + Fang.space16
             + Fang.btnHeightSM + Fang.frameGutter
         let size = NSSize(width: Fang.widthCompact, height: height)
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
@@ -401,6 +409,8 @@ final class SettingsWindow: NSObject {
         let card = cardView(rows: [
             checkRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:)),
                      tooltip: "上屏的句读用 , . 而不是 ，。"),
+            checkRow("润色建议", isOn: Prefs.polishEnabled, action: #selector(togglePolish(_:)),
+                     tooltip: "一句打完在输入行上方给出建议表达，Tab 采纳、Esc 忽略"),
         ])
 
         // 动作行放内容流末尾，右对齐（动作按钮只放标题行行尾或内容流末尾）
@@ -593,6 +603,10 @@ final class CheckControl: NSControl {
 
     @objc private func togglePunct(_ sender: CheckControl) {
         Prefs.asciiPunct = sender.isOn
+    }
+
+    @objc private func togglePolish(_ sender: CheckControl) {
+        Prefs.polishEnabled = sender.isOn
     }
 
     /// 只有导入词库会用到：换词库之后必须重新部署

@@ -21,6 +21,13 @@ final class BestInputController: IMKInputController {
 
     private var client: IMKTextInput? { self.client() }
 
+    // 润色：句子缓冲 + 建议窗 + 当前待采纳的建议
+    private let sentenceBuffer = SentenceBuffer()
+    private let polishPanel = PolishPanel()
+    private var pendingSuggestion: PolishSuggestion?
+    /// 建议是异步回来的，返回时若用户已经打到下一句，就作废
+    private var polishGeneration = 0
+
     // X11 keysym
     private enum Key {
         static let backspace: UInt16 = 0xFF08
@@ -107,7 +114,16 @@ final class BestInputController: IMKInputController {
         case 0x0D, 0x03:
             guard RimeBridge.shared().hasComposition() else { return false }
             return send(UInt32(Key.returnKey))   // return / enter
+        case 0x09:
+            // Tab 只在有建议时被吃掉，其余情况照旧交给宿主（切换焦点）
+            guard pendingSuggestion != nil else { return false }
+            acceptSuggestion()
+            return true
         case 0x1B:
+            if pendingSuggestion != nil {
+                dismissSuggestion()
+                return true
+            }
             guard RimeBridge.shared().hasComposition() else { return false }
             return send(UInt32(Key.escape))      // esc
         // [ ] 在候选行间上下移动；移到本页两端时翻页，翻完停在新页的第一/最后一行。
@@ -126,6 +142,7 @@ final class BestInputController: IMKInputController {
             // 只有输入新字符才收起并回到第一行；翻页、移动高亮不收起
             expanded = false
             highlight = 0
+            if pendingSuggestion != nil { dismissSuggestion() }
         }
         return send(scalar.value)
     }
@@ -181,7 +198,50 @@ final class BestInputController: IMKInputController {
             let out = Prefs.asciiPunct ? Self.halfWidthPunctuation(text) : text
             Log.write("commit: \(out)")
             client?.insertText(out, replacementRange: NSRange(location: NSNotFound, length: 0))
+            feedPolish(out)
         }
+    }
+
+    // MARK: - 润色建议
+
+    /// 攒句；一句结束才问一次后端，避免每敲一个字都发请求。
+    private func feedPolish(_ text: String) {
+        guard Prefs.polishEnabled else { return }
+        guard let sentence = sentenceBuffer.append(text) else { return }
+        polishGeneration += 1
+        let generation = polishGeneration
+        PolishService.preferred.polish(sentence) { [weak self] suggestion in
+            DispatchQueue.main.async {
+                guard let self, let suggestion, generation == self.polishGeneration else { return }
+                self.pendingSuggestion = suggestion
+                self.polishPanel.show(suggestion, near: self.caretRect())
+            }
+        }
+    }
+
+    /// 采纳：把原句替换成建议。替换前把范围里的内容读回来比对——
+    /// 光标被鼠标挪过、或在别处编辑过时，同一段偏移已经不再是那句话。
+    private func acceptSuggestion() {
+        guard let s = pendingSuggestion else { return }
+        defer { dismissSuggestion() }
+        guard let client else { return }
+        let length = (s.original as NSString).length
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound, selection.location >= length else { return }
+        let range = NSRange(location: selection.location - length, length: length)
+        guard let actual = client.attributedSubstring(from: range)?.string, actual == s.original else {
+            Log.write("polish: 范围校验失败，放弃替换")
+            return
+        }
+        client.insertText(s.polished, replacementRange: range)
+        Log.write("polish: 采纳 \(s.note)")
+        sentenceBuffer.clear()
+    }
+
+    private func dismissSuggestion() {
+        pendingSuggestion = nil
+        polishGeneration += 1
+        polishPanel.hidePanel()
     }
 
     /// 全角标点转半角。只转标点本身，词里的汉字与字母不动。

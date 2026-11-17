@@ -146,6 +146,22 @@ if let i = CommandLine.arguments.firstIndex(of: "--page-test") {
     _exit(0)
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--polish-test") {
+    // 规则后端的自检：把入参跑一遍，有建议就打印改写与理由
+    let text = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1]
+        : "这个这个方案其实吧我觉得挺好的，就是说还要再想想。"
+    if let s = RulePolisher.apply(text) {
+        print("原句：\(s.original)")
+        print("建议：\(s.polished)")
+        print("理由：\(s.note)")
+    } else {
+        print("原句：\(text)")
+        print("建议：（无）")
+    }
+    fflush(stdout)
+    _exit(0)
+}
+
 if CommandLine.arguments.contains("--preview-panel") {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
