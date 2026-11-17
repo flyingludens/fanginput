@@ -6,7 +6,7 @@ import Cocoa
 /// 自绘的选项列表面板（同一套 surface/描边/圆角，选项行自绘 hover/选中态）。对应
 /// fang-style 的 `.fang-dropdown`：原生下拉的选项列表画在系统弹层里、不理会面板叠放
 /// 次序、还会被裁切，所以自己画。
-final class FangDropdown: NSControl {
+final class FangDropdown: NSView {
     /// 选项文案
     var items: [String] = [] { didSet { clampSelection(); invalidateIntrinsicContentSize(); needsDisplay = true } }
     /// 没有选项时显示的占位
@@ -27,10 +27,13 @@ final class FangDropdown: NSControl {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        focusRingType = .none
         wantsLayer = true
         layer?.cornerRadius = Fang.radiusSM
         layer?.backgroundColor = Fang.surface.cgColor
+        layer?.borderColor = Fang.inkEdge.cgColor
+        layer?.borderWidth = 1
+        translatesAutoresizingMaskIntoConstraints = false
+        heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
         setupPanel()
     }
 

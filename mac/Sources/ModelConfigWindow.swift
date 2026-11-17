@@ -193,10 +193,24 @@ final class ModelConfigWindow: NSObject {
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         column.translatesAutoresizingMaskIntoConstraints = false
-        column.widthAnchor.constraint(equalToConstant: 528).isActive = true
         // 表单卡必须有宽度锚，否则行宽循环依赖会塌到最小值
         form.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
-        panel.contentView = column
+
+        // 内容容器：四周 16 内边距，标题不贴角、卡片不顶边
+        let container = NSView()
+        container.wantsLayer = true
+        container.layer?.backgroundColor = Fang.bg.cgColor
+        container.translatesAutoresizingMaskIntoConstraints = true
+        container.frame = NSRect(origin: .zero, size: NSSize(width: 560, height: 400))
+        container.autoresizingMask = [.width, .height]
+        container.addSubview(column)
+        NSLayoutConstraint.activate([
+            column.topAnchor.constraint(equalTo: container.topAnchor, constant: Fang.space16),
+            column.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Fang.space16),
+            column.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Fang.space16),
+        ])
+
+        panel.contentView = container
         panel.setContentSize(NSSize(width: 560, height: column.fittingSize.height + Fang.space16 * 2))
         editPanel = panel
 
