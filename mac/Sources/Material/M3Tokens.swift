@@ -117,6 +117,23 @@ enum M3 {
         static let buttonLabelLine: CGFloat = 20
     }
 
+    // MARK: - 导航（官方 md-comp-navigation-drawer / -rail，自动抽取）
+    enum Navigation {
+        /// 抽屉宽：官方 container-width = 360px
+        static let drawerWidth: CGFloat = 360
+        /// 选中指示器高：官方 active-indicator-height = 56px
+        static let activeIndicatorHeight: CGFloat = 56
+        /// 选中指示器宽：官方 active-indicator-width = 336px
+        static let activeIndicatorWidth: CGFloat = 336
+        /// 导航图标：官方 icon-size = 24px
+        static let iconSize: CGFloat = 24
+        /// 导航栏（rail）宽：官方 container-width = 80px
+        static let railWidth: CGFloat = 80
+        /// 导航栏选中指示器：官方 56×32px
+        static let railIndicatorWidth: CGFloat = 56
+        static let railIndicatorHeight: CGFloat = 32
+    }
+
     // MARK: - 密度档（M3 density scale：height = 默认 + 4×档位）
     static let densityInterval: CGFloat = 4
 

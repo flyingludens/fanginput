@@ -23,6 +23,8 @@ enum FangStyle {
         static let buttonStep: CGFloat = -1
         /// 列表行：密度 −2（56 → 48）
         static let listStep: CGFloat = -2
+        /// 导航项：密度 −4（官方 active-indicator 56 → 40，macOS 侧边栏行高）
+        static let navStep: CGFloat = -4
     }
 
     // MARK: - 控件高度（官方基准 + 我的密度偏移）
@@ -67,6 +69,18 @@ enum FangStyle {
         static var spacing16: CGFloat { M3.Spacing.s16 }
         static var spacing24: CGFloat { M3.Spacing.s24 }
 
+        // ---- 侧边栏导航（M3 navigation drawer + 桌面密度档）----
+        /// 导航项高：官方 active-indicator-height 56 按密度 −4 降到 40
+        static var navItemHeight: CGFloat {
+            M3.Navigation.activeIndicatorHeight + M3.densityInterval * Density.navStep
+        }
+        /// 侧边栏宽：官方抽屉 360px 是触屏尺度，macOS 设置侧栏按文字宽度定 200
+        static let sidebarWidth: CGFloat = 200
+        /// 导航项左右内缩：官方指示器相对抽屉两侧各缩 12，桌面按 8
+        static let navItemInset: CGFloat = 8
+        /// 导航图标：官方 24 配 40 行高偏大，桌面取 18
+        static let navIconSize: CGFloat = 18
+
         // ---- 设置页几何（我的定制：macOS 设置界面行高比 M3 Web 列表紧凑）----
         /// 设置页行高：macOS 设置行（字号 13 配 32 行高）
         static let settingsRowHeight: CGFloat = 32
@@ -88,10 +102,10 @@ enum FangStyle {
         static let controlWidth: CGFloat = 220
 
         // ---- 窗口初始几何（我的定制，可调整窗口的默认/最小尺寸）----
-        /// 设置窗口初始尺寸：M3 是设计系统，不含窗口几何
-        static let settingsWindowInit = CGSize(width: 440, height: 420)
-        /// 设置窗口最小尺寸：卡片内容宽 400 + 两侧留白
-        static let settingsWindowMin = CGSize(width: 360, height: 300)
+        /// 设置窗口初始尺寸：侧边栏 200 + 详情 400 + 边距，M3 是设计系统不含窗口几何
+        static let settingsWindowInit = CGSize(width: 640, height: 460)
+        /// 设置窗口最小尺寸：侧边栏 + 详情最小可读宽
+        static let settingsWindowMin = CGSize(width: 560, height: 360)
         /// 配置窗口初始尺寸：与设置窗口同宽，高一些容纳模型列表
         static let configWindowInit = CGSize(width: 440, height: 480)
         /// 配置窗口最小尺寸：与初始一致（内容不可再压缩）

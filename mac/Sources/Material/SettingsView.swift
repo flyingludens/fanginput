@@ -18,15 +18,196 @@ extension View {
     func hoverLayer(_ radius: CGFloat = 0) -> some View { modifier(HoverLayer(radius: radius)) }
 }
 
-/// 设置页（SwiftUI 版）。下拉是自绘 M3 select：菜单紧贴控件下方展开，无气泡箭头、非系统菜单。
+// MARK: - 侧边栏分区
+
+/// 设置页的左侧导航分区。详情页按它切换。
+enum SettingsSection: String, CaseIterable, Identifiable {
+    case input, model, dictionary
+
+    var id: String { rawValue }
+
+    /// 侧边栏文字
+    var title: String {
+        switch self {
+        case .input: return "输入"
+        case .model: return "模型"
+        case .dictionary: return "词库"
+        }
+    }
+
+    /// 侧边栏图标（SF Symbols，对应 M3 导航项 leading icon）
+    var symbol: String {
+        switch self {
+        case .input: return "keyboard"
+        case .model: return "cpu"
+        case .dictionary: return "character.book.closed"
+        }
+    }
+
+    /// 详情页标题（比侧栏文字更完整）
+    var detailTitle: String {
+        switch self {
+        case .input: return "输入"
+        case .model: return "模型"
+        case .dictionary: return "词库"
+        }
+    }
+}
+
+/// 设置页：左侧边栏导航 + 右侧详情页（M3 navigation drawer 的桌面形态）。
+///
+/// 布局取官方 navigation-drawer 的分工：抽屉管"去哪"，详情管"这一页有什么"。
+/// 桌面不套 360px 触屏抽屉宽度，按文字宽度定 200（见 FangStyle.Metric.sidebarWidth）。
 struct SettingsView: View {
+    @State private var section: SettingsSection = .input
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Sidebar(selection: $section)
+            Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
+            DetailPane(section: section)
+        }
+        .background(Theme.surface)
+    }
+}
+
+/// 侧边栏：标题 + 分区列表。选中项 = M3 active indicator（朱红胶囊 + 白字）。
+private struct Sidebar: View {
+    @Binding var selection: SettingsSection
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Metric.spacing4) {
+            Text("小方输入法")
+                .font(Theme.Font.smallStrong)
+                .foregroundStyle(Theme.onSurfaceVariant)
+                .padding(.horizontal, Theme.Metric.rowPaddingH)
+                .padding(.top, Theme.Metric.spacing16)
+                .padding(.bottom, Theme.Metric.spacing8)
+
+            ForEach(SettingsSection.allCases) { item in
+                SidebarItem(
+                    title: item.title,
+                    symbol: item.symbol,
+                    selected: selection == item
+                ) { selection = item }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(width: FangStyle.Metric.sidebarWidth, alignment: .leading)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Theme.surfaceContainerLow)
+    }
+}
+
+/// 侧边栏单项：M3 navigation drawer item。
+/// 选中 = secondary-container 底（本主题朱红）+ on-secondary-container 墨色；
+/// 未选中 = on-surface-variant 墨色，hover 叠 8% 状态层。
+private struct SidebarItem: View {
+    let title: String
+    let symbol: String
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    /// 墨色：选中用 on-secondary-container，未选中用 on-surface-variant（官方 inactive-label-text-color）
+    private var ink: Color { selected ? Theme.onSecondaryContainer : Theme.onSurfaceVariant }
+    /// 底色：选中是官方 active-indicator-color = secondary-container，不是 primary
+    private var fill: Color {
+        if selected { return Theme.secondaryContainer }
+        return Theme.onSurface.opacity(hovered ? M3.State.hover : 0)
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Metric.spacing12) {
+                Image(systemName: symbol)
+                    .font(.system(size: FangStyle.Metric.navIconSize, weight: .medium))
+                    .foregroundStyle(ink)
+                    .frame(width: FangStyle.Metric.navIconSize)
+                Text(title)
+                    .font(selected ? Theme.Font.bodyMedium : Theme.Font.body)
+                    .foregroundStyle(ink)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.Metric.menuItemPaddingH)
+            .frame(height: FangStyle.Metric.navItemHeight)
+            .background(fill)
+            .clipShape(Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .padding(.horizontal, FangStyle.Metric.navItemInset)
+    }
+}
+
+/// 右侧详情页：只承载当前分区的设置项，页头写分区名。
+private struct DetailPane: View {
+    let section: SettingsSection
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Metric.sectionGap) {
+                Text(section.detailTitle)
+                    .font(Theme.Font.title)
+                    .foregroundStyle(Theme.onSurface)
+
+                switch section {
+                case .input: InputPane()
+                case .model: ModelPane()
+                case .dictionary: DictionaryPane()
+                }
+            }
+            .padding(Theme.Metric.sectionGap)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollIndicators(.never)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.surface)
+    }
+}
+
+// MARK: - 各详情页
+
+/// 输入页：四个开关
+private struct InputPane: View {
     @State private var asciiPunct = Prefs.asciiPunct
     @State private var polishEnabled = Prefs.polishEnabled
-    @State private var selectedModelID: String? = Prefs.selectedProfile?.id
-    @State private var status: String?
-    @State private var modelMenuOpen = false
     @State private var fuzzyPinyin = Prefs.fuzzyPinyin
     @State private var animations = Prefs.animationsEnabled
+    @State private var status: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Metric.sectionGap) {
+            GroupCard {
+                ToggleRow(title: "半角标点", isOn: $asciiPunct)
+                    .onChange(of: asciiPunct) { _, v in Prefs.asciiPunct = v }
+                fieldDivider
+                ToggleRow(title: "润色建议", isOn: $polishEnabled)
+                    .onChange(of: polishEnabled) { _, v in Prefs.polishEnabled = v }
+                fieldDivider
+                ToggleRow(title: "模糊音", isOn: $fuzzyPinyin)
+                    .onChange(of: fuzzyPinyin) { _, v in
+                        Prefs.fuzzyPinyin = v
+                        RimeConfig.setFuzzyPinyin(v)
+                        RimeConfig.redeploy { msg in status = msg }
+                    }
+                fieldDivider
+                ToggleRow(title: "动画", isOn: $animations)
+                    .onChange(of: animations) { _, v in Prefs.animationsEnabled = v }
+            }
+            if let status {
+                Text(status).font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/// 模型页：当前模型下拉 + 配置模型入口
+private struct ModelPane: View {
+    @State private var selectedModelID: String? = Prefs.selectedProfile?.id
+    @State private var modelMenuOpen = false
 
     private var modelName: [String: String] {
         Dictionary(uniqueKeysWithValues: Prefs.modelProfiles.map { ($0.id, $0.name) })
@@ -36,72 +217,32 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Metric.sectionGap) {
-                sectionBlock("输入") {
-                    GroupCard {
-                        ToggleRow(title: "半角标点", isOn: $asciiPunct)
-                            .onChange(of: asciiPunct) { _, v in Prefs.asciiPunct = v }
-                        Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
-                        ToggleRow(title: "润色建议", isOn: $polishEnabled)
-                            .onChange(of: polishEnabled) { _, v in Prefs.polishEnabled = v }
-                        Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
-                        ToggleRow(title: "模糊音", isOn: $fuzzyPinyin)
-                            .onChange(of: fuzzyPinyin) { _, v in
-                                Prefs.fuzzyPinyin = v
-                                RimeConfig.setFuzzyPinyin(v)
-                                RimeConfig.redeploy { msg in status = msg }
-                            }
-                        Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
-                        ToggleRow(title: "动画", isOn: $animations)
-                            .onChange(of: animations) { _, v in Prefs.animationsEnabled = v }
+        HStack(spacing: Theme.Metric.rowPaddingH) {
+            GroupCard {
+                HStack(spacing: Theme.Metric.rowPaddingH) {
+                    Text("当前模型").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
+                    Spacer(minLength: Theme.Metric.spacing8)
+                    SelectTrigger(label: currentModelLabel, open: modelMenuOpen) {
+                        modelMenuOpen.toggle()
                     }
+                    .frame(width: Theme.Metric.dropdownWidth)
+                    .anchorPreference(key: SelectAnchorKey.self, value: .bounds) { $0 }
                 }
-
-                sectionBlock("模型") {
-                    HStack(spacing: Theme.Metric.rowPaddingH) {
-                        // 当前模型卡片（缩短，给右侧按钮让位）
-                        GroupCard {
-                            HStack(spacing: Theme.Metric.rowPaddingH) {
-                                Text("当前模型").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
-                                Spacer(minLength: 8)
-                                SelectTrigger(label: currentModelLabel, open: modelMenuOpen) {
-                                    modelMenuOpen.toggle()
-                                }
-                                .frame(width: Theme.Metric.dropdownWidth)
-                                .anchorPreference(key: SelectAnchorKey.self, value: .bounds) { $0 }
-                            }
-                            .padding(.horizontal, Theme.Metric.rowPaddingH)
-                            .padding(.vertical, Theme.Metric.rowPaddingV)
-                            .frame(minHeight: Theme.Metric.rowHeight)
-                        }
-                        .frame(maxWidth: .infinity)
-                        // 配置模型：卡外的同级按钮，贴右
-                        M3IconButton(systemName: "gearshape", help: "配置模型") {
-                            ModelConfigWindow.shared.present()
-                        }
-                    }
-                }
-
-
-                DictionarySection(status: $status)
-
-                if let status {
-                    Text(status).font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
-                }
+                .padding(.horizontal, Theme.Metric.rowPaddingH)
+                .padding(.vertical, Theme.Metric.rowPaddingV)
+                .frame(minHeight: Theme.Metric.rowHeight)
             }
-            .padding(Theme.Metric.sectionGap)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
+
+            M3IconButton(systemName: "gearshape", help: "配置模型") {
+                ModelConfigWindow.shared.present()
+            }
         }
-        .scrollIndicators(.never)
-        .background(Theme.surface)
-        // 菜单画在滚动层之上、紧贴控件下方（无箭头）
         .overlayPreferenceValue(SelectAnchorKey.self) { anchor in
             GeometryReader { proxy in
                 if modelMenuOpen, let anchor {
                     let r = proxy[anchor]
                     ZStack(alignment: .topLeading) {
-                        // 透明遮罩：点菜单以外区域关闭
                         Color.black.opacity(Theme.Metric.hitTestOpacity)
                             .contentShape(Rectangle())
                             .onTapGesture { modelMenuOpen = false }
@@ -119,15 +260,85 @@ struct SettingsView: View {
         }
         .onChange(of: selectedModelID) { _, v in Prefs.selectedProfileID = v }
     }
+}
 
-    @ViewBuilder
-    private func sectionBlock<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Metric.spacing8) {
-            Text(title).font(Theme.Font.smallStrong).foregroundStyle(Theme.onSurfaceVariant)
-            content()
+/// 词库页：添加 + 已导入/本地/在线词库，各带开关
+private struct DictionaryPane: View {
+    @State private var items: [DictRowModel] = []
+    @State private var status: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Metric.sectionGap) {
+            GroupCard {
+                NavRow(title: "＋ 添加词库") {
+                    SettingsWindow.shared.doImportDict()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reload() }
+                }
+                ForEach(items) { item in
+                    fieldDivider
+                    DictToggleRow(item: item, onToggle: { on in toggle(item, on) })
+                }
+            }
+            if let status {
+                Text(status).font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
+            }
+        }
+        .onAppear { reload() }
+    }
+
+    private func reload() {
+        let imported = Set(RimeConfig.importedDictionaries())
+        let local = RimeConfig.localDictionaryFiles()
+        let online = RimeConfig.onlineDictionaries()
+        var map: [String: DictRowModel] = [:]
+        for n in imported {
+            map[n] = DictRowModel(id: n, title: titleFor(n), installed: true, enabled: true, online: false)
+        }
+        for n in local where map[n] == nil {
+            map[n] = DictRowModel(id: n, title: titleFor(n), installed: true, enabled: false, online: false)
+        }
+        for (n, t) in online {
+            if map[n] == nil {
+                let present = RimeConfig.dictFileExists(n)
+                map[n] = DictRowModel(id: n, title: t, installed: present, enabled: false, online: !present)
+            }
+        }
+        items = map.values.sorted { $0.title < $1.title }
+    }
+
+    private func titleFor(_ n: String) -> String {
+        let known = ["zi": "字表", "jichu": "基础词库", "cuoyin": "错音错字", "duoyin": "多音词库",
+                     "diming": "地名", "mingren": "名人", "yiren": "艺人",
+                     "yixue": "医学", "huaxue": "化学", "yaopin": "药品",
+                     "wuzhong": "物种多样性", "taifeng": "台风表", "fangyan": "方言", "shici": "更多诗词"]
+        return known[n] ?? n
+    }
+
+    private func toggle(_ item: DictRowModel, _ on: Bool) {
+        if on, item.online, !item.installed {
+            status = "下载 \(item.title)…"
+            RimeConfig.downloadDictionary(item.id) { ok, msg in
+                status = msg
+                if ok {
+                    RimeConfig.setDictionary(item.id, enabled: true)
+                    RimeConfig.redeploy { m in status = m }
+                    reload()
+                }
+            }
+        } else {
+            RimeConfig.setDictionary(item.id, enabled: on)
+            RimeConfig.redeploy { m in status = m }
+            reload()
         }
     }
 }
+
+/// 卡片内的分隔线（与设置页一致）
+private var fieldDivider: some View {
+    Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
+}
+
+// MARK: - 可复用控件
 
 /// 上报下拉控件位置用
 struct SelectAnchorKey: PreferenceKey {
@@ -183,7 +394,7 @@ struct SelectMenu<Value: Hashable>: View {
                 } label: {
                     HStack(spacing: Theme.Metric.spacing8) {
                         Text(label(opt)).font(Theme.Font.body).foregroundStyle(Theme.onSurface).lineLimit(1)
-                        Spacer(minLength: 8)
+                        Spacer(minLength: Theme.Metric.spacing8)
                         if opt == selection {
                             Image(systemName: "checkmark")
                                 .font(.system(size: Theme.Metric.selectCheck, weight: .semibold))
@@ -293,100 +504,6 @@ struct DictRowModel: Identifiable {
     let online: Bool        // 需下载
 }
 
-/// 「词库」可展开区：点标题展开；内含 ＋添加词库 + 已导入/本地/在线词库，各带开关
-struct DictionarySection: View {
-    @Binding var status: String?
-    @State private var expanded = false
-    @State private var items: [DictRowModel] = []
-
-    var body: some View {
-        GroupCard {
-            Button {
-                if expanded {
-                    withAnimation(.easeInOut(duration: 0.2)) { expanded = false }
-                } else {
-                    withAnimation(.easeInOut(duration: 0.2)) { expanded = true }
-                    reload()
-                }
-            } label: {
-                HStack {
-                    Text("词库").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: Theme.Metric.navChevron, weight: .semibold))
-                        .foregroundStyle(Theme.onSurfaceVariant)
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
-                }
-                .padding(.horizontal, Theme.Metric.rowPaddingH)
-                .padding(.vertical, Theme.Metric.rowPaddingV)
-                .frame(minHeight: Theme.Metric.rowHeight)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .hoverLayer()
-
-            if expanded {
-                Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
-                NavRow(title: "＋ 添加词库") {
-                    SettingsWindow.shared.doImportDict()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reload() }
-                }
-                ForEach(items) { item in
-                    Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
-                    DictToggleRow(item: item, onToggle: { on in toggle(item, on) })
-                }
-            }
-        }
-        .onAppear { if expanded { reload() } }
-    }
-
-    private func reload() {
-        let imported = Set(RimeConfig.importedDictionaries())
-        let local = RimeConfig.localDictionaryFiles()
-        let online = RimeConfig.onlineDictionaries()
-        var map: [String: DictRowModel] = [:]
-        for n in imported {
-            map[n] = DictRowModel(id: n, title: titleFor(n), installed: true, enabled: true, online: false)
-        }
-        for n in local where map[n] == nil {
-            map[n] = DictRowModel(id: n, title: titleFor(n), installed: true, enabled: false, online: false)
-        }
-        for (n, t) in online {
-            if map[n] == nil {
-                let present = RimeConfig.dictFileExists(n)
-                map[n] = DictRowModel(id: n, title: t, installed: present, enabled: false, online: !present)
-            }
-        }
-        items = map.values.sorted { $0.title < $1.title }
-    }
-
-    private func titleFor(_ n: String) -> String {
-        let known = ["zi": "字表", "jichu": "基础词库", "cuoyin": "错音错字", "duoyin": "多音词库",
-                     "diming": "地名", "mingren": "名人", "yiren": "艺人",
-                     "yixue": "医学", "huaxue": "化学", "yaopin": "药品",
-                     "wuzhong": "物种多样性", "taifeng": "台风表", "fangyan": "方言", "shici": "更多诗词"]
-        return known[n] ?? n
-    }
-
-    private func toggle(_ item: DictRowModel, _ on: Bool) {
-        if on, item.online, !item.installed {
-            status = "下载 \(item.title)…"
-            RimeConfig.downloadDictionary(item.id) { ok, msg in
-                status = msg
-                if ok {
-                    RimeConfig.setDictionary(item.id, enabled: true)
-                    RimeConfig.redeploy { m in status = m }
-                    reload()
-                }
-            }
-        } else {
-            RimeConfig.setDictionary(item.id, enabled: on)
-            RimeConfig.redeploy { m in status = m }
-            reload()
-        }
-    }
-}
-
 /// 词库开关行
 struct DictToggleRow: View {
     let item: DictRowModel
@@ -412,7 +529,6 @@ struct DictToggleRow: View {
         .frame(minHeight: Theme.Metric.rowHeight)
     }
 }
-
 
 /// M3 filled icon button：容器 40×40 圆形、容器色主色、图标 24dp 用容器墨色；
 /// 状态层 hover 8% / focus 12% / pressed 12%（官方 md-comp-filled-icon-button + md-sys-state）。

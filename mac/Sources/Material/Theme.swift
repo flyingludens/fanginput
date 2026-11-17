@@ -6,6 +6,8 @@ enum Theme {
     // 色（引用 M3 算法输出的色值；SwiftUI Color 从 NSColor 转，保持同源）
     static let surface = Color(nsColor: M3.Color.surface)
     static let surfaceContainer = Color(nsColor: M3.Color.surfaceContainer)
+    /// 侧边栏底色：官方 navigation-drawer 标准容器用 surface，这里降一档做视觉分区
+    static let surfaceContainerLow = Color(nsColor: M3.Color.surfaceContainerLow)
     static let surfaceContainerHigh = Color(nsColor: M3.Color.surfaceContainerHigh)
     static let surfaceContainerHighest = Color(nsColor: M3.Color.surfaceContainerHighest)
     static let onSurface = Color(nsColor: M3.Color.onSurface)
@@ -39,6 +41,8 @@ enum Theme {
         static let candidate = SwiftUI.Font.system(size: 18)
         /// 候选序号：比候选正文小一档，形成层级
         static let candidateNumber = SwiftUI.Font.system(size: 11)
+        /// 页头标题：详情页分区名（M3 title-large 的角色，桌面取 15 配正文 13）
+        static let title = SwiftUI.Font.system(size: 15, weight: .semibold)
     }
 
     // 几何（尺寸读 M3 间距刻度，不写裸值）
