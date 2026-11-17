@@ -24,12 +24,14 @@ final class ModelConfigWindow: NSObject {
             return
         }
         let content = build()
-        let size = NSSize(width: Fang.widthMedium,
-                          height: Fang.settingsWindowHeight + Fang.space24 * 3)
+        content.layoutSubtreeIfNeeded()
+        let height = max(content.fittingSize.height, Fang.space24 * 6)
+        let size = NSSize(width: Fang.widthMedium, height: height)
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                         styleMask: [.titled, .closable],
+                         styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "模型配置"
+        w.minSize = NSSize(width: Fang.widthCompact, height: height)
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = Fang.bg
         w.contentView = content
@@ -106,10 +108,14 @@ final class ModelConfigWindow: NSObject {
         column.setCustomSpacing(Fang.space8, after: title)
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
+        let fill = column.widthAnchor.constraint(equalTo: page.widthAnchor,
+                                                 constant: -Fang.frameGutter * 2)
+        fill.priority = .defaultHigh
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: page.topAnchor, constant: Fang.frameGutter),
             column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: Fang.frameGutter),
-            column.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -Fang.frameGutter),
+            fill,
+            column.widthAnchor.constraint(lessThanOrEqualToConstant: Fang.formMaxWidth),
             pickerRow.widthAnchor.constraint(equalTo: column.widthAnchor),
             fields.widthAnchor.constraint(equalTo: column.widthAnchor),
             actions.trailingAnchor.constraint(equalTo: column.trailingAnchor),

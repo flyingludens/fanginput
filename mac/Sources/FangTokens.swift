@@ -63,8 +63,6 @@ enum Fang {
     static let rowHeightCompact: CGFloat = 26
     /// 分区之间的固定间距
     static let sectionGap: CGFloat = 24
-    /// 设置窗固定内容高度：框的尺寸不随内容伸缩
-    static let settingsWindowHeight: CGFloat = 320
 
     // MARK: - 宽度档（取角色不传像素）
 

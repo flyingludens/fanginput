@@ -451,13 +451,18 @@ final class SettingsWindow: NSObject {
             w.makeKeyAndOrderFront(nil)
             return
         }
-        // 固定尺寸：宽取 compact 档、高取固定令牌——框的尺寸不随内容伸缩。
+        // 宽取 compact 档；高度由固定行高的内容自然累加（行数变才变高，文字长短不影响）。
         let content = build()
-        let size = NSSize(width: Fang.widthCompact, height: Fang.settingsWindowHeight)
+        content.layoutSubtreeIfNeeded()
+        let height = max(content.fittingSize.height, Fang.space24 * 6)
+        let size = NSSize(width: Fang.widthCompact, height: height)
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                         styleMask: [.titled, .closable],
+                         styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "小方输入法"
+        // 窗口可缩放；内部控件（行高 34、字段宽 240、按钮 26）尺寸固定，内容列宽封顶 --
+        // 放大窗口只是多出留白，不会把输入框拉长。
+        w.minSize = NSSize(width: Fang.widthNarrow, height: height)
         // fang-style 是深色固定色板：地色纯黑是决定，不跟系统主题走
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = Fang.bg
@@ -505,10 +510,14 @@ final class SettingsWindow: NSObject {
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
+        let fill = column.widthAnchor.constraint(equalTo: page.widthAnchor,
+                                                 constant: -Fang.frameGutter * 2)
+        fill.priority = .defaultHigh
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: page.topAnchor, constant: Fang.frameGutter),
             column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: Fang.frameGutter),
-            column.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -Fang.frameGutter),
+            fill,
+            column.widthAnchor.constraint(lessThanOrEqualToConstant: Fang.formMaxWidth),
             inputRows.widthAnchor.constraint(equalTo: column.widthAnchor),
             modelRows.widthAnchor.constraint(equalTo: column.widthAnchor),
             actions.trailingAnchor.constraint(equalTo: column.trailingAnchor),
