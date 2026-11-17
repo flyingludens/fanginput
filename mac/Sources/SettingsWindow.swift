@@ -295,6 +295,14 @@ private enum Keychain {
     }
 }
 
+/// 一套模型配置。密钥不进这里——单独存 Keychain（按 id），主页不回显。
+struct ModelProfile: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var endpoint: String
+    var model: String
+}
+
 /// 用户偏好。只放真正被代码读取的项——每个都得有地方用到才加。
 enum Prefs {
     private static let asciiPunctKey = "asciiPunct"
@@ -306,35 +314,6 @@ enum Prefs {
         set { UserDefaults.standard.set(newValue, forKey: asciiPunctKey) }
     }
 
-    private static let endpointKey = "polishEndpoint"
-    private static let apiKeyKey = "polishAPIKey"
-    private static let modelKey = "polishModel"
-
-    /// 模型端点（OpenAI 兼容的 /chat/completions）
-    static var polishEndpoint: String {
-        get { UserDefaults.standard.string(forKey: endpointKey) ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: endpointKey) }
-    }
-
-    /// 模型密钥。存 Keychain；首次访问时把旧的 UserDefaults 明文值迁移过去。
-    static var polishAPIKey: String {
-        get {
-            if let k = Keychain.get("apiKey") { return k }
-            if let legacy = UserDefaults.standard.string(forKey: apiKeyKey), !legacy.isEmpty {
-                Keychain.set(legacy, account: "apiKey")
-                UserDefaults.standard.removeObject(forKey: apiKeyKey)
-                return legacy
-            }
-            return ""
-        }
-        set { Keychain.set(newValue, account: "apiKey") }
-    }
-
-    static var polishModel: String {
-        get { UserDefaults.standard.string(forKey: modelKey) ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: modelKey) }
-    }
-
     private static let polishKey = "polishEnabled"
 
     /// 润色建议：一句结束上屏后，在输入行上方给建议表达
@@ -342,67 +321,57 @@ enum Prefs {
         get { UserDefaults.standard.bool(forKey: polishKey) }
         set { UserDefaults.standard.set(newValue, forKey: polishKey) }
     }
-}
 
-/// 勾选行：方框 icon14 + radius xs，选中填 accent 画白勾，文字恒为主墨色。
-/// 不用系统 checkbox——它在深色下画自己的强调色，与 accent 撞成两种颜色。
-final class CheckControl: NSControl {
-    private let label: String
+    // MARK: - 模型配置（可多套；主页只选当前模型，端点/密钥只在「配置模型」页出现）
 
-    var isOn = false {
-        didSet { needsDisplay = true }
-    }
+    private static let profilesKey = "modelProfiles"
+    private static let selectedKey = "selectedModelProfile"
 
-    init(title: String, isOn: Bool, target: AnyObject?, action: Selector?) {
-        self.label = title
-        super.init(frame: .zero)
-        self.isOn = isOn
-        self.target = target
-        self.action = action
-        focusRingType = .none
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: Fang.rowHeight)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let box = NSRect(x: 0, y: (bounds.height - Fang.icon14) / 2,
-                         width: Fang.icon14, height: Fang.icon14)
-        let path = NSBezierPath(roundedRect: box, xRadius: Fang.radiusXS, yRadius: Fang.radiusXS)
-        if isOn {
-            Fang.accent.setFill()
-            path.fill()
-            let tick = NSBezierPath()
-            tick.lineWidth = 1.5
-            tick.lineCapStyle = .round
-            tick.move(to: NSPoint(x: box.minX + 3, y: box.midY))
-            tick.line(to: NSPoint(x: box.midX - 0.5, y: box.minY + 4))
-            tick.line(to: NSPoint(x: box.maxX - 3, y: box.maxY - 4))
-            Fang.onAccent.setStroke()
-            tick.stroke()
-        } else {
-            Fang.inkEdge.setStroke()
-            path.lineWidth = 1
-            path.stroke()
+    static var modelProfiles: [ModelProfile] {
+        get {
+            if let data = UserDefaults.standard.data(forKey: profilesKey),
+               let list = try? JSONDecoder().decode([ModelProfile].self, from: data) {
+                return list
+            }
+            return migrateLegacyIfNeeded()
         }
-
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: Fang.font(Fang.Text.md, Fang.Weight.normal),
-            .foregroundColor: Fang.inkPrimary,
-        ]
-        let text = label as NSString
-        let size = text.size(withAttributes: attrs)
-        text.draw(at: NSPoint(x: box.maxX + Fang.space8,
-                              y: (bounds.height - size.height) / 2),
-                  withAttributes: attrs)
+        set {
+            UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: profilesKey)
+        }
     }
 
-    override func mouseDown(with event: NSEvent) {
-        isOn.toggle()
-        sendAction(action, to: target)
+    static var selectedProfileID: String? {
+        get { UserDefaults.standard.string(forKey: selectedKey) }
+        set { UserDefaults.standard.set(newValue, forKey: selectedKey) }
+    }
+
+    static var selectedProfile: ModelProfile? {
+        let list = modelProfiles
+        if let id = selectedProfileID, let p = list.first(where: { $0.id == id }) { return p }
+        return list.first
+    }
+
+    static func apiKey(for id: String) -> String { Keychain.get("profile.\(id)") ?? "" }
+    static func setAPIKey(_ value: String, for id: String) { Keychain.set(value, account: "profile.\(id)") }
+
+    /// 旧的单配置（endpoint/key/model 三个键 + Keychain "apiKey"）迁移成一套 profile，只迁一次。
+    private static func migrateLegacyIfNeeded() -> [ModelProfile] {
+        let d = UserDefaults.standard
+        let endpoint = d.string(forKey: "polishEndpoint") ?? ""
+        let model = d.string(forKey: "polishModel") ?? ""
+        let legacyKey = Keychain.get("apiKey") ?? d.string(forKey: "polishAPIKey") ?? ""
+        d.removeObject(forKey: "polishEndpoint")
+        d.removeObject(forKey: "polishModel")
+        d.removeObject(forKey: "polishAPIKey")
+        guard !endpoint.isEmpty else { return [] }
+        let id = UUID().uuidString
+        let profile = ModelProfile(id: id, name: model.isEmpty ? "默认模型" : model,
+                                   endpoint: endpoint, model: model.isEmpty ? "gpt-4o-mini" : model)
+        if !legacyKey.isEmpty { setAPIKey(legacyKey, for: id) }
+        let list = [profile]
+        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: profilesKey)
+        selectedProfileID = id
+        return list
     }
 }
 
@@ -471,7 +440,7 @@ final class PillButton: NSButton {
 
 /// 设置窗口：把 Rime 里常用的开关摆出来，改完自动重新部署。
 @MainActor
-final class SettingsWindow: NSObject, NSTextFieldDelegate {
+final class SettingsWindow: NSObject {
     static let shared = SettingsWindow()
 
     private var window: NSWindow?
@@ -482,13 +451,9 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             w.makeKeyAndOrderFront(nil)
             return
         }
-        // 宽度取 compact 档（440）；高度按内容算，不留大片空白。
-        // 只 build 一次——建两遍会让输入框各挂一份 delegate
+        // 固定尺寸：宽取 compact 档、高取固定令牌——框的尺寸不随内容伸缩。
         let content = build()
-        // 视图还没入窗时 fittingSize 不准，先把约束求解一遍
-        content.layoutSubtreeIfNeeded()
-        let height = max(content.fittingSize.height, Fang.space24 * 8)
-        let size = NSSize(width: Fang.widthCompact, height: height)
+        let size = NSSize(width: Fang.widthCompact, height: Fang.settingsWindowHeight)
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable],
                          backing: .buffered, defer: false)
@@ -507,32 +472,18 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         page.wantsLayer = true
         page.layer?.backgroundColor = Fang.bg.cgColor
 
-        // 标题（xl 档）
-        let title = withLabel("小方输入法", size: Fang.Text.xl, line: Fang.Text.xlLine,
-                              weight: Fang.Weight.strong, color: Fang.inkPrimary)
-
-        // 列表卡片：一项一行
-        let inputTitle = groupTitle("输入")
-        let card = cardView(rows: [
-            checkRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:)),
-                     tooltip: "上屏的句读用 , . 而不是 ，。"),
-            checkRow("润色建议", isOn: Prefs.polishEnabled, action: #selector(togglePolish(_:)),
-                     tooltip: "按 Command+; 在句首给出这句的建议表达，Tab 采纳、Esc 忽略"),
+        let inputTitle = sectionTitle("输入")
+        let inputRows = rowsContainer([
+            switchRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:))),
+            switchRow("润色建议", isOn: Prefs.polishEnabled, action: #selector(togglePolish(_:))),
         ])
 
-        // 模型：三项配置，失焦即存；下一次按快捷键自动用新配置（后端每次重建）
-        let modelTitle = groupTitle("模型")
-        let modelCard = cardView(rows: [
-            fieldRow("端点", identifier: "endpoint", value: Prefs.polishEndpoint, secure: false,
-                     placeholder: "https://apihub.agnes-ai.com/v1/chat/completions"),
-            fieldRow("密钥", identifier: "apiKey", value: Prefs.polishAPIKey, secure: true,
-                     placeholder: "sk-…"),
-            fieldRow("模型", identifier: "model", value: Prefs.polishModel, secure: false,
-                     placeholder: "agnes-3.0-flash"),
-        ])
+        let modelTitle = sectionTitle("模型")
+        let modelRows = rowsContainer([modelSelectRow()])
 
-        // 动作行放内容流末尾，右对齐（动作按钮只放标题行行尾或内容流末尾）
+        // 动作行放内容流末尾，右对齐
         let actions = NSStackView(views: [
+            pillButton("配置模型…", action: #selector(openModelConfig)),
             pillButton("导入词库…", action: #selector(importDict)),
         ])
         actions.orientation = .horizontal
@@ -545,15 +496,12 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         statusLabel.alignment = .left
         statusLabel.isHidden = true
 
-        let column = NSStackView(views: [title, inputTitle, card, modelTitle, modelCard, actions, statusLabel])
+        let column = NSStackView(views: [inputTitle, inputRows, modelTitle, modelRows, actions, statusLabel])
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = Fang.space16
-        column.setCustomSpacing(Fang.space24, after: title)
+        column.spacing = Fang.sectionGap
         column.setCustomSpacing(Fang.space8, after: inputTitle)
-        column.setCustomSpacing(Fang.space8, after: card)
         column.setCustomSpacing(Fang.space8, after: modelTitle)
-        column.setCustomSpacing(Fang.space8, after: actions)
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
@@ -561,76 +509,24 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             column.topAnchor.constraint(equalTo: page.topAnchor, constant: Fang.frameGutter),
             column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: Fang.frameGutter),
             column.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -Fang.frameGutter),
-            card.widthAnchor.constraint(equalTo: column.widthAnchor),
-            modelCard.widthAnchor.constraint(equalTo: column.widthAnchor),
+            inputRows.widthAnchor.constraint(equalTo: column.widthAnchor),
+            modelRows.widthAnchor.constraint(equalTo: column.widthAnchor),
             actions.trailingAnchor.constraint(equalTo: column.trailingAnchor),
             statusLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
         ])
         return page
     }
 
-    /// 输入行：左边标签，右边无边界的井（fang-style 的字段：surface 填充、radius sm）
-    private func fieldRow(_ title: String, identifier: String, value: String,
-                          secure: Bool, placeholder: String) -> NSView {
-        let row = NSView()
-        row.translatesAutoresizingMaskIntoConstraints = false
-        let label = NSTextField(labelWithString: title)
-        label.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
-        label.textColor = Fang.inkSecondary
-        label.translatesAutoresizingMaskIntoConstraints = false
-
-        let field: NSTextField = secure ? NSSecureTextField() : NSTextField()
-        field.stringValue = value
-        field.placeholderString = placeholder
-        field.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
-        field.textColor = Fang.inkPrimary
-        field.backgroundColor = Fang.surface
-        field.drawsBackground = true
-        field.isBordered = false
-        field.focusRingType = .none
-        field.identifier = NSUserInterfaceItemIdentifier(identifier)
-        field.delegate = self
-        field.target = self
-        field.action = #selector(fieldEdited(_:))
-        field.wantsLayer = true
-        field.layer?.cornerRadius = Fang.radiusSM
-        field.translatesAutoresizingMaskIntoConstraints = false
-
-        row.addSubview(label)
-        row.addSubview(field)
-        NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: Fang.space12),
-            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            label.widthAnchor.constraint(equalToConstant: Fang.space24 * 2),
-            field.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: Fang.space8),
-            field.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -Fang.space12),
-            field.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            field.heightAnchor.constraint(equalToConstant: Fang.rowHeightCompact),
-        ])
-        return row
-    }
-
-    /// 分组标题：卡片外上方的小字
-    private func groupTitle(_ text: String) -> NSTextField {
+    /// 分区标题：sm / tertiary，位于行组上方（页面标题在窗口标题栏，正文不再重复）
+    private func sectionTitle(_ text: String) -> NSTextField {
         let l = NSTextField(labelWithString: text)
         l.font = Fang.font(Fang.Text.sm, Fang.Weight.medium)
         l.textColor = Fang.inkTertiary
-        l.alignment = .left
         return l
     }
 
-    /// 列表卡片：surface 填充 + 发丝描边 + radius md
-    private func cardView(rows: [NSView]) -> NSView {
-        let card = NSView()
-        card.wantsLayer = true
-        card.layer?.backgroundColor = Fang.surface.cgColor
-        card.layer?.borderColor = Fang.inkHair.cgColor
-        card.layer?.borderWidth = 1
-        card.layer?.cornerRadius = Fang.radiusMD
-        card.layer?.cornerCurve = .continuous
-        card.translatesAutoresizingMaskIntoConstraints = false
-
+    /// 行组：无外层卡片/表格，只在行间画发丝线（简单选项不该套表格）
+    private func rowsContainer(_ rows: [NSView]) -> NSView {
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -639,38 +535,72 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         for (i, row) in rows.enumerated() {
             if i > 0 {
                 let line = Fang.hairline()
-                line.translatesAutoresizingMaskIntoConstraints = false
                 stack.addArrangedSubview(line)
                 line.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
             }
             stack.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
-        card.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: Fang.space4),
-            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -Fang.space4),
-            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor),
-        ])
-        return card
+        return stack
     }
 
-    /// 勾选行：行高走 rowHeight 梯子，左右内边距 12
-    private func checkRow(_ title: String, isOn: Bool, action: Selector,
-                          tooltip: String) -> NSView {
+    /// 开关行：标签在左、原生开关在右，行高固定
+    private func switchRow(_ title: String, isOn: Bool, action: Selector) -> NSView {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
-        let control = CheckControl(title: title, isOn: isOn, target: self, action: action)
-        control.toolTip = tooltip
-        control.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(control)
+        let label = NSTextField(labelWithString: title)
+        label.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
+        label.textColor = Fang.inkSecondary
+        label.translatesAutoresizingMaskIntoConstraints = false
+        let toggle = NSSwitch()
+        toggle.state = isOn ? .on : .off
+        toggle.target = self
+        toggle.action = action
+        toggle.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(label)
+        row.addSubview(toggle)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
-            control.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: Fang.space12),
-            control.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -Fang.space12),
-            control.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            control.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+        ])
+        return row
+    }
+
+    /// 模型行：只显示当前已配置的模型（下拉选择），不暴露端点与密钥
+    private func modelSelectRow() -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        let label = NSTextField(labelWithString: "当前模型")
+        label.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
+        label.textColor = Fang.inkSecondary
+        label.translatesAutoresizingMaskIntoConstraints = false
+        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        popup.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
+        popup.translatesAutoresizingMaskIntoConstraints = false
+        let profiles = Prefs.modelProfiles
+        if profiles.isEmpty {
+            popup.addItem(withTitle: "未配置")
+            popup.isEnabled = false
+        } else {
+            profiles.forEach { popup.addItem(withTitle: $0.name) }
+            if let idx = profiles.firstIndex(where: { $0.id == Prefs.selectedProfile?.id }) {
+                popup.selectItem(at: idx)
+            }
+            popup.target = self
+            popup.action = #selector(selectModel(_:))
+        }
+        row.addSubview(label)
+        row.addSubview(popup)
+        NSLayoutConstraint.activate([
+            row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            popup.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            popup.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            popup.widthAnchor.constraint(equalToConstant: Fang.fieldWidth),
         ])
         return row
     }
@@ -683,25 +613,6 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         b.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
         return b
     }
-
-    private func withLabel(_ text: String, size: CGFloat, line: CGFloat,
-                           weight: NSFont.Weight, color: NSColor) -> NSTextField {
-        let l = NSTextField(labelWithAttributedString: NSAttributedString(
-            string: text,
-            attributes: [
-                .font: Fang.font(size, weight),
-                .foregroundColor: color,
-                .paragraphStyle: {
-                    let s = NSMutableParagraphStyle()
-                    s.minimumLineHeight = line
-                    s.maximumLineHeight = line
-                    return s
-                }(),
-            ]))
-        l.alignment = .left
-        return l
-    }
-
 
     @objc private func importDict() {
         let panel = NSOpenPanel()
@@ -720,34 +631,23 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         }
     }
 
-    /// 失焦或回车时落盘
-    func controlTextDidEndEditing(_ obj: Notification) {
-        guard let field = obj.object as? NSTextField else { return }
-        save(field)
+    @objc private func togglePunct(_ sender: NSSwitch) {
+        Prefs.asciiPunct = sender.state == .on
     }
 
-    @objc private func fieldEdited(_ sender: NSTextField) {
-        save(sender)
+    @objc private func togglePolish(_ sender: NSSwitch) {
+        Prefs.polishEnabled = sender.state == .on
     }
 
-    private func save(_ field: NSTextField) {
-        let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch field.identifier?.rawValue {
-        case "endpoint": Prefs.polishEndpoint = value
-        case "apiKey": Prefs.polishAPIKey = value
-        case "model": Prefs.polishModel = value
-        default: break
-        }
-        statusLabel.isHidden = false
-        statusLabel.stringValue = "已保存，下一次按快捷键就用新配置"
+    @objc private func selectModel(_ sender: NSPopUpButton) {
+        let list = Prefs.modelProfiles
+        let idx = sender.indexOfSelectedItem
+        guard idx >= 0, idx < list.count else { return }
+        Prefs.selectedProfileID = list[idx].id
     }
 
-    @objc private func togglePunct(_ sender: CheckControl) {
-        Prefs.asciiPunct = sender.isOn
-    }
-
-    @objc private func togglePolish(_ sender: CheckControl) {
-        Prefs.polishEnabled = sender.isOn
+    @objc private func openModelConfig() {
+        ModelConfigWindow.shared.present()
     }
 
     /// 只有导入词库会用到：换词库之后必须重新部署

@@ -170,7 +170,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--polish-llm-test") {
     let arg = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1]
         : "这个这个方案其实吧我觉得挺好的，就是说还要再想想。"
     guard let llm = LLMPolisher.fromDefaults() else {
-        print("没有配置模型：polishEndpoint / polishAPIKey 缺一项")
+        print("没有配置模型：先在 设置 → 配置模型 里添加一条")
         exit(1)
     }
     print("模型：\(llm.model)  端点：\(llm.endpoint.absoluteString)")

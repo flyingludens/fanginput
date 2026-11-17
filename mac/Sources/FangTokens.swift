@@ -61,12 +61,21 @@ enum Fang {
     static let btnHeightSM: CGFloat = 26
     static let rowHeight: CGFloat = 34
     static let rowHeightCompact: CGFloat = 26
+    /// 分区之间的固定间距
+    static let sectionGap: CGFloat = 24
+    /// 设置窗固定内容高度：框的尺寸不随内容伸缩
+    static let settingsWindowHeight: CGFloat = 320
 
     // MARK: - 宽度档（取角色不传像素）
 
     static let widthNarrow: CGFloat = 340
     static let widthCompact: CGFloat = 440
     static let widthMedium: CGFloat = 620
+    /// 表单控件固定宽度：输入框默认 240，短值（模型名/数字）120。控件不撑满行宽。
+    static let fieldWidth: CGFloat = 240
+    static let fieldWidthShort: CGFloat = 120
+    /// 表单最大内容宽度：宽窗口也不横铺。
+    static let formMaxWidth: CGFloat = 620
 
     // MARK: - 配色：地色与表面
 

@@ -152,17 +152,14 @@ struct LLMPolisher: Polisher {
 
     /// 从配置读；缺任一项返回 nil（调用方回落到本地规则）
     static func fromDefaults() -> LLMPolisher? {
-        let d = UserDefaults.standard
-        // 端点必须是合法 https：URL(string:) 对缺 scheme 的串也返回非 nil（相对 URL），
-        // 放任下去 Bearer token 会被发到任意 / 明文地址。key 必须 trim，否则粘贴带换行会拼出非法 header。
-        guard let raw = d.string(forKey: "polishEndpoint")?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-              let url = URL(string: raw), url.scheme == "https", url.host != nil,
-              let key = d.string(forKey: "polishAPIKey")?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-              !key.isEmpty else { return nil }
-        let model = (d.string(forKey: "polishModel") ?? "")
+        // 用「当前选中的模型配置」；密钥从 Keychain 按 profile id 取。
+        guard let profile = Prefs.selectedProfile else { return nil }
+        let raw = profile.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: raw), url.scheme == "https", url.host != nil else { return nil }
+        let key = Prefs.apiKey(for: profile.id)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return nil }
+        let model = profile.model.trimmingCharacters(in: .whitespacesAndNewlines)
         return LLMPolisher(endpoint: url, apiKey: key,
                            model: model.isEmpty ? "gpt-4o-mini" : model)
     }

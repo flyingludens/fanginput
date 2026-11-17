@@ -114,9 +114,9 @@ final class CandidatePanel: NSPanel {
         let limit = expanded ? items.count : min(columns, items.count)
         let font = Fang.font(Fang.Text.lg, Fang.Weight.normal)
 
-        // 等宽格子：所有列同一个宽度，格内放不下就截断。
-        // 不能按「该列最宽的词」定宽——候选里只要出现一个长词（DeepSeek-V4-Flash、
-        // Delete键），那一列就会被撑到几百像素，其余列挤成一团，整块网格变形。
+        // 等宽格子：所有列同一个宽度，宽度取这组候选里最宽的那个词，完整显示不截断。
+        // （此前用 min(widest, 四字宽) 截断，长句/稍长的词首位候选会被省略号吃掉——
+        //   显示长度不该由界面擅自限制。）
         let smallFont = Fang.font(Fang.Text.sm, Fang.Weight.normal)
         let numberWidth = ("\(columns) " as NSString).size(withAttributes: [.font: smallFont]).width
         var widestWord: CGFloat = 0
@@ -124,8 +124,7 @@ final class CandidatePanel: NSPanel {
             widestWord = max(widestWord,
                              (items[n].word as NSString).size(withAttributes: [.font: font]).width)
         }
-        // 单格上限：约 6 个汉字（宽 + 序号 + 内边距），超出截断
-        let cellWidth = min(widestWord, font.pointSize * 4) + numberWidth + Fang.space8 * 2
+        let cellWidth = widestWord + numberWidth + Fang.space8 * 2
         let contentWidth = cellWidth * CGFloat(columns) + CGFloat(max(0, columns - 1)) * Fang.space4
         var start = 0
         while start < limit {
@@ -145,7 +144,7 @@ final class CandidatePanel: NSPanel {
                 row.layer?.cornerRadius = Fang.radiusXS
                 row.translatesAutoresizingMaskIntoConstraints = false
                 row.widthAnchor.constraint(equalToConstant: cellWidth).isActive = true
-                row.lineBreakMode = .byTruncatingTail
+                row.lineBreakMode = .byClipping
                 // 高度给够，高亮块的上下留白才一致
                 row.heightAnchor.constraint(equalToConstant: Fang.rowHeightCompact).isActive = true
                 row.attributedTitle = Self.rowTitle(number: n % columns + 1, word: item.word,

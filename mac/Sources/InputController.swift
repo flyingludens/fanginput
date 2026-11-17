@@ -174,11 +174,30 @@ final class BestInputController: IMKInputController {
         guard keysym <= 0xFFFF else { return false }
         let consumed = RimeBridge.shared().processKey(keysym, modifiers: 0)
         flushCommit()
+        // Rime 会把 '/' 这类「符号前缀」留成回显组合串：preedit 与唯一候选都是该符号，
+        // 于是弹出一个只有 "/" 的候选框。符号就是符号，直接上屏，别走候选。
+        if commitRawSymbolEcho() { return true }
         refresh()
         if Log.verbose {
             Log.write("key=\(keysym) consumed=\(consumed) comp=\(RimeBridge.shared().hasComposition())")
         }
         return consumed
+    }
+
+    /// 若当前组合串只是某个非字母数字符号的回显（preedit 只有 1 个符号、且唯一候选等于它），
+    /// 直接把该符号上屏并清空组合串。返回是否已处理。
+    private func commitRawSymbolEcho() -> Bool {
+        let preedit = RimeBridge.shared().preedit()
+        guard preedit.unicodeScalars.count == 1,
+              let scalar = preedit.unicodeScalars.first,
+              !CharacterSet.alphanumerics.contains(scalar) else { return false }
+        let candidates = RimeBridge.shared().candidates()
+        guard candidates.count == 1, candidates[0] == preedit else { return false }
+        client?.insertText(preedit, replacementRange: NSRange(location: NSNotFound, length: 0))
+        RimeBridge.shared().clearComposition()
+        self.candidates = []
+        candidatePanel.hidePanel()
+        return true
     }
 
     /// 是否对客户端设过 marked text：只有设过才需要清，
