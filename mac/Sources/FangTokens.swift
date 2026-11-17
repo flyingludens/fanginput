@@ -63,6 +63,13 @@ enum Fang {
     static let rowHeightCompact: CGFloat = 26
     /// 分区之间的固定间距
     static let sectionGap: CGFloat = 24
+    /// 设置窗默认宽度：够放下「标签 + 240 字段/开关 + 两侧 gutter」，比 compact 更紧凑
+    static let settingsWindowWidth: CGFloat = 380
+    // 开关几何（与 fang-style 的 --fang-switch-* 对齐）：轨道 36×20、内核 16、内缩 2
+    static let switchWidth: CGFloat = 36
+    static let switchHeight: CGFloat = 20
+    static let switchKnob: CGFloat = 16
+    static let switchInset: CGFloat = 2
 
     // MARK: - 宽度档（取角色不传像素）
 

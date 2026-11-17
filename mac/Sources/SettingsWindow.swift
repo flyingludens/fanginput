@@ -375,6 +375,54 @@ enum Prefs {
     }
 }
 
+/// 小开关：固定 36×20 轨道 + 16 内核，开态填朱红 accent。
+/// 不用系统 NSSwitch——它在 13pt 界面里过大、且用系统蓝，跟色板不搭。
+final class FangSwitch: NSControl {
+    var isOn = false { didSet { needsDisplay = true } }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        focusRingType = .none
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: Fang.switchWidth, height: Fang.switchHeight)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let trackH = Fang.switchHeight
+        let track = NSRect(x: 0, y: (bounds.height - trackH) / 2,
+                           width: Fang.switchWidth, height: trackH)
+        let trackPath = NSBezierPath(roundedRect: track, xRadius: trackH / 2, yRadius: trackH / 2)
+        (isOn ? Fang.accent : Fang.layer2).setFill()
+        trackPath.fill()
+
+        let d = Fang.switchKnob
+        let knobX = isOn ? track.maxX - d - Fang.switchInset : track.minX + Fang.switchInset
+        let knob = NSRect(x: knobX, y: track.midY - d / 2, width: d, height: d)
+        (isOn ? Fang.onAccent : Fang.inkSecondary).setFill()
+        NSBezierPath(ovalIn: knob).fill()
+    }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        isOn.toggle()
+        sendAction(action, to: target)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.charactersIgnoringModifiers == " " {
+            isOn.toggle()
+            sendAction(action, to: target)
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+}
+
 /// 胶囊按钮：透明底 + ink-secondary 文字，hover 走状态填充档，焦点用环而不是描边。
 /// 高度由使用方按 `--fang-btn-height` 的某一档约束。
 final class PillButton: NSButton {
@@ -445,28 +493,28 @@ final class SettingsWindow: NSObject {
 
     private var window: NSWindow?
     private var statusLabel = NSTextField(labelWithString: "")
+    private var columnRef: NSStackView?
 
     func present() {
         if let w = window {
             w.makeKeyAndOrderFront(nil)
             return
         }
-        // 宽取 compact 档；高度由固定行高的内容自然累加（行数变才变高，文字长短不影响）。
         let content = build()
-        content.layoutSubtreeIfNeeded()
-        let height = max(content.fittingSize.height, Fang.space24 * 6)
-        let size = NSSize(width: Fang.widthCompact, height: height)
-        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+        // 先按默认宽建窗、挂上内容，再据列的实测高度定高——首次就把动作行算进去，不会被裁；
+        // 窗口可缩放，内部控件尺寸固定。
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Fang.settingsWindowWidth, height: 400),
                          styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "小方输入法"
-        // 窗口可缩放；内部控件（行高 34、字段宽 240、按钮 26）尺寸固定，内容列宽封顶 --
-        // 放大窗口只是多出留白，不会把输入框拉长。
-        w.minSize = NSSize(width: Fang.widthNarrow, height: height)
-        // fang-style 是深色固定色板：地色纯黑是决定，不跟系统主题走
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = Fang.bg
         w.contentView = content
+        content.layoutSubtreeIfNeeded()
+        let needed = (columnRef?.fittingSize.height ?? 0) + Fang.frameGutter * 2
+        let height = max(needed, Fang.space24 * 6)
+        w.setContentSize(NSSize(width: Fang.settingsWindowWidth, height: height))
+        w.minSize = NSSize(width: Fang.settingsWindowWidth, height: height)
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
@@ -487,13 +535,10 @@ final class SettingsWindow: NSObject {
         let modelRows = rowsContainer([modelSelectRow()])
 
         // 动作行放内容流末尾，右对齐
-        let actions = NSStackView(views: [
+        let actions = actionsRow([
             pillButton("配置模型…", action: #selector(openModelConfig)),
             pillButton("导入词库…", action: #selector(importDict)),
         ])
-        actions.orientation = .horizontal
-        actions.alignment = .trailing
-        actions.spacing = Fang.space8
 
         statusLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
         statusLabel.textColor = Fang.inkTertiary
@@ -520,9 +565,10 @@ final class SettingsWindow: NSObject {
             column.widthAnchor.constraint(lessThanOrEqualToConstant: Fang.formMaxWidth),
             inputRows.widthAnchor.constraint(equalTo: column.widthAnchor),
             modelRows.widthAnchor.constraint(equalTo: column.widthAnchor),
-            actions.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            actions.widthAnchor.constraint(equalTo: column.widthAnchor),
             statusLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
         ])
+        columnRef = column
         return page
     }
 
@@ -561,8 +607,8 @@ final class SettingsWindow: NSObject {
         label.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
         label.textColor = Fang.inkSecondary
         label.translatesAutoresizingMaskIntoConstraints = false
-        let toggle = NSSwitch()
-        toggle.state = isOn ? .on : .off
+        let toggle = FangSwitch()
+        toggle.isOn = isOn
         toggle.target = self
         toggle.action = action
         toggle.translatesAutoresizingMaskIntoConstraints = false
@@ -586,36 +632,55 @@ final class SettingsWindow: NSObject {
         label.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
         label.textColor = Fang.inkSecondary
         label.translatesAutoresizingMaskIntoConstraints = false
-        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        popup.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
-        popup.translatesAutoresizingMaskIntoConstraints = false
+
+        let dropdown = FangDropdown(frame: .zero)
+        dropdown.translatesAutoresizingMaskIntoConstraints = false
         let profiles = Prefs.modelProfiles
-        if profiles.isEmpty {
-            popup.addItem(withTitle: "未配置")
-            popup.isEnabled = false
-        } else {
-            profiles.forEach { popup.addItem(withTitle: $0.name) }
-            if let idx = profiles.firstIndex(where: { $0.id == Prefs.selectedProfile?.id }) {
-                popup.selectItem(at: idx)
-            }
-            popup.target = self
-            popup.action = #selector(selectModel(_:))
+        dropdown.items = profiles.map { $0.name }
+        dropdown.placeholder = "未配置"
+        if let idx = profiles.firstIndex(where: { $0.id == Prefs.selectedProfile?.id }) {
+            dropdown.selectedIndex = idx
+        }
+        dropdown.onSelect = { idx in
+            let list = Prefs.modelProfiles
+            guard idx >= 0, idx < list.count else { return }
+            Prefs.selectedProfileID = list[idx].id
         }
         row.addSubview(label)
-        row.addSubview(popup)
+        row.addSubview(dropdown)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
             label.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            popup.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-            popup.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            popup.widthAnchor.constraint(equalToConstant: Fang.fieldWidth),
+            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            dropdown.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            dropdown.widthAnchor.constraint(equalToConstant: Fang.fieldWidth),
+            dropdown.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM),
         ])
         return row
     }
 
-    private func pillButton(_ title: String, action: Selector) -> NSButton {
-        let b = PillButton(title: title, target: self, action: action)
+    /// 动作行：一个等宽的容器，按钮从左到右紧挨、整体贴右。
+    private func actionsRow(_ buttons: [NSButton]) -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
+        var previous: NSButton?
+        for button in buttons {
+            button.translatesAutoresizingMaskIntoConstraints = false
+            row.addSubview(button)
+            button.centerYAnchor.constraint(equalTo: row.centerYAnchor).isActive = true
+            if let previous {
+                button.leadingAnchor.constraint(equalTo: previous.trailingAnchor,
+                                                constant: Fang.space8).isActive = true
+            }
+            previous = button
+        }
+        previous?.trailingAnchor.constraint(equalTo: row.trailingAnchor).isActive = true
+        return row
+    }
+
+    private func pillButton(_ title: String, action: Selector) -> NSButton {        let b = PillButton(title: title, target: self, action: action)
         b.font = Fang.font(Fang.Text.md, Fang.Weight.medium)
         b.translatesAutoresizingMaskIntoConstraints = false
         b.widthAnchor.constraint(greaterThanOrEqualToConstant: Fang.space24 * 2 + Fang.btnHeightSM).isActive = true
@@ -640,19 +705,12 @@ final class SettingsWindow: NSObject {
         }
     }
 
-    @objc private func togglePunct(_ sender: NSSwitch) {
-        Prefs.asciiPunct = sender.state == .on
+    @objc private func togglePunct(_ sender: FangSwitch) {
+        Prefs.asciiPunct = sender.isOn
     }
 
-    @objc private func togglePolish(_ sender: NSSwitch) {
-        Prefs.polishEnabled = sender.state == .on
-    }
-
-    @objc private func selectModel(_ sender: NSPopUpButton) {
-        let list = Prefs.modelProfiles
-        let idx = sender.indexOfSelectedItem
-        guard idx >= 0, idx < list.count else { return }
-        Prefs.selectedProfileID = list[idx].id
+    @objc private func togglePolish(_ sender: FangSwitch) {
+        Prefs.polishEnabled = sender.isOn
     }
 
     @objc private func openModelConfig() {

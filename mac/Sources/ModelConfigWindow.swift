@@ -7,7 +7,8 @@ final class ModelConfigWindow: NSObject {
     static let shared = ModelConfigWindow()
 
     private var window: NSWindow?
-    private var profilePopup: NSPopUpButton!
+    private var columnRef: NSStackView?
+    private var profilePopup: FangDropdown!
     private var nameField: NSTextField!
     private var endpointField: NSTextField!
     private var keyField: NSTextField!
@@ -24,17 +25,18 @@ final class ModelConfigWindow: NSObject {
             return
         }
         let content = build()
-        content.layoutSubtreeIfNeeded()
-        let height = max(content.fittingSize.height, Fang.space24 * 6)
-        let size = NSSize(width: Fang.widthMedium, height: height)
-        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Fang.widthCompact, height: 400),
                          styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "模型配置"
-        w.minSize = NSSize(width: Fang.widthCompact, height: height)
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = Fang.bg
         w.contentView = content
+        content.layoutSubtreeIfNeeded()
+        let needed = (columnRef?.fittingSize.height ?? 0) + Fang.frameGutter * 2
+        let height = max(needed, Fang.space24 * 6)
+        w.setContentSize(NSSize(width: Fang.widthCompact, height: height))
+        w.minSize = NSSize(width: Fang.widthCompact, height: height)
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
@@ -48,11 +50,10 @@ final class ModelConfigWindow: NSObject {
         page.wantsLayer = true
         page.layer?.backgroundColor = Fang.bg.cgColor
 
-        profilePopup = NSPopUpButton(frame: .zero, pullsDown: false)
-        profilePopup.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
+        profilePopup = FangDropdown(frame: .zero)
         profilePopup.translatesAutoresizingMaskIntoConstraints = false
-        profilePopup.target = self
-        profilePopup.action = #selector(profileChanged(_:))
+        profilePopup.placeholder = "（无配置）"
+        profilePopup.onSelect = { [weak self] idx in self?.profileChanged(at: idx) }
 
         let addButton = PillButton(title: "新增", target: self, action: #selector(addProfile))
         let delButton = PillButton(title: "删除", target: self, action: #selector(deleteProfile))
@@ -68,6 +69,7 @@ final class ModelConfigWindow: NSObject {
             profilePopup.leadingAnchor.constraint(equalTo: pickerRow.leadingAnchor),
             profilePopup.centerYAnchor.constraint(equalTo: pickerRow.centerYAnchor),
             profilePopup.widthAnchor.constraint(equalToConstant: Fang.fieldWidth),
+            profilePopup.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM),
             delButton.trailingAnchor.constraint(equalTo: pickerRow.trailingAnchor),
             delButton.centerYAnchor.constraint(equalTo: pickerRow.centerYAnchor),
             addButton.trailingAnchor.constraint(equalTo: delButton.leadingAnchor,
@@ -87,12 +89,7 @@ final class ModelConfigWindow: NSObject {
         ])
 
         let saveButton = PillButton(title: "保存", target: self, action: #selector(saveProfile))
-        saveButton.translatesAutoresizingMaskIntoConstraints = false
-        saveButton.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
-        let actions = NSStackView(views: [saveButton])
-        actions.orientation = .horizontal
-        actions.alignment = .trailing
-        actions.translatesAutoresizingMaskIntoConstraints = false
+        let actions = actionsRow([saveButton])
 
         statusLabel = NSTextField(labelWithString: "")
         statusLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
@@ -118,14 +115,34 @@ final class ModelConfigWindow: NSObject {
             column.widthAnchor.constraint(lessThanOrEqualToConstant: Fang.formMaxWidth),
             pickerRow.widthAnchor.constraint(equalTo: column.widthAnchor),
             fields.widthAnchor.constraint(equalTo: column.widthAnchor),
-            actions.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            actions.widthAnchor.constraint(equalTo: column.widthAnchor),
             statusLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
         ])
+        columnRef = column
         return page
     }
 
-    private func sectionTitle(_ text: String) -> NSTextField {
-        let l = NSTextField(labelWithString: text)
+    /// 动作行：按钮贴右。
+    private func actionsRow(_ buttons: [NSButton]) -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
+        var previous: NSButton?
+        for button in buttons {
+            button.translatesAutoresizingMaskIntoConstraints = false
+            row.addSubview(button)
+            button.centerYAnchor.constraint(equalTo: row.centerYAnchor).isActive = true
+            if let previous {
+                button.leadingAnchor.constraint(equalTo: previous.trailingAnchor,
+                                                constant: Fang.space8).isActive = true
+            }
+            previous = button
+        }
+        previous?.trailingAnchor.constraint(equalTo: row.trailingAnchor).isActive = true
+        return row
+    }
+
+    private func sectionTitle(_ text: String) -> NSTextField {        let l = NSTextField(labelWithString: text)
         l.font = Fang.font(Fang.Text.sm, Fang.Weight.medium)
         l.textColor = Fang.inkTertiary
         return l
@@ -190,16 +207,16 @@ final class ModelConfigWindow: NSObject {
 
     private func reload() {
         let list = Prefs.modelProfiles
-        profilePopup.removeAllItems()
+        profilePopup.items = list.map { $0.name }
+        profilePopup.placeholder = "（无配置）"
         if list.isEmpty {
-            profilePopup.addItem(withTitle: "（无配置）")
+            profilePopup.selectedIndex = 0
             editingID = nil
         } else {
-            list.forEach { profilePopup.addItem(withTitle: $0.name) }
             let target = editingID.flatMap { id in
                 list.firstIndex(where: { $0.id == id })
             } ?? 0
-            profilePopup.selectItem(at: target)
+            profilePopup.selectedIndex = target
             editingID = list[target].id
         }
         isNew = false
@@ -222,9 +239,8 @@ final class ModelConfigWindow: NSObject {
 
     // MARK: - 动作
 
-    @objc private func profileChanged(_ sender: NSPopUpButton) {
+    private func profileChanged(at idx: Int) {
         let list = Prefs.modelProfiles
-        let idx = sender.indexOfSelectedItem
         guard idx >= 0, idx < list.count else { return }
         editingID = list[idx].id
         isNew = false
