@@ -81,7 +81,7 @@ enum FangUI {
             button.centerYAnchor.constraint(equalTo: row.centerYAnchor).isActive = true
             if let previous {
                 button.leadingAnchor.constraint(equalTo: previous.trailingAnchor,
-                                                constant: Fang.space8).isActive = true
+                                                constant: Fang.space12).isActive = true
             }
             previous = button
         }

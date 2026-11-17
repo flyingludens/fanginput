@@ -165,22 +165,25 @@ final class ModelConfigWindow: NSObject {
         let fetchButton = PillButton(title: "拉取模型", target: self, action: #selector(fetchModels))
         let actions = FangUI.actionsRow([fetchButton, testButton, cancelButton, saveButton])
 
+        // 成熟表单规范：单列表单所有字段统一宽度（PatternFly/Apple 一致性原则）。
+        // 统一取 wide(320)：端点 URL 完整显示，其余字段同宽对齐。
         let form = FangUI.groupCard([
-            FangUI.fieldRow("提供商", control: editProvider!, width: Fang.fieldWidth),
+            FangUI.fieldRow("提供商", control: editProvider!, width: Fang.fieldWidthWide),
             FangUI.fieldRow("端点", control: editEndpoint!, width: Fang.fieldWidthWide),
-            FangUI.fieldRow("密钥", control: editKey!, width: Fang.fieldWidth),
-            FangUI.fieldRow("模型", control: editModel!, width: Fang.fieldWidth),
-            actions,
+            FangUI.fieldRow("密钥", control: editKey!, width: Fang.fieldWidthWide),
+            FangUI.fieldRow("模型", control: editModel!, width: Fang.fieldWidthWide),
         ])
 
         let title = NSTextField(labelWithString: isNew ? "添加模型" : "编辑模型")
         title.font = Fang.font(Fang.Text.lg, Fang.Weight.strong)
         title.textColor = Fang.inkPrimary
 
-        let column = NSStackView(views: [title, form])
+        // 按钮组在表单卡之外（Apple：控件与按钮间留 12pt），右对齐，按钮间距 12
+        let column = NSStackView(views: [title, form, actions])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = Fang.space12
+        column.setCustomSpacing(Fang.space12, after: form)
         column.translatesAutoresizingMaskIntoConstraints = false
 
         let panel = NSPanel(contentRect: NSRect(origin: .zero, size: NSSize(width: 560, height: 320)),
