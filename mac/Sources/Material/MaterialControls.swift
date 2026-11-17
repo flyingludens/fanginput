@@ -125,40 +125,31 @@ final class M3Button: NSControl {
 
 /// M3 开关（复选语义）。轨道 52×32，选中填 primary，滑块 24。照 M3 switch 规格手写。
 final class M3Switch: NSControl {
-    var isOn = false { didSet { needsDisplay = true } }
+    private let sw = NSSwitch()
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        focusRingType = .none
+        translatesAutoresizingMaskIntoConstraints = false
+        sw.translatesAutoresizingMaskIntoConstraints = false
+        sw.target = self
+        sw.action = #selector(forward)
+        addSubview(sw)
+        NSLayoutConstraint.activate([
+            sw.leadingAnchor.constraint(equalTo: leadingAnchor),
+            sw.trailingAnchor.constraint(equalTo: trailingAnchor),
+            sw.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
     }
     required init?(coder: NSCoder) { fatalError() }
-    override var intrinsicContentSize: NSSize { NSSize(width: FangStyle.Metric.switchTrackWidth, height: FangStyle.Metric.switchTrackHeight) }
-    override var acceptsFirstResponder: Bool { true }
 
-    override func draw(_ dirtyRect: NSRect) {
-        let trackH = FangStyle.Metric.switchTrackHeight, trackW = FangStyle.Metric.switchTrackWidth
-        let track = NSRect(x: 0, y: (bounds.height - trackH) / 2, width: trackW, height: trackH)
-        let trackPath = NSBezierPath(roundedRect: track, xRadius: trackH / 2, yRadius: trackH / 2)
-        // macOS 标准：on 轨道填强调色、off 轨道浅灰；滑块恒为白色（带轻微投影感的边）
-        (isOn ? M3.Color.primary : M3.Color.surfaceContainerHighest).setFill()
-        trackPath.fill()
-        if !isOn {
-            M3.Color.outline.setStroke(); trackPath.lineWidth = 1; trackPath.stroke()
-        }
-        let d: CGFloat = isOn ? FangStyle.Metric.switchHandleSelected : FangStyle.Metric.switchHandle
-        let knobX = isOn ? track.maxX - d - FangStyle.Metric.switchInset : track.minX + FangStyle.Metric.switchInset
-        let knob = NSRect(x: knobX, y: track.midY - d / 2, width: d, height: d)
-        NSColor.white.setFill()
-        let kp = NSBezierPath(ovalIn: knob); kp.fill()
-        if !isOn {
-            M3.Color.outline.withAlphaComponent(0.4).setStroke(); kp.lineWidth = 1; kp.stroke()
-        }
+    /// 对外 isOn 映射到原生 NSSwitch 的 state
+    var isOn: Bool {
+        get { sw.state == .on }
+        set { sw.state = newValue ? .on : .off }
     }
+    override var intrinsicContentSize: NSSize { sw.intrinsicContentSize }
 
-    override func mouseDown(with event: NSEvent) { isOn.toggle(); sendAction(action, to: target) }
-    override func keyDown(with event: NSEvent) {
-        if event.charactersIgnoringModifiers == " " { isOn.toggle(); sendAction(action, to: target) }
-        else { super.keyDown(with: event) }
-    }
+    @objc private func forward() { sendAction(action, to: target) }
 }
 
 // MARK: - M3 文本框
@@ -353,97 +344,55 @@ final class M3ListRow: NSControl {
 // MARK: - M3 下拉（exposed dropdown，照 M3 outlined select 手写：surface 底 + outline 描边 + 尾部箭头 + NSMenu 选项）
 
 final class M3Dropdown: NSView {
-    var items: [String] = [] { didSet { rebuildMenu(); needsDisplay = true } }
-    var placeholder: String = "未配置"
-    var selectedIndex: Int = 0 { didSet { needsDisplay = true } }
-    var onSelect: ((Int) -> Void)?
+    private let popup = NSPopUpButton(frame: .zero, pullsDown: false)
 
-    private let button = NSButton()
-    private let popup = NSMenu()
-    private var hovered = false { didSet { needsDisplay = true } }
-    private var tracking: NSTrackingArea?
+    var items: [String] = [] { didSet { rebuild() } }
+    var placeholder: String = "未配置" { didSet { rebuild() } }
+    var selectedIndex: Int = 0 { didSet { syncSelection() } }
+    var onSelect: ((Int) -> Void)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         translatesAutoresizingMaskIntoConstraints = false
-        wantsLayer = true
-        layer?.cornerRadius = M3.Shape.extraSmall
-        heightAnchor.constraint(equalToConstant: FangStyle.Metric.fieldHeight).isActive = true
-
-        button.isBordered = false
-        button.title = ""
-        button.target = self
-        button.action = #selector(showMenu)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(button)
+        popup.translatesAutoresizingMaskIntoConstraints = false
+        popup.target = self
+        popup.action = #selector(picked)
+        popup.controlSize = .regular
+        addSubview(popup)
         NSLayoutConstraint.activate([
-            button.leadingAnchor.constraint(equalTo: leadingAnchor),
-            button.trailingAnchor.constraint(equalTo: trailingAnchor),
-            button.topAnchor.constraint(equalTo: topAnchor),
-            button.bottomAnchor.constraint(equalTo: bottomAnchor),
+            popup.leadingAnchor.constraint(equalTo: leadingAnchor),
+            popup.trailingAnchor.constraint(equalTo: trailingAnchor),
+            popup.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
+        heightAnchor.constraint(equalToConstant: 24).isActive = true
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    override var intrinsicContentSize: NSSize {
-        let font = FangStyle.font(M3.Typescale.bodyLarge)
-        let texts = items.isEmpty ? [placeholder] : items
-        let w = texts.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-        return NSSize(width: max(FangStyle.Metric.controlWidth, w + FangStyle.Metric.spacing24 * 2 + FangStyle.Metric.spacing8), height: FangStyle.Metric.fieldHeight)
-    }
+    override var intrinsicContentSize: NSSize { popup.intrinsicContentSize }
 
-    private func rebuildMenu() {
+    /// 重建菜单项：无 items 时显示占位（禁用项）
+    private func rebuild() {
         popup.removeAllItems()
-        for (i, title) in items.enumerated() {
-            let mi = NSMenuItem(title: title, action: #selector(pick(_:)), keyEquivalent: "")
-            mi.target = self
-            mi.tag = i
-            mi.state = (i == selectedIndex) ? .on : .off
-            popup.addItem(mi)
+        if items.isEmpty {
+            popup.addItem(withTitle: placeholder)
+            popup.isEnabled = false
+        } else {
+            popup.isEnabled = true
+            popup.addItems(withTitles: items)
         }
+        syncSelection()
     }
 
-    @objc private func showMenu() {
-        rebuildMenu()
-        popup.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.height + 4), in: self)
-    }
-    @objc private func pick(_ sender: NSMenuItem) {
-        selectedIndex = sender.tag
-        onSelect?(sender.tag)
-        needsDisplay = true
+    private func syncSelection() {
+        guard !items.isEmpty, selectedIndex >= 0, selectedIndex < items.count else { return }
+        popup.selectItem(at: selectedIndex)
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let tracking { removeTrackingArea(tracking) }
-        let a = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow], owner: self)
-        addTrackingArea(a); tracking = a
-    }
-    override func mouseEntered(with event: NSEvent) { hovered = true }
-    override func mouseExited(with event: NSEvent) { hovered = false }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
-                                xRadius: M3.Shape.extraSmall, yRadius: M3.Shape.extraSmall)
-        M3.Color.surfaceContainerHigh.setFill(); path.fill()
-        (hovered ? M3.Color.onSurface : M3.Color.outline).setStroke(); path.lineWidth = 1; path.stroke()
-
-        let text = items.isEmpty ? placeholder : items[min(selectedIndex, max(0, items.count - 1))]
-        let ts = M3.Typescale.bodyLarge
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: FangStyle.font(ts),
-            .foregroundColor: items.isEmpty ? M3.Color.onSurfaceVariant : M3.Color.onSurface,
-        ]
-        let size = (text as NSString).size(withAttributes: attrs)
-        (text as NSString).draw(at: NSPoint(x: FangStyle.Metric.fieldPaddingH, y: (bounds.height - size.height) / 2), withAttributes: attrs)
-        // 尾部下拉箭头
-        let p = NSBezierPath()
-        p.lineWidth = 1.5; p.lineCapStyle = .round
-        let cx = bounds.maxX - FangStyle.Metric.fieldPaddingH, cy = bounds.midY
-        p.move(to: NSPoint(x: cx - 5, y: cy + 2))
-        p.line(to: NSPoint(x: cx, y: cy - 3))
-        p.line(to: NSPoint(x: cx + 5, y: cy + 2))
-        M3.Color.onSurfaceVariant.setStroke(); p.stroke()
+    @objc private func picked() {
+        let idx = popup.indexOfSelectedItem
+        guard idx >= 0, idx < items.count else { return }
+        selectedIndex = idx
+        onSelect?(idx)
     }
 }
 
