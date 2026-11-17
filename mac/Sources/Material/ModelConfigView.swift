@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 模型配置页（SwiftUI 版）：列表 + 编辑 sheet。主题朱红、系统字号、原生控件。
 struct ModelConfigView: View {
+    var autoEditNew: Bool = false
     @State private var profiles: [ModelProfile] = Prefs.modelProfiles
     @State private var selectedID: String? = Prefs.selectedProfileID
     @State private var editing: EditTarget?
@@ -38,6 +39,7 @@ struct ModelConfigView: View {
             .padding(Theme.Metric.sectionGap)
         }
         .background(Theme.surface)
+        .onAppear { if autoEditNew && editing == nil { openNew() } }
         .sheet(item: $editing) { target in
             EditorSheet(target: target, onSave: { profile, key in save(profile, key: key) },
                         onDelete: target.isNew ? nil : { delete(target.id) })
