@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Log.write("polish: 热键触发但没有活动控制器")
                 PolishPanel.shared.showNotice("热键已触发",
                                               detail: "但当前没有活动的输入会话",
-                                              near: NSRect(origin: NSEvent.mouseLocation, size: .zero))
+                                              near: BestInputController.fallbackAnchor())
             }
         }
         Log.write("hotkey cmd+; register=\(ok)")

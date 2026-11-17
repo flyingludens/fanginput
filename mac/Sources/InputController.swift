@@ -229,21 +229,24 @@ final class BestInputController: IMKInputController {
             return
         }
         guard let client else {
-            PolishPanel.shared.showNotice("没有输入焦点", detail: "先点进一个输入框", near: caretRect())
+            PolishPanel.shared.showNotice("小方还没接管这里",
+                                          detail: "在输入框里点一下，切到小方输入法再按一次",
+                                          near: Self.fallbackAnchor())
             return
         }
         guard let captured = Self.currentSentence(in: client) else {
-            PolishPanel.shared.showNotice("读不到上下文",
-                                          detail: "这个应用不允许输入法读取前面的文字",
-                                          near: caretRect())
+            // 光标不在文本里、或应用不提供文本（Chromium 系常见）
+            PolishPanel.shared.showNotice("这里读不到文字",
+                                          detail: "把光标放进一个输入框再按一次",
+                                          near: Self.fallbackAnchor())
             return
         }
         let sentence = captured.text
         Log.write("polish: 读到 \(sentence.count) 字")
         guard sentence.count >= 2 else {
-            PolishPanel.shared.showNotice("没有可润色的内容",
-                                          detail: "光标前是空的，先打几个字",
-                                          near: caretRect())
+            PolishPanel.shared.showNotice("这句还没成句",
+                                          detail: "光标前不足两个字，先打几个字",
+                                          near: Self.fallbackAnchor())
             return
         }
         let anchor = captured.startRect
@@ -303,10 +306,18 @@ final class BestInputController: IMKInputController {
         return (sentence, rect)
     }
 
+    /// 拿不到插入点时的锚点：主屏可见区域顶部居中。
+    /// 不用鼠标位置——提示窗跟着光标跑毫无道理，用户也没法预期它出现在哪。
+    static func fallbackAnchor() -> NSRect {
+        guard let screen = NSScreen.main else { return .zero }
+        let frame = screen.visibleFrame
+        return NSRect(x: frame.midX, y: frame.maxY - Fang.space16 * 4, width: 2, height: Fang.Text.mdLine)
+    }
+
     private static func caretRectFromClient(_ client: IMKTextInput) -> NSRect {
         var rect = NSRect.zero
         client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
-        if rect == .zero { rect = NSRect(origin: NSEvent.mouseLocation, size: .zero) }
+        if rect == .zero { rect = Self.fallbackAnchor() }
         return rect
     }
 
@@ -470,7 +481,7 @@ final class BestInputController: IMKInputController {
         if let client {
             client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
         }
-        if rect == .zero { rect = NSRect(origin: NSEvent.mouseLocation, size: .zero) }
+        if rect == .zero { rect = Self.fallbackAnchor() }
         return rect
     }
 

@@ -27,8 +27,8 @@ final class PolishPanel: NSPanel {
         hidesOnDeactivate = false
         // 不能抢焦点：输入法弹的窗一旦成为 key window，按键就进不来
         isMovable = false
-        // 点穿：面板只是提示，不该挡住下面的编辑区；也没有按钮可点
-        ignoresMouseEvents = true
+        // 可点关闭：Esc 要到输入法持有焦点时才收得到，面板自身必须能被点掉
+        ignoresMouseEvents = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
 
         let card = NSView()
@@ -94,6 +94,11 @@ final class PolishPanel: NSPanel {
         layoutCard(above: caret)
         orderFrontRegardless()
         scheduleAutoHide()
+    }
+
+    /// 点面板任意位置即关闭
+    override func mouseDown(with event: NSEvent) {
+        hidePanel()
     }
 
     func hidePanel() {
