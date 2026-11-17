@@ -41,21 +41,26 @@ struct SettingsView: View {
                 }
 
                 sectionBlock("模型") {
-                    GroupCard {
-                        HStack(spacing: Theme.Metric.rowPaddingH) {
-                            Text("当前模型").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
-                            SelectTrigger(label: currentModelLabel, open: modelMenuOpen) {
-                                modelMenuOpen.toggle()
+                    HStack(spacing: Theme.Metric.rowPaddingH) {
+                        // 当前模型卡片（缩短，给右侧按钮让位）
+                        GroupCard {
+                            HStack(spacing: Theme.Metric.rowPaddingH) {
+                                Text("当前模型").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
+                                Spacer(minLength: 8)
+                                SelectTrigger(label: currentModelLabel, open: modelMenuOpen) {
+                                    modelMenuOpen.toggle()
+                                }
+                                .frame(width: Theme.Metric.dropdownWidth)
+                                .anchorPreference(key: SelectAnchorKey.self, value: .bounds) { $0 }
                             }
-                            .frame(width: Theme.Metric.dropdownWidth)
-                            .anchorPreference(key: SelectAnchorKey.self, value: .bounds) { $0 }
-                            Spacer(minLength: 8)
-                            MiniButton(title: "配置模型") { ModelConfigWindow.shared.present() }
-                                .fixedSize()
+                            .padding(.horizontal, Theme.Metric.rowPaddingH)
+                            .padding(.vertical, Theme.Metric.rowPaddingV)
+                            .frame(minHeight: Theme.Metric.rowHeight)
                         }
-                        .padding(.horizontal, Theme.Metric.rowPaddingH)
-                        .padding(.vertical, Theme.Metric.rowPaddingV)
-                        .frame(minHeight: Theme.Metric.rowHeight)
+                        .frame(maxWidth: .infinity)
+                        // 配置模型：卡外的同级按钮，贴右
+                        MiniButton(title: "配置模型") { ModelConfigWindow.shared.present() }
+                            .fixedSize()
                     }
                 }
 
@@ -370,11 +375,11 @@ struct MiniButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.accent)
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.onSurface)
                 .fixedSize()
-                .padding(.horizontal, 10)
-                .frame(height: 26)
+                .padding(.horizontal, 14)
+                .frame(height: Theme.Metric.controlHeight)
                 .background(Theme.surfaceContainerHigh)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
