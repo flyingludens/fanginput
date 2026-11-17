@@ -363,15 +363,13 @@ final class BestInputController: IMKInputController {
         return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
     }
 
-    /// 取光标在屏幕上的矩形；attributes 取不到时用 firstRect 兜底（末尾常常取不到）。
+    /// 取光标在屏幕上的矩形：优先用 firstRect(forCharacterRange:)（真实插入点），
+    /// attributes(forCharacterIndex:0) 对某些宿主返回首行而不是光标处，只能兜底。
     static func caretAnchor(in client: IMKTextInput, at location: Int) -> NSRect {
-        var rect = caretRectFromClient(client)
-        if rect == .zero {
-            var actual = NSRange()
-            let fr = client.firstRect(forCharacterRange: NSRange(location: location, length: 0), actualRange: &actual)
-            if fr != .zero { rect = fr }
-        }
-        return rect
+        var actual = NSRange()
+        let fr = client.firstRect(forCharacterRange: NSRange(location: location, length: 0), actualRange: &actual)
+        if fr != .zero { return fr }
+        return caretRectFromClient(client)
     }
 
     /// 光标之后的一小段文字，只用于展示（续写时半透明显示下文）

@@ -1,51 +1,81 @@
 import Cocoa
 import QuartzCore
 
-/// 润色 / 续写建议小窗：tooltip 形态——紧凑圆角气泡 + 指向文字的箭头 + 阴影，
-/// 进场淡入、上浮、微缩放，退场淡出。润色与续写共用。
+/// 润色 / 续写建议 tooltip：气泡与箭头一次性绘制成一个整体（无接缝），
+/// M3 emphasized 动效进场/退场，箭头始终指向触发处（续写=光标位）。
 final class PolishPanel: NSPanel {
     static let shared = PolishPanel()
 
     private let titleLabel = NSTextField(labelWithString: "润色")
     private let bodyLabel = NSTextField(wrappingLabelWithString: "")
     private let hintLabel = NSTextField(labelWithString: "Tab 采纳    Esc 忽略")
-    private let card = ClickCard()
-    private let tail = TailView()
-    private let container = NSView()
+    private let card = BubbleCard()
     private(set) var suggestion: PolishSuggestion?
     private var autoHideTask: DispatchWorkItem?
     private var isHiding = false
-    private var tailDownConstraints: [NSLayoutConstraint] = []
-    private var tailUpConstraints: [NSLayoutConstraint] = []
+    private var stackTop: NSLayoutConstraint!
+    private var stackBottom: NSLayoutConstraint!
 
-    /// 卡片容器：把子视图（NSTextField label）的点击也收上来。
-    private final class ClickCard: NSView {
+    private let pad = FangStyle.Metric.spacing12
+    private let arrowW: CGFloat = 16
+    private let arrowH: CGFloat = 8
+    /// 箭头中心距气泡左缘的距离（定位窗口 x 时用，使箭头对准光标）
+    private let arrowCenterX: CGFloat = 28
+
+    /// 气泡卡片：自绘「圆角矩形 + 箭头」为一个整体轮廓。
+    private final class BubbleCard: NSView {
+        var arrowDown = true { didSet { needsDisplay = true } }
+        var arrowW: CGFloat = 16
+        var arrowH: CGFloat = 8
+        var arrowCenterX: CGFloat = 28
         var onClick: (() -> Void)?
+
         override func mouseDown(with event: NSEvent) { onClick?() }
         override func hitTest(_ point: NSPoint) -> NSView? {
-            guard super.hitTest(point) != nil else { return nil }
-            return self
+            // 点击落在气泡/箭头范围内都算点中（用于点掉关闭）
+            return super.hitTest(point) != nil ? self : nil
         }
-    }
 
-    /// tooltip 箭头：向下（气泡在文字上方）或向上（翻到文字下方）
-    private final class TailView: NSView {
-        var pointsUp = false { didSet { needsDisplay = true } }
-        var fill: NSColor = .clear { didSet { needsDisplay = true } }
         override func draw(_ dirtyRect: NSRect) {
-            let p = NSBezierPath()
-            if pointsUp {
-                p.move(to: NSPoint(x: bounds.minX, y: bounds.minY))
-                p.line(to: NSPoint(x: bounds.maxX, y: bounds.minY))
-                p.line(to: NSPoint(x: bounds.midX, y: bounds.maxY))
-            } else {
-                p.move(to: NSPoint(x: bounds.minX, y: bounds.maxY))
-                p.line(to: NSPoint(x: bounds.maxX, y: bounds.maxY))
-                p.line(to: NSPoint(x: bounds.midX, y: bounds.minY))
-            }
-            p.close()
+            let fill = FangStyle.Semantic.surfaceHigh
+            let stroke = M3.Color.outlineVariant
+            // 气泡矩形（把箭头占的那条边让出来）
+            let b: NSRect = arrowDown
+                ? NSRect(x: 0, y: arrowH, width: bounds.width, height: bounds.height - arrowH)
+                : NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - arrowH)
+            let radius = M3.Shape.medium
+            let bubble = NSBezierPath(roundedRect: b, xRadius: radius, yRadius: radius)
+
+            // 1) 气泡底
+            fill.setFill(); bubble.fill()
+
+            // 2) 箭头三角（与气泡同色）
+            let cx = min(max(arrowCenterX, radius + arrowW / 2 + 1), b.maxX - radius - arrowW / 2 - 1)
+            let baseY = arrowDown ? b.minY : b.maxY
+            let apexY: CGFloat = arrowDown ? 0 : bounds.height
+            let tri = NSBezierPath()
+            tri.move(to: NSPoint(x: cx - arrowW / 2, y: baseY))
+            tri.line(to: NSPoint(x: cx + arrowW / 2, y: baseY))
+            tri.line(to: NSPoint(x: cx, y: apexY))
+            tri.close()
+            fill.setFill(); tri.fill()
+
+            // 3) 气泡描边（整圈）
+            stroke.setStroke(); bubble.lineWidth = 1; bubble.stroke()
+
+            // 4) 抹掉箭头根部那一段气泡边线，让内外连成一体
             fill.setFill()
-            p.fill()
+            let ey = arrowDown ? b.minY - 0.75 : b.maxY - 0.25
+            NSRect(x: cx - arrowW / 2 + 0.5, y: ey, width: arrowW - 1, height: 1).fill()
+
+            // 5) 只描箭头两条斜边（接着气泡边线走）
+            stroke.setStroke()
+            let edge = NSBezierPath()
+            edge.lineWidth = 1
+            edge.move(to: NSPoint(x: cx - arrowW / 2, y: baseY))
+            edge.line(to: NSPoint(x: cx, y: apexY))
+            edge.line(to: NSPoint(x: cx + arrowW / 2, y: baseY))
+            edge.stroke()
         }
     }
 
@@ -65,12 +95,11 @@ final class PolishPanel: NSPanel {
 
         card.onClick = { [weak self] in self?.hidePanel() }
         card.wantsLayer = true
-        card.layer?.backgroundColor = FangStyle.Semantic.surfaceHigh.cgColor
-        card.layer?.borderColor = M3.Color.outlineVariant.cgColor
-        card.layer?.borderWidth = M3.Component.outlineWidth
-        card.layer?.cornerRadius = M3.Shape.medium
-        card.layer?.cornerCurve = .continuous
         card.layer?.masksToBounds = false
+        card.translatesAutoresizingMaskIntoConstraints = false
+        card.arrowW = arrowW
+        card.arrowH = arrowH
+        card.arrowCenterX = arrowCenterX
 
         titleLabel.font = FangStyle.fontRaw(M3.Typescale.titleSmall)
         titleLabel.textColor = M3.Color.onSurfaceVariant
@@ -84,56 +113,28 @@ final class PolishPanel: NSPanel {
         hintLabel.font = FangStyle.fontRaw(M3.Typescale.bodyMedium)
         hintLabel.textColor = M3.Color.onSurfaceVariant
 
-        // 气泡内部行距收紧：标题-正文-提示之间用 s4 / s2
         let stack = NSStackView(views: [titleLabel, bodyLabel, hintLabel])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = FangStyle.Metric.spacing4
         stack.setCustomSpacing(FangStyle.Metric.spacing2, after: titleLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
-
-        let pad = FangStyle.Metric.spacing12
-        card.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
+        stackTop = stack.topAnchor.constraint(equalTo: card.topAnchor, constant: pad)
+        stackBottom = stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -(arrowH + pad))
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: pad),
+            stackTop, stackBottom,
             stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: pad),
             stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -pad),
-            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -pad),
         ])
-
-        // 箭头
-        tail.fill = FangStyle.Semantic.surfaceHigh
-        tail.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(card)
-        container.addSubview(tail)
-
-        NSLayoutConstraint.activate([
-            card.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            tail.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 22),
-            tail.widthAnchor.constraint(equalToConstant: 16),
-            tail.heightAnchor.constraint(equalToConstant: 8),
-        ])
-        tailDownConstraints = [
-            card.topAnchor.constraint(equalTo: container.topAnchor),
-            card.bottomAnchor.constraint(equalTo: tail.topAnchor),
-            tail.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-        ]
-        tailUpConstraints = [
-            tail.topAnchor.constraint(equalTo: container.topAnchor),
-            tail.bottomAnchor.constraint(equalTo: card.topAnchor),
-            card.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-        ]
-        NSLayoutConstraint.activate(tailDownConstraints)
-        contentView = container
+        contentView = card
     }
 
-    /// 切换箭头方向（down=true 气泡在上文字在下，箭头朝下）
-    private func setArrowDown(_ down: Bool) {
-        NSLayoutConstraint.deactivate(down ? tailUpConstraints : tailDownConstraints)
-        NSLayoutConstraint.activate(down ? tailDownConstraints : tailUpConstraints)
-        tail.pointsUp = !down
+    /// 箭头朝下（气泡在上）/朝上（气泡在下），并同步标签内边距。
+    private func setArrow(down: Bool) {
+        card.arrowDown = down
+        stackTop.constant = down ? pad : (arrowH + pad)
+        stackBottom.constant = down ? -(arrowH + pad) : -pad
     }
 
     func show(title: String, body: NSAttributedString, hint: String,
@@ -148,21 +149,22 @@ final class PolishPanel: NSPanel {
         }
         isHiding = false
         alphaValue = 0
-        setFrameOrigin(NSPoint(x: target.x, y: target.y - 6))
+        setFrameOrigin(NSPoint(x: target.x, y: target.y - 8))
         orderFrontRegardless()
-        card.layer?.transform = CATransform3DMakeScale(0.96, 0.96, 1)
+        card.layer?.transform = CATransform3DMakeScale(0.92, 0.92, 1)
+        // M3 emphasized-decelerate 进场
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.16
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            ctx.duration = 0.25
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
             animator().alphaValue = 1
             animator().setFrameOrigin(target)
         }
         let scale = CABasicAnimation(keyPath: "transform.scale")
-        scale.fromValue = 0.96
+        scale.fromValue = 0.92
         scale.toValue = 1.0
-        scale.duration = 0.16
-        scale.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        card.layer?.add(scale, forKey: "pop-in")
+        scale.duration = 0.25
+        scale.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
+        card.layer?.add(scale, forKey: "m3-in")
         card.layer?.transform = CATransform3DIdentity
         scheduleAutoHide()
     }
@@ -180,9 +182,10 @@ final class PolishPanel: NSPanel {
         suggestion = nil
         guard isVisible, !isHiding else { if !isVisible { orderOut(nil) }; return }
         isHiding = true
+        // M3 emphasized-accelerate 退场
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.12
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            ctx.duration = 0.15
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0.0, 0.8, 0.15)
             animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             self?.orderOut(nil)
@@ -191,7 +194,7 @@ final class PolishPanel: NSPanel {
         })
     }
 
-    /// 返回目标位置；nil 表示没有可用插入点。
+    /// 返回目标位置；nil 表示没有可用插入点。箭头正对 caret。
     private func layoutCard(above caret: NSRect) -> NSPoint? {
         guard caret != .zero, let content = contentView else { return nil }
         guard let screen = NSScreen.screens.first(where: {
@@ -199,7 +202,6 @@ final class PolishPanel: NSPanel {
         }) ?? NSScreen.main else { return nil }
 
         let vf = screen.visibleFrame
-        content.layoutSubtreeIfNeeded()
         var size = content.fittingSize
         size.width = max(size.width, FangStyle.Metric.controlWidth)
         size.height = max(size.height, FangStyle.Metric.spacing24 * 3)
@@ -207,15 +209,17 @@ final class PolishPanel: NSPanel {
         size.height = min(size.height, vf.height - FangStyle.Metric.spacing16)
         setContentSize(size)
 
-        var x = caret.minX
+        // 先按「箭头朝下、气泡在光标上方」算位置
         var y = caret.maxY + FangStyle.Metric.spacing8
         var below = false
         if y + size.height > vf.maxY {
             y = caret.minY - size.height - FangStyle.Metric.spacing8
             below = true
         }
-        setArrowDown(!below)
+        setArrow(down: !below)
         y = min(max(y, vf.minY + FangStyle.Metric.spacing4), vf.maxY - size.height - FangStyle.Metric.spacing4)
+        // 窗口 x 让箭头中心对准光标：箭头中心在窗口内是 arrowCenterX
+        var x = caret.minX - arrowCenterX
         x = min(max(x, vf.minX + FangStyle.Metric.spacing4), vf.maxX - size.width - FangStyle.Metric.spacing4)
         return NSPoint(x: x, y: y)
     }

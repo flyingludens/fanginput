@@ -1,4 +1,5 @@
 import Cocoa
+import QuartzCore
 
 /// 候选窗。一格多列的网格：一行 columns(=6) 个候选，1–6 选当前行的第几个；
 /// 折叠时一行，展开时 4 行滚动视口。
@@ -17,6 +18,7 @@ final class CandidatePanel: NSPanel {
     private let scrollView = NSScrollView()
     private let stack = NSStackView()
     private var rows: [NSButton] = []
+    private var visToken = 0
     /// 每行几个候选（网格列数）
     var columns = 6
     /// 展开状态：收起时只显示一行，按 [ ] 才展开成多行网格
@@ -191,7 +193,28 @@ final class CandidatePanel: NSPanel {
         // 必须在 setContentSize 之后强制跑一遍 layout，否则 contentSize 还是旧值（首显为 0）。
         backdrop.layoutSubtreeIfNeeded()
         scrollView.hasVerticalScroller = expanded && stack.fittingSize.height > scrollView.contentSize.height
-        orderFrontRegardless()
+
+        // 弹出/收起用 M3 动效；逐键更新内容(已可见)不再重复动画
+        visToken += 1
+        let appearing = !isVisible
+        if appearing {
+            alphaValue = 0
+            contentView?.layer?.transform = CATransform3DMakeScale(0.96, 0.96, 1)
+            orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.18
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
+                animator().alphaValue = 1
+            }
+            let sc = CABasicAnimation(keyPath: "transform.scale")
+            sc.fromValue = 0.96; sc.toValue = 1.0; sc.duration = 0.18
+            sc.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
+            contentView?.layer?.add(sc, forKey: "m3-in")
+            contentView?.layer?.transform = CATransform3DIdentity
+        } else {
+            alphaValue = 1
+            orderFrontRegardless()
+        }
     }
 
     func setHighlight(_ index: Int) {
@@ -217,8 +240,19 @@ final class CandidatePanel: NSPanel {
     }
 
     func hidePanel() {
-        orderOut(nil)
         hintPanel.orderOut(nil)
+        guard isVisible else { return }
+        visToken += 1
+        let token = visToken
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.12
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0.0, 0.8, 0.15)
+            animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            guard let self, self.visToken == token else { return }
+            self.orderOut(nil)
+            self.alphaValue = 1
+        })
     }
 
     private func layout(above caret: NSRect) {
