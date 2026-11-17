@@ -4,11 +4,9 @@ import Cocoa
 ///
 /// 没用 IMKCandidates：它的三种面板都是固定 9 行/5 列网格，做不了「行间切换 + 高亮」。
 final class CandidatePanel: NSPanel {
-    /// 展开后视口显示几行，由页大小决定：一页 6 个就是 1 行，一页 24 个就是 4 行。
-    /// 翻页由 Page Up/Down 负责，面板只负责显示当前页，不代取后面的页。
-    private var visibleRows: CGFloat {
-        CGFloat(max(1, Int(RimeConfig.pageSize()) / RimeConfig.columns))
-    }
+    /// 展开后视口固定 4 行。内容多于 4 行时靠滚动，滚动由 [ ] 移到
+    /// 视口末行后顺带触发（setHighlight 里的 scrollToVisible）。
+    private var visibleRows: CGFloat { CGFloat(RimeConfig.rowsPerPage) }
     /// 提示条：独立的小窗口，浮在候选框上方，不属于候选框内部
     private let hintPanel = NSPanel(contentRect: .zero,
                                     styleMask: [.borderless, .nonactivatingPanel],

@@ -19,6 +19,9 @@ enum AppState {
 final class BestInputController: IMKInputController {
     private let candidatePanel = CandidatePanel()
     private var candidates: [String] = []
+    /// 展开期间收集到的全部候选。展开后按键刷新不重复收集（每按一次键就
+    /// 把引擎翻一遍，太贵）；收起时清空，下次展开重新收集
+    private var expandedCache: [String] = []
     private var highlight = 0
     private var expanded = false
     /// 每页各自记住高亮位置，翻回来时回到原处
@@ -78,8 +81,10 @@ final class BestInputController: IMKInputController {
 
     /// - Parameters:
     ///   - n: 按下的数字，0 记为 10
-    ///   - columns: 一行几个候选。数字只在「当前行」内有效，不跨行；
-    ///     超出一行的数字（7 / 8 / 9 / 0）不参与选词，一律交给引擎打声调
+    ///   - columns: 一行几个候选。数字只在「当前行」内有效，不跨行。
+    ///     1–6 选当前行的词；7 / 8 / 9 / 0 不参与选词，放行给引擎打声调（¹ ² ³ ⁴）。
+    ///     前端拦住 n > columns，所以「按 7 选到屏幕外那个词」不会发生——
+    ///     选词只在本行的 1–6 里，与声调互不影响。
     static func digitAction(for n: Int, candidateCount: Int, expanded: Bool,
                             highlight: Int, columns: Int) -> DigitAction {
         guard candidateCount > 0 else { return .pass }
@@ -153,6 +158,7 @@ final class BestInputController: IMKInputController {
         default:
             // 只有输入新字符才收起并回到第一行；翻页、移动高亮不收起
             expanded = false
+            expandedCache = []
             highlight = 0
             if PolishPanel.shared.isVisible { dismissSuggestion() }
         }
@@ -539,14 +545,40 @@ final class BestInputController: IMKInputController {
         client?.setMarkedText(preedit,
                               selectionRange: NSRange(location: (preedit as NSString).length, length: 0),
                               replacementRange: NSRange(location: NSNotFound, length: 0))
-        // 只取当前页。展开后翻页走 Page Up/Down，不是多取几页拼一屏——
-        // 拼一屏会让翻页消失（2026-11-17 的改动把原有设计改没了）
-        candidates = RimeBridge.shared().candidates()
+        // 展开：把引擎里的候选全部取出来，放进一个 4 行的滚动视口；
+        // 折叠：只显示当前页。翻页键不属于这里——展开后的滚动由 [ ] 顺带完成。
+        if expanded {
+            if expandedCache.isEmpty { expandedCache = gatherAllCandidates() }
+            candidates = expandedCache
+        } else {
+            expandedCache = []
+            candidates = RimeBridge.shared().candidates()
+        }
         updatePanel()
         // 按键级明细含用户输入原文，默认关（隐私）；抓现场时 BESTINPUT_DEBUG=1
         if Log.verbose {
             Log.write("query: preedit=\(preedit) n=\(candidates.count) top=\(candidates.prefix(5))")
         }
+    }
+
+    /// 展开时把引擎的候选全部取出来。向后逐页翻，翻完回到第一页，
+    /// 引擎的翻页状态不受影响（选中之后还能接着翻）。
+    private func gatherAllCandidates() -> [String] {
+        let first = RimeBridge.shared().candidates()
+        guard !first.isEmpty else { return [] }
+        var all = first
+        var advanced = 0
+        while !RimeBridge.shared().isLastPage() {
+            guard RimeBridge.shared().processKey(Key.pageDown, modifiers: 0) else { break }
+            let next = RimeBridge.shared().candidates()
+            guard !next.isEmpty else { break }
+            all += next
+            advanced += 1
+        }
+        for _ in 0 ..< advanced {
+            RimeBridge.shared().processKey(Key.pageUp, modifiers: 0)
+        }
+        return all
     }
 
     /// 选候选。展开态用的是跨页拼接后的全局序号，折叠态只有当前页，
@@ -576,10 +608,13 @@ final class BestInputController: IMKInputController {
         if !expanded {
             expanded = true
             highlight = 0
+            expandedCache = gatherAllCandidates()
+            candidates = expandedCache
             updatePanel()
             return true
         }
-        // 一次跨一整行；到头就停住——翻页是 Page Up/Down 的事，两个键不兼职
+        // 一次跨一整行。移到视口最后一行后再按 ]，面板自己会顺势向下滚动
+        // （setHighlight 里对高亮行做了 scrollToVisible），不用额外的翻页键。
         let step = delta * max(1, candidatePanel.columns)
         let next = highlight + step
         if next >= 0, next < candidates.count {
@@ -599,7 +634,7 @@ final class BestInputController: IMKInputController {
         let hasMore = !RimeBridge.shared().isLastPage() || candidates.count > candidatePanel.columns
         let hint: String
         if expanded {
-            hint = "[ ] 移动高亮    数字选当前行    Page↑↓ 翻页"
+            hint = "[ ] 切换行    数字选当前行    到第 4 行继续按 ] 滚动"
         } else if hasMore {
             hint = "[ ] 展开全部"
         } else if page > 1 {
