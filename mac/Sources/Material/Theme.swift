@@ -36,6 +36,8 @@ enum Theme {
         static let rowPaddingV: CGFloat = M3.Spacing.s8
         static let cornerRadius: CGFloat = 12
         static let sectionGap: CGFloat = 20
+        /// 设置页内容固定宽度（窗口 440 − 两侧 gutter 20×2）。卡片按此固定，不随展开/滚动条变化。
+        static let settingsContentWidth: CGFloat = 400
 
         // 下拉选择器（全部读 M3 间距/形状令牌，不散落裸值）
         /// 触发控件高：与行内控件对齐

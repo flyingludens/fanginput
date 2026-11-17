@@ -69,7 +69,9 @@ struct SettingsView: View {
                 }
             }
             .padding(Theme.Metric.sectionGap)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollIndicators(.never)
         .background(Theme.surface)
         // 菜单画在滚动层之上、紧贴控件下方（无箭头）
         .overlayPreferenceValue(SelectAnchorKey.self) { anchor in
@@ -258,8 +260,12 @@ struct DictionarySection: View {
     var body: some View {
         GroupCard {
             Button {
-                expanded.toggle()
-                if expanded { reload() }
+                if expanded {
+                    withAnimation(.easeInOut(duration: 0.2)) { expanded = false }
+                } else {
+                    withAnimation(.easeInOut(duration: 0.2)) { expanded = true }
+                    reload()
+                }
             } label: {
                 HStack {
                     Text("词库").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
