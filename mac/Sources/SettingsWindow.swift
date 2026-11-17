@@ -231,6 +231,27 @@ enum Prefs {
         set { UserDefaults.standard.set(newValue, forKey: asciiPunctKey) }
     }
 
+    private static let endpointKey = "polishEndpoint"
+    private static let apiKeyKey = "polishAPIKey"
+    private static let modelKey = "polishModel"
+
+    /// 模型端点（OpenAI 兼容的 /chat/completions）
+    static var polishEndpoint: String {
+        get { UserDefaults.standard.string(forKey: endpointKey) ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: endpointKey) }
+    }
+
+    /// 模型密钥。明文存 UserDefaults——原型阶段够用，正式版该挪到 Keychain
+    static var polishAPIKey: String {
+        get { UserDefaults.standard.string(forKey: apiKeyKey) ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: apiKeyKey) }
+    }
+
+    static var polishModel: String {
+        get { UserDefaults.standard.string(forKey: modelKey) ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: modelKey) }
+    }
+
     private static let polishKey = "polishEnabled"
 
     /// 润色建议：一句结束上屏后，在输入行上方给建议表达
@@ -367,7 +388,7 @@ final class PillButton: NSButton {
 
 /// 设置窗口：把 Rime 里常用的开关摆出来，改完自动重新部署。
 @MainActor
-final class SettingsWindow: NSObject {
+final class SettingsWindow: NSObject, NSTextFieldDelegate {
     static let shared = SettingsWindow()
 
     private var window: NSWindow?
@@ -378,10 +399,12 @@ final class SettingsWindow: NSObject {
             w.makeKeyAndOrderFront(nil)
             return
         }
-        // 宽度取 compact 档（440），高度固定：框的尺寸不随内容变化
-        let height = Fang.frameGutter + Fang.Text.xlLine + Fang.space24
-            + (Fang.space4 + Fang.rowHeight * 2 + Fang.space4) + Fang.space16
-            + Fang.btnHeightSM + Fang.frameGutter
+        // 宽度取 compact 档（440）；高度按内容算，不留大片空白。
+        // 只 build 一次——建两遍会让输入框各挂一份 delegate
+        let content = build()
+        // 视图还没入窗时 fittingSize 不准，先把约束求解一遍
+        content.layoutSubtreeIfNeeded()
+        let height = max(content.fittingSize.height, Fang.space24 * 8)
         let size = NSSize(width: Fang.widthCompact, height: height)
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable],
@@ -390,7 +413,7 @@ final class SettingsWindow: NSObject {
         // fang-style 是深色固定色板：地色纯黑是决定，不跟系统主题走
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = Fang.bg
-        w.contentView = build()
+        w.contentView = content
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
@@ -406,11 +429,23 @@ final class SettingsWindow: NSObject {
                               weight: Fang.Weight.strong, color: Fang.inkPrimary)
 
         // 列表卡片：一项一行
+        let inputTitle = groupTitle("输入")
         let card = cardView(rows: [
             checkRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:)),
                      tooltip: "上屏的句读用 , . 而不是 ，。"),
             checkRow("润色建议", isOn: Prefs.polishEnabled, action: #selector(togglePolish(_:)),
                      tooltip: "按 Command+; 在句首给出这句的建议表达，Tab 采纳、Esc 忽略"),
+        ])
+
+        // 模型：三项配置，失焦即存；下一次按快捷键自动用新配置（后端每次重建）
+        let modelTitle = groupTitle("模型")
+        let modelCard = cardView(rows: [
+            fieldRow("端点", identifier: "endpoint", value: Prefs.polishEndpoint, secure: false,
+                     placeholder: "https://apihub.agnes-ai.com/v1/chat/completions"),
+            fieldRow("密钥", identifier: "apiKey", value: Prefs.polishAPIKey, secure: true,
+                     placeholder: "sk-…"),
+            fieldRow("模型", identifier: "model", value: Prefs.polishModel, secure: false,
+                     placeholder: "agnes-3.0-flash"),
         ])
 
         // 动作行放内容流末尾，右对齐（动作按钮只放标题行行尾或内容流末尾）
@@ -421,11 +456,14 @@ final class SettingsWindow: NSObject {
         actions.alignment = .trailing
         actions.spacing = Fang.space8
 
-        let column = NSStackView(views: [title, card, actions])
+        let column = NSStackView(views: [title, inputTitle, card, modelTitle, modelCard, actions])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = Fang.space16
         column.setCustomSpacing(Fang.space24, after: title)
+        column.setCustomSpacing(Fang.space8, after: inputTitle)
+        column.setCustomSpacing(Fang.space8, after: card)
+        column.setCustomSpacing(Fang.space8, after: modelTitle)
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
@@ -434,9 +472,61 @@ final class SettingsWindow: NSObject {
             column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: Fang.frameGutter),
             column.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -Fang.frameGutter),
             card.widthAnchor.constraint(equalTo: column.widthAnchor),
+            modelCard.widthAnchor.constraint(equalTo: column.widthAnchor),
             actions.trailingAnchor.constraint(equalTo: column.trailingAnchor),
         ])
         return page
+    }
+
+    /// 输入行：左边标签，右边无边界的井（fang-style 的字段：surface 填充、radius sm）
+    private func fieldRow(_ title: String, identifier: String, value: String,
+                          secure: Bool, placeholder: String) -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        let label = NSTextField(labelWithString: title)
+        label.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
+        label.textColor = Fang.inkSecondary
+        label.translatesAutoresizingMaskIntoConstraints = false
+
+        let field: NSTextField = secure ? NSSecureTextField() : NSTextField()
+        field.stringValue = value
+        field.placeholderString = placeholder
+        field.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
+        field.textColor = Fang.inkPrimary
+        field.backgroundColor = Fang.surface
+        field.drawsBackground = true
+        field.isBordered = false
+        field.focusRingType = .none
+        field.identifier = NSUserInterfaceItemIdentifier(identifier)
+        field.delegate = self
+        field.target = self
+        field.action = #selector(fieldEdited(_:))
+        field.wantsLayer = true
+        field.layer?.cornerRadius = Fang.radiusSM
+        field.translatesAutoresizingMaskIntoConstraints = false
+
+        row.addSubview(label)
+        row.addSubview(field)
+        NSLayoutConstraint.activate([
+            row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: Fang.space12),
+            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            label.widthAnchor.constraint(equalToConstant: Fang.space24 * 2),
+            field.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: Fang.space8),
+            field.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -Fang.space12),
+            field.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            field.heightAnchor.constraint(equalToConstant: Fang.rowHeightCompact),
+        ])
+        return row
+    }
+
+    /// 分组标题：卡片外上方的小字
+    private func groupTitle(_ text: String) -> NSTextField {
+        let l = NSTextField(labelWithString: text)
+        l.font = Fang.font(Fang.Text.sm, Fang.Weight.medium)
+        l.textColor = Fang.inkTertiary
+        l.alignment = .left
+        return l
     }
 
     /// 列表卡片：surface 填充 + 发丝描边 + radius md
@@ -599,6 +689,28 @@ final class CheckControl: NSControl {
         } catch {
             statusLabel.stringValue = "导入失败：\(error.localizedDescription)"
         }
+    }
+
+    /// 失焦或回车时落盘
+    func controlTextDidEndEditing(_ obj: Notification) {
+        guard let field = obj.object as? NSTextField else { return }
+        save(field)
+    }
+
+    @objc private func fieldEdited(_ sender: NSTextField) {
+        save(sender)
+    }
+
+    private func save(_ field: NSTextField) {
+        let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch field.identifier?.rawValue {
+        case "endpoint": Prefs.polishEndpoint = value
+        case "apiKey": Prefs.polishAPIKey = value
+        case "model": Prefs.polishModel = value
+        default: break
+        }
+        statusLabel.isHidden = false
+        statusLabel.stringValue = "已保存，下一次按快捷键就用新配置"
     }
 
     @objc private func togglePunct(_ sender: CheckControl) {
