@@ -27,11 +27,18 @@ enum Theme {
         static let candidateNumber = SwiftUI.Font.system(size: 11)
     }
 
-    // 几何
+    // 几何（尺寸读 M3 间距刻度，不写裸值）
     enum Metric {
         static let rowHeight: CGFloat = 32
-        static let rowPaddingH: CGFloat = 12
+        /// 行水平内边距：M3 spacing s16（比原 s12 更宽松）
+        static let rowPaddingH: CGFloat = M3.Spacing.s16
+        /// 行竖直内边距：M3 spacing s8，行高作最小高，内容上下留白
+        static let rowPaddingV: CGFloat = M3.Spacing.s8
         static let cornerRadius: CGFloat = 12
         static let sectionGap: CGFloat = 20
+        /// 下拉控件高（与行内控件对齐）
+        static let controlHeight: CGFloat = 30
+        /// 下拉控件最小宽
+        static let dropdownWidth: CGFloat = 180
     }
 }
