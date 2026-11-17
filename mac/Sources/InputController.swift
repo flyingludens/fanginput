@@ -363,13 +363,28 @@ final class BestInputController: IMKInputController {
         return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
     }
 
-    /// 取光标在屏幕上的矩形：优先用 firstRect(forCharacterRange:)（真实插入点），
-    /// attributes(forCharacterIndex:0) 对某些宿主返回首行而不是光标处，只能兜底。
+    /// 取光标在屏幕上的矩形。末尾时零长度 firstRect 常返回 (0,0)（导致气泡跑到屏幕左上角），
+    /// 所以优先取「光标前一个字符」的矩形（末尾也有效），再退回零长度 firstRect、attributes。
+    /// 全程做有效性校验：原点 (0,0)、高度<=0、不在任何屏幕上的都视为无效。
     static func caretAnchor(in client: IMKTextInput, at location: Int) -> NSRect {
+        func plausible(_ r: NSRect) -> Bool {
+            guard r.height > 0 else { return false }
+            guard !(r.origin == .zero) else { return false }
+            return NSScreen.screens.contains { $0.frame.intersects(r) }
+        }
+        if location > 0 {
+            var actual = NSRange()
+            let r = client.firstRect(forCharacterRange: NSRange(location: location - 1, length: 1), actualRange: &actual)
+            if plausible(r) {
+                // 末字符矩形的右缘 + 同高 = 光标处
+                return NSRect(x: r.maxX + 1, y: r.minY, width: 2, height: r.height)
+            }
+        }
         var actual = NSRange()
         let fr = client.firstRect(forCharacterRange: NSRange(location: location, length: 0), actualRange: &actual)
-        if fr != .zero { return fr }
-        return caretRectFromClient(client)
+        if plausible(fr) { return fr }
+        let a = caretRectFromClient(client)
+        return plausible(a) ? a : .zero
     }
 
     /// 光标之后的一小段文字，只用于展示（续写时半透明显示下文）
