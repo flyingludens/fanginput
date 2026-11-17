@@ -126,6 +126,17 @@ enum Fang {
         return s
     }
 
+    // MARK: - 分隔线
+
+    /// 内部分隔线：1 点高、读 ink-hair 档。不用 NSBox.separator——它取系统色，
+    /// 换主题会变，且不在色板里。
+    static func hairline() -> NSView {
+        let v = NSView()
+        v.wantsLayer = true
+        v.layer?.backgroundColor = inkHair.cgColor
+        return v
+    }
+
     // MARK: - 字体（全应用只在这里造字体）
 
     static func font(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {

@@ -146,6 +146,23 @@ if let i = CommandLine.arguments.firstIndex(of: "--page-test") {
     _exit(0)
 }
 
+if CommandLine.arguments.contains("--preview-panel") {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let words = ["是", "时", "十", "事", "拾", "使", "市", "式", "视", "饰", "史", "诗",
+                 "世", "实", "师", "食", "试", "适", "示", "始", "识", "士", "势", "失"]
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            let panel = CandidatePanel()
+            panel.show(items: words.enumerated().map { (index: $0.offset, word: $0.element) },
+                       hint: "[ ] 切换行    数字选当前行前 6 个",
+                       near: NSRect(x: 300, y: 500, width: 2, height: 20),
+                       expanded: true, hasMore: true)
+        }
+    }
+    app.run()
+}
+
 if CommandLine.arguments.contains("--option-test") {
     setvbuf(stdout, nil, _IONBF, 0)   // 崩了也要看到崩之前打到哪一步
     RimeBridge.shared().setup()

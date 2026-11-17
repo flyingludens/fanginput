@@ -447,11 +447,11 @@ final class SettingsWindow: NSObject {
         stack.translatesAutoresizingMaskIntoConstraints = false
         for (i, row) in rows.enumerated() {
             if i > 0 {
-                let line = NSBox()
-                line.boxType = .separator
+                let line = Fang.hairline()
                 line.translatesAutoresizingMaskIntoConstraints = false
                 stack.addArrangedSubview(line)
                 line.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+                line.heightAnchor.constraint(equalToConstant: 1).isActive = true
             }
             stack.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true

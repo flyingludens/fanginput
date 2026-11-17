@@ -13,7 +13,7 @@ final class CandidatePanel: NSPanel {
                                     styleMask: [.borderless, .nonactivatingPanel],
                                     backing: .buffered, defer: false)
     private let hintLabel = NSTextField(labelWithString: "")
-    private let effect = NSVisualEffectView()
+    private let backdrop = NSView()
     private let scrollView = NSScrollView()
     private let stack = NSStackView()
     private var rows: [NSButton] = []
@@ -41,16 +41,17 @@ final class CandidatePanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         isMovable = false
 
-        effect.material = .hudWindow
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.wantsLayer = true
-        effect.layer?.cornerRadius = 7
-        effect.layer?.masksToBounds = true
+        backdrop.wantsLayer = true
+        backdrop.layer?.backgroundColor = Fang.surfaceHigh.cgColor
+        backdrop.layer?.borderColor = Fang.inkEdge.cgColor
+        backdrop.layer?.borderWidth = 1
+        backdrop.layer?.cornerRadius = Fang.radiusMD
+        backdrop.layer?.cornerCurve = .continuous
+        backdrop.layer?.masksToBounds = true
 
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 4
+        stack.spacing = Fang.space4
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
         // 展开后内容可能超过一屏：用滚动视图兜住，视口固定 4 行高
         scrollView.drawsBackground = false
@@ -63,13 +64,13 @@ final class CandidatePanel: NSPanel {
         scrollView.verticalScrollElasticity = .automatic
         scrollView.documentView = stack
         scrollView.translatesAutoresizingMaskIntoConstraints = false
-        effect.addSubview(scrollView)
-        let pad: CGFloat = 6
+        backdrop.addSubview(scrollView)
+        let pad = Fang.space8
         NSLayoutConstraint.activate([
-            scrollView.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: pad),
-            scrollView.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -pad),
-            scrollView.topAnchor.constraint(equalTo: effect.topAnchor, constant: pad),
-            scrollView.bottomAnchor.constraint(equalTo: effect.bottomAnchor, constant: -pad),
+            scrollView.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor, constant: pad),
+            scrollView.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor, constant: -pad),
+            scrollView.topAnchor.constraint(equalTo: backdrop.topAnchor, constant: pad),
+            scrollView.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor, constant: -pad),
         ])
         stack.translatesAutoresizingMaskIntoConstraints = false
         let clip = scrollView.contentView
@@ -78,7 +79,7 @@ final class CandidatePanel: NSPanel {
             stack.topAnchor.constraint(equalTo: clip.topAnchor),
             stack.widthAnchor.constraint(equalTo: clip.widthAnchor),
         ])
-        contentView = effect
+        contentView = backdrop
 
         hintPanel.level = .popUpMenu
         hintPanel.isOpaque = false
@@ -87,8 +88,8 @@ final class CandidatePanel: NSPanel {
         hintPanel.hidesOnDeactivate = false
         hintPanel.ignoresMouseEvents = true
         hintPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        hintLabel.font = .systemFont(ofSize: 10)
-        hintLabel.textColor = .secondaryLabelColor
+        hintLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
+        hintLabel.textColor = Fang.inkTertiary
         hintPanel.contentView = hintLabel
     }
 
@@ -104,13 +105,13 @@ final class CandidatePanel: NSPanel {
 
         // 收起画一行；展开画全部候选，超出视口靠滚动
         let limit = expanded ? items.count : min(columns, items.count)
-        let font = NSFont.systemFont(ofSize: 17)
+        let font = Fang.font(Fang.Text.lg, Fang.Weight.normal)
 
         // 等宽列：先量出每一列里最宽的「序号 + 词」，整列按它定宽，上下行才对得齐
         var columnWidths = [CGFloat](repeating: 0, count: columns)
         for n in 0 ..< limit {
             let column = n % columns
-            let smallFont = NSFont.systemFont(ofSize: 10)
+            let smallFont = Fang.font(Fang.Text.sm, Fang.Weight.normal)
             let numberPart = "\(column + 1) "
             let w = (numberPart as NSString).size(withAttributes: [.font: smallFont]).width
                 + (items[n].word as NSString).size(withAttributes: [.font: font]).width + 16
@@ -133,13 +134,12 @@ final class CandidatePanel: NSPanel {
                 row.bezelStyle = .inline
                 row.alignment = expanded ? .left : .center
                 row.font = font
-                row.contentTintColor = .labelColor
                 row.wantsLayer = true
-                row.layer?.cornerRadius = 4
+                row.layer?.cornerRadius = Fang.radiusXS
                 row.translatesAutoresizingMaskIntoConstraints = false
                 row.widthAnchor.constraint(equalToConstant: columnWidths[column]).isActive = true
                 // 高度给够，高亮块的上下留白才一致
-                row.heightAnchor.constraint(equalToConstant: 26).isActive = true
+                row.heightAnchor.constraint(equalToConstant: Fang.rowHeightCompact).isActive = true
                 row.attributedTitle = Self.rowTitle(number: n + 1, word: item.word,
                                                     highlighted: false)
                 line.addArrangedSubview(row)
@@ -149,8 +149,7 @@ final class CandidatePanel: NSPanel {
             stack.addArrangedSubview(line)
             start = end
             if start < limit {
-                let divider = NSBox()
-                divider.boxType = .separator
+                let divider = Fang.hairline()
                 divider.translatesAutoresizingMaskIntoConstraints = false
                 divider.heightAnchor.constraint(equalToConstant: 1).isActive = true
                 divider.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
@@ -161,8 +160,8 @@ final class CandidatePanel: NSPanel {
         // 省略号放在最后一行的末尾（最右），表示还有更多
         if hasMore, !expanded, let lastLine = stack.arrangedSubviews.last as? NSStackView {
             let ellipsis = NSTextField(labelWithString: "…")
-            ellipsis.font = .systemFont(ofSize: 15)
-            ellipsis.textColor = .secondaryLabelColor
+            ellipsis.font = Fang.font(Fang.Text.lg, Fang.Weight.normal)
+            ellipsis.textColor = Fang.inkTertiary
             ellipsis.translatesAutoresizingMaskIntoConstraints = false
             lastLine.addArrangedSubview(ellipsis)
         }
@@ -179,9 +178,7 @@ final class CandidatePanel: NSPanel {
         highlighted = min(max(index, 0), rows.count - 1)
         for (i, row) in rows.enumerated() {
             let isOn = i == highlighted
-            row.layer?.backgroundColor = isOn
-                ? NSColor.controlAccentColor.withAlphaComponent(0.85).cgColor
-                : NSColor.clear.cgColor
+            row.layer?.backgroundColor = isOn ? Fang.accent.cgColor : NSColor.clear.cgColor
             let number = (i % max(1, columns)) + 1
             let word = i < rowTexts.count ? rowTexts[i] : ""
             row.attributedTitle = Self.rowTitle(number: number, word: word, highlighted: isOn)
@@ -206,11 +203,11 @@ final class CandidatePanel: NSPanel {
 
     private func layout(above caret: NSRect) {
         let size = stack.fittingSize
-        let rowHeight: CGFloat = 26 + 4        // 行高 + 行距
+        let rowHeight = Fang.rowHeightCompact + Fang.space4   // 行高 + 行距
         let rowsShown: CGFloat = expanded ? visibleRows : 1
         let maxHeight = rowHeight * rowsShown + 12
         let height = expanded ? min(size.height, maxHeight) : size.height
-        let inset: CGFloat = 12          // contentInsets 左右/上下各 6
+        let inset = Fang.space16         // 左右/上下各 8
         let padded = NSSize(width: size.width + inset, height: height + inset)
         setContentSize(padded)
 
@@ -244,14 +241,14 @@ final class CandidatePanel: NSPanel {
     /// 序号用小号灰字，候选正文用大号字；高亮时两者都转白
     private static func rowTitle(number: Int, word: String, highlighted: Bool) -> NSAttributedString {
         let result = NSMutableAttributedString()
-        let numberColor: NSColor = highlighted ? .white : .secondaryLabelColor
-        let wordColor: NSColor = highlighted ? .white : .labelColor
+        let numberColor = highlighted ? Fang.onAccent : Fang.inkTertiary
+        let wordColor = highlighted ? Fang.onAccent : Fang.inkPrimary
         result.append(NSAttributedString(string: "\(number)  ", attributes: [
-            .font: NSFont.systemFont(ofSize: 10),
+            .font: Fang.font(Fang.Text.sm, Fang.Weight.normal),
             .foregroundColor: numberColor,
         ]))
         result.append(NSAttributedString(string: word, attributes: [
-            .font: NSFont.systemFont(ofSize: 17),
+            .font: Fang.font(Fang.Text.lg, Fang.Weight.normal),
             .foregroundColor: wordColor,
         ]))
         return result
