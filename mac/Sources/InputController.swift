@@ -3,6 +3,9 @@ import InputMethodKit
 
 enum AppState {
     static var server: IMKServer?
+    /// 当前激活的输入控制器。全局热键要在任意应用里触发，只能从这里拿。
+    static weak var activeController: BestInputController?
+    static let hotKey = HotKey()
 }
 
 /// IMKit 胶水层。
@@ -204,19 +207,46 @@ final class BestInputController: IMKInputController {
 
     // MARK: - 润色建议
 
-    /// 攒句；一句结束才问一次后端，避免每敲一个字都发请求。
+    /// 只记句子，不在句末自动弹窗——弹窗由 Cmd+; 触发（见 requestPolish）。
     private func feedPolish(_ text: String) {
+        _ = sentenceBuffer.append(text)
+    }
+
+    /// Cmd+; 的动作：对「当前这句」要一次建议，窗开在句首。
+    func requestPolish() {
         guard Prefs.polishEnabled else { return }
-        guard let sentence = sentenceBuffer.append(text) else { return }
+        let sentence = sentenceBuffer.latest
+        guard sentence.count >= 2 else { return }
+
+        // 位置在异步返回前算好：等回来时光标可能已经挪了
+        let anchor = sentenceStartRect(sentence)
+
         polishGeneration += 1
         let generation = polishGeneration
         PolishService.preferred.polish(sentence) { [weak self] suggestion in
             DispatchQueue.main.async {
                 guard let self, let suggestion, generation == self.polishGeneration else { return }
                 self.pendingSuggestion = suggestion
-                self.polishPanel.show(suggestion, near: self.caretRect())
+                self.polishPanel.show(suggestion, near: anchor)
             }
         }
+    }
+
+    /// 这句话的句首矩形：拿光标位置往回推句子宽度。
+    /// 句子跨越换行时宽度推不准，交给面板做屏幕边界收敛。
+    private func sentenceStartRect(_ text: String) -> NSRect {
+        let caret = caretRect()
+        guard let client else { return caret }
+        let length = (text as NSString).length
+        guard length > 0 else { return caret }
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound, selection.location >= length else { return caret }
+        let range = NSRange(location: selection.location - length, length: length)
+        guard let attributed = client.attributedSubstring(from: range), attributed.length > 0 else {
+            return caret
+        }
+        let width = attributed.size().width
+        return NSRect(x: caret.minX - width, y: caret.minY, width: 2, height: caret.height)
     }
 
     /// 采纳：把原句替换成建议。替换前把范围里的内容读回来比对——
@@ -433,6 +463,7 @@ final class BestInputController: IMKInputController {
 
     override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
+        AppState.activeController = self
         RimeBridge.shared().clearComposition()
         refresh()
     }

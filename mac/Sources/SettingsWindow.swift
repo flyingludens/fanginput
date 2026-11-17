@@ -410,7 +410,7 @@ final class SettingsWindow: NSObject {
             checkRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:)),
                      tooltip: "上屏的句读用 , . 而不是 ，。"),
             checkRow("润色建议", isOn: Prefs.polishEnabled, action: #selector(togglePolish(_:)),
-                     tooltip: "一句打完在输入行上方给出建议表达，Tab 采纳、Esc 忽略"),
+                     tooltip: "按 Command+; 在句首给出这句的建议表达，Tab 采纳、Esc 忽略"),
         ])
 
         // 动作行放内容流末尾，右对齐（动作按钮只放标题行行尾或内容流末尾）

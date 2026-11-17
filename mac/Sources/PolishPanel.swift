@@ -32,14 +32,14 @@ final class PolishPanel: NSPanel {
         card.layer?.cornerRadius = Fang.radiusMD
         card.layer?.cornerCurve = .continuous
 
-        titleLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.medium)
+        titleLabel.font = Fang.font(Fang.Text.md, Fang.Weight.medium)
         titleLabel.textColor = Fang.inkTertiary
 
-        bodyLabel.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
+        bodyLabel.font = Fang.font(Fang.Text.lg, Fang.Weight.normal)
         bodyLabel.textColor = Fang.inkPrimary
-        bodyLabel.preferredMaxLayoutWidth = Fang.widthNarrow - Fang.space24
+        bodyLabel.preferredMaxLayoutWidth = Fang.widthMedium - Fang.space24 * 2
 
-        hintLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
+        hintLabel.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
         hintLabel.textColor = Fang.inkTertiary
 
         let stack = NSStackView(views: [titleLabel, bodyLabel, hintLabel])
@@ -50,10 +50,10 @@ final class PolishPanel: NSPanel {
         stack.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: Fang.space12),
-            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: Fang.space12),
-            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -Fang.space12),
-            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -Fang.space12),
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: Fang.space16),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: Fang.space16),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -Fang.space16),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -Fang.space16),
         ])
         contentView = card
     }
@@ -73,7 +73,9 @@ final class PolishPanel: NSPanel {
 
     private func layoutCard(above caret: NSRect) {
         guard let content = contentView else { return }
-        let size = content.fittingSize
+        var size = content.fittingSize
+        size.width = max(size.width, Fang.widthCompact)
+        size.height = max(size.height, Fang.space24 * 3)
         setContentSize(size)
 
         let screen = NSScreen.screens.first(where: {

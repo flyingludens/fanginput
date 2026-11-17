@@ -26,8 +26,13 @@ final class SentenceBuffer {
     private static let enders: Set<Character> = ["。", "！", "？", "；", "\n", ".", "!", "?"]
 
     private var current = ""
+    /// 最近一句已经结束的文本：快捷键按下去时若还没开始新的一句，就用它
+    private(set) var lastFinished = ""
 
     var sentence: String { current }
+
+    /// 快捷键取哪一句：正在打的优先，否则用刚打完的那句
+    var latest: String { current.isEmpty ? lastFinished : current }
 
     /// 追加一段上屏文本；返回刚刚结束的那一句
     func append(_ text: String) -> String? {
@@ -40,10 +45,14 @@ final class SentenceBuffer {
         }
         let finished = current
         current = ""
+        lastFinished = finished
         return finished
     }
 
-    func clear() { current = "" }
+    func clear() {
+        current = ""
+        lastFinished = ""
+    }
 }
 
 // MARK: - 本地规则后端

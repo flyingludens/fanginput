@@ -1,3 +1,4 @@
+import Carbon
 import Cocoa
 import InputMethodKit
 
@@ -22,6 +23,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.write(String(format: "librime setup %.0f ms ready=%@",
                          Date().timeIntervalSince(t0) * 1000,
                          RimeBridge.shared().isReady() ? "yes" : "no"))
+
+        // Cmd+; 触发润色。含 Command 的键到不了 IMK，只能向系统注册热键。
+        let ok = AppState.hotKey.register(keyCode: UInt32(kVK_ANSI_Semicolon),
+                                          modifiers: UInt32(cmdKey)) {
+            AppState.activeController?.requestPolish()
+        }
+        Log.write("hotkey cmd+; register=\(ok)")
     }
 }
 
@@ -160,6 +168,21 @@ if let i = CommandLine.arguments.firstIndex(of: "--polish-test") {
     }
     fflush(stdout)
     _exit(0)
+}
+
+if CommandLine.arguments.contains("--preview-polish") {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            let panel = PolishPanel()
+            panel.show(PolishSuggestion(original: "这个这个方案其实吧我觉得挺好的，就是说还要再想想。",
+                                        polished: "这个方案我觉得挺好的，还要再想想。",
+                                        note: "去掉口语填充「其实吧」· 重复了「这个」"),
+                       near: NSRect(x: 420, y: 600, width: 2, height: 20))
+        }
+    }
+    app.run()
 }
 
 if CommandLine.arguments.contains("--preview-panel") {
