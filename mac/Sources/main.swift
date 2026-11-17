@@ -495,7 +495,7 @@ if CommandLine.arguments.contains("--settings") {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
     app.activate(ignoringOtherApps: true)
-    DispatchQueue.main.async { MainActor.assumeIsolated { SettingsWindow.shared.present() } }
+    DispatchQueue.main.async { MainActor.assumeIsolated { SettingsWebView.shared.present() } }
     app.run()
     exit(0)
 }

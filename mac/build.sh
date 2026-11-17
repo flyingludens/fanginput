@@ -20,7 +20,7 @@ clang++ -std=c++17 -O2 -fobjc-arc -target "$TARGET" -c Sources/RimeBridge.mm -o 
 swiftc -O -module-name BestInput \
   -target "$TARGET" \
   -import-objc-header Sources/BestInput-Bridging-Header.h \
-  -framework Cocoa -framework InputMethodKit \
+  -framework Cocoa -framework InputMethodKit -framework WebKit \
   Sources/*.swift Sources/Material/*.swift build/RimeBridge.o \
   "$RIMELIB/librime.dylib" -lc++ \
   -Xlinker -rpath -Xlinker "@executable_path/../Frameworks" \
@@ -35,6 +35,18 @@ LIB_ID=$(otool -D "$RIMELIB/librime.1.dylib" | sed -n 2p)
 if [ -n "$LIB_ID" ] && [ "$LIB_ID" != "@rpath/librime.1.dylib" ]; then
   install_name_tool -id "@rpath/librime.1.dylib" "$APP/Contents/Frameworks/librime.1.dylib"
   install_name_tool -change "$LIB_ID" "@rpath/librime.1.dylib" "$APP/Contents/MacOS/BestInput"
+fi
+
+# 设置页的 Web 资源：官方 @material/web 组件 bundle + 布局/逻辑。
+# 由 fang-material-style 的 tools/build-web-bundle.mjs 生成，构建前必须已存在。
+WEB_SRC="$HOME/Projects/fang-material-style/dist"
+if [ -f "$WEB_SRC/fang-m3.js" ]; then
+  mkdir -p "$APP/Contents/Resources/web"
+  cp "$WEB_SRC/fang-m3.js" "$WEB_SRC/app.js" "$WEB_SRC/m3.css" "$APP/Contents/Resources/web/"
+  cp "$WEB_SRC/index.html" "$APP/Contents/Resources/web/"
+else
+  echo "警告：找不到 $WEB_SRC/fang-m3.js，设置页会打不开。" >&2
+  echo "      先在 fang-material-style 里跑：node tools/build-web-bundle.mjs" >&2
 fi
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"

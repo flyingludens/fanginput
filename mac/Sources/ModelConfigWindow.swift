@@ -12,6 +12,52 @@ final class ModelConfigWindow: NSObject {
 
     func presentEditorForDebug() { present(autoEditNew: true) }
 
+    /// 以 sheet 形式弹出「新建 / 编辑某个模型」，完成后回调（供 Web 设置页刷新列表）。
+    func presentEditor(profile: ModelProfile?, onDone: @escaping () -> Void) {
+        let target: ModelConfigView.EditTarget
+        if let p = profile {
+            target = ModelConfigView.EditTarget(id: p.id, isNew: false, profile: p,
+                                                key: Prefs.apiKey(for: p.id))
+        } else {
+            let preset = ModelProfile(id: UUID().uuidString, name: "",
+                                      endpoint: "https://api.openai.com/v1/chat/completions",
+                                      model: "gpt-4o-mini")
+            target = ModelConfigView.EditTarget(id: preset.id, isNew: true, profile: preset, key: "")
+        }
+        guard let host = NSApp.keyWindow ?? window ?? NSApp.mainWindow else { return }
+        let sheet = NSWindow(contentRect: NSRect(origin: .zero,
+                                                 size: NSSize(width: Theme.Metric.editorContentWidth,
+                                                              height: FangStyle.Metric.editorPanelMinHeight)),
+                             styleMask: [.titled, .fullSizeContentView],
+                             backing: .buffered, defer: false)
+        sheet.titlebarAppearsTransparent = true
+        sheet.titleVisibility = NSWindow.TitleVisibility.hidden
+        sheet.appearance = NSAppearance(named: .darkAqua)
+        sheet.backgroundColor = M3.Color.surface
+        sheet.contentView = NSHostingView(rootView: EditorSheet(
+            target: target,
+            onSave: { p, key in
+                var list = Prefs.modelProfiles
+                if let i = list.firstIndex(where: { $0.id == p.id }) { list[i] = p } else { list.append(p) }
+                Prefs.modelProfiles = list
+                Prefs.setAPIKey(key, for: p.id)
+                if Prefs.selectedProfileID == nil { Prefs.selectedProfileID = p.id }
+                Prefs.setProfileEnabled(p.id, true)
+                onDone()
+            },
+            onDelete: target.isNew ? nil : {
+                var list = Prefs.modelProfiles
+                list.removeAll { $0.id == target.id }
+                Prefs.modelProfiles = list
+                Prefs.setAPIKey("", for: target.id)
+                Prefs.setProfileEnabled(target.id, false)
+                if Prefs.selectedProfileID == target.id { Prefs.selectedProfileID = list.first?.id }
+                onDone()
+            }
+        ))
+        host.beginSheet(sheet)
+    }
+
     private func present(autoEditNew: Bool) {
         if let w = window {
             w.makeKeyAndOrderFront(nil)
