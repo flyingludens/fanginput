@@ -409,9 +409,8 @@ final class PillButton: NSButton {
             layer?.backgroundColor = Fang.accent.cgColor
             applyTitle(Fang.onAccent)
         } else {
-            layer?.backgroundColor = Fang.surface.cgColor
-            layer?.borderColor = Fang.inkEdge.cgColor
-            layer?.borderWidth = 1
+            // 规范：透明底、无描边（“不是描边小胶囊”），hover 走水洗填充
+            layer?.backgroundColor = NSColor.clear.cgColor
             applyTitle(Fang.inkSecondary)
         }
     }
@@ -451,25 +450,17 @@ final class PillButton: NSButton {
     }
 
     override func mouseEntered(with event: NSEvent) {
-        if primary {
-            setBackground(NSColor(srgbRed: 0.68, green: 0.13, blue: 0.14, alpha: 1))
-        } else {
-            setBackground(Fang.hoverFill)
-        }
-        layer?.borderColor = Fang.inkEdge.cgColor
-        layer?.borderWidth = primary ? 0 : 1
+        setBackground(primary ? NSColor(srgbRed: 0.68, green: 0.13, blue: 0.14, alpha: 1) : Fang.hoverFill)
     }
 
     override func mouseExited(with event: NSEvent) {
-        setBackground(primary ? Fang.accent : Fang.surface)
-        layer?.borderColor = Fang.inkEdge.cgColor
-        layer?.borderWidth = primary ? 0 : 1
+        setBackground(primary ? Fang.accent : NSColor.clear)
     }
 
     override func mouseDown(with event: NSEvent) {
         setBackground(primary ? NSColor(srgbRed: 0.60, green: 0.11, blue: 0.12, alpha: 1) : Fang.activeFill)
         super.mouseDown(with: event)
-        setBackground(primary ? Fang.accent : Fang.surface)
+        setBackground(primary ? Fang.accent : NSColor.clear)
     }
 }
 
