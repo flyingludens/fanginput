@@ -7,7 +7,6 @@ final class ModelConfigWindow: NSObject {
     static let shared = ModelConfigWindow()
 
     private var window: NSWindow?
-    private var columnRef: NSStackView?
     private var profileDropdown: FangDropdown!
     private var nameBox: FangField!
     private var endpointBox: FangField!
@@ -26,18 +25,20 @@ final class ModelConfigWindow: NSObject {
         }
         let content = build()
         let width = Fang.modelConfigWindowWidth
+        let scroll = FangUI.scrollView(document: content)
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 400),
                          styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "模型配置"
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = Fang.bg
-        w.contentView = content
-        content.layoutSubtreeIfNeeded()
-        let needed = (columnRef?.fittingSize.height ?? 0) + Fang.frameGutter * 2
-        let height = max(needed, Fang.space24 * 6)
+        w.contentView = scroll
+        scroll.layoutSubtreeIfNeeded()
+        let needed = content.fittingSize.height
+        let screenH = (w.screen ?? NSScreen.main)?.visibleFrame.height ?? 900
+        let height = min(max(needed, Fang.space24 * 6), screenH - 160)
         w.setContentSize(NSSize(width: width, height: height))
-        w.minSize = NSSize(width: width, height: height)
+        w.minSize = NSSize(width: width, height: Fang.space24 * 6)
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
@@ -119,8 +120,8 @@ final class ModelConfigWindow: NSObject {
             fields.widthAnchor.constraint(equalTo: column.widthAnchor),
             actions.widthAnchor.constraint(equalTo: column.widthAnchor),
             statusLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
+            column.bottomAnchor.constraint(equalTo: page.bottomAnchor, constant: -Fang.frameGutter),
         ])
-        columnRef = column
         return page
     }
 

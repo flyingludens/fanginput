@@ -50,6 +50,25 @@ enum FangUI {
         return row
     }
 
+    /// 把页面内容放进竖向滚动视图：内容变多 / 窗口缩小时可滚动，不裁切。
+    static func scrollView(document: NSView) -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = false
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        document.translatesAutoresizingMaskIntoConstraints = false
+        // 先把 document 挂进滚动视图的层级，再加约束——否则锚点没有共同祖先会抛异常
+        scroll.documentView = document
+        NSLayoutConstraint.activate([
+            document.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            document.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+        ])
+        return scroll
+    }
+
     /// 表单行：标签在左、控件靠右，控件固定宽（不撑满整行），行高固定
     static func fieldRow(_ title: String, control: NSView,
                          width: CGFloat = Fang.fieldWidth) -> NSView {

@@ -459,28 +459,28 @@ final class SettingsWindow: NSObject {
 
     private var window: NSWindow?
     private var statusLabel = NSTextField(labelWithString: "")
-    private var columnRef: NSStackView?
 
     func present() {
         if let w = window {
             w.makeKeyAndOrderFront(nil)
             return
         }
+        let width = Fang.settingsWindowWidth
         let content = build()
-        // 先按默认宽建窗、挂上内容，再据列的实测高度定高——首次就把动作行算进去，不会被裁；
-        // 窗口可缩放，内部控件尺寸固定。
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Fang.settingsWindowWidth, height: 400),
+        let scroll = FangUI.scrollView(document: content)
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 400),
                          styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "小方输入法"
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = Fang.bg
-        w.contentView = content
-        content.layoutSubtreeIfNeeded()
-        let needed = (columnRef?.fittingSize.height ?? 0) + Fang.frameGutter * 2
-        let height = max(needed, Fang.space24 * 6)
-        w.setContentSize(NSSize(width: Fang.settingsWindowWidth, height: height))
-        w.minSize = NSSize(width: Fang.settingsWindowWidth, height: height)
+        w.contentView = scroll
+        scroll.layoutSubtreeIfNeeded()
+        let needed = content.fittingSize.height
+        let screenH = (w.screen ?? NSScreen.main)?.visibleFrame.height ?? 900
+        let height = min(max(needed, Fang.space24 * 6), screenH - 160)
+        w.setContentSize(NSSize(width: width, height: height))
+        w.minSize = NSSize(width: width, height: Fang.space24 * 6)
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
@@ -533,8 +533,8 @@ final class SettingsWindow: NSObject {
             modelRows.widthAnchor.constraint(equalTo: column.widthAnchor),
             actions.widthAnchor.constraint(equalTo: column.widthAnchor),
             statusLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
+            column.bottomAnchor.constraint(equalTo: page.bottomAnchor, constant: -Fang.frameGutter),
         ])
-        columnRef = column
         return page
     }
 
