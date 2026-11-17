@@ -456,10 +456,14 @@ final class PillButton: NSButton {
         } else {
             setBackground(Fang.hoverFill)
         }
+        layer?.borderColor = Fang.inkEdge.cgColor
+        layer?.borderWidth = primary ? 0 : 1
     }
 
     override func mouseExited(with event: NSEvent) {
         setBackground(primary ? Fang.accent : Fang.surface)
+        layer?.borderColor = Fang.inkEdge.cgColor
+        layer?.borderWidth = primary ? 0 : 1
     }
 
     override func mouseDown(with event: NSEvent) {

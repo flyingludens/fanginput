@@ -167,7 +167,7 @@ final class ModelConfigWindow: NSObject {
 
         let form = FangUI.groupCard([
             FangUI.fieldRow("提供商", control: editProvider!, width: Fang.fieldWidth),
-            FangUI.fieldRow("端点", control: editEndpoint!, width: Fang.fieldWidth),
+            FangUI.fieldRow("端点", control: editEndpoint!, width: Fang.fieldWidthWide),
             FangUI.fieldRow("密钥", control: editKey!, width: Fang.fieldWidth),
             FangUI.fieldRow("模型", control: editModel!, width: Fang.fieldWidth),
             actions,
@@ -201,7 +201,7 @@ final class ModelConfigWindow: NSObject {
         container.wantsLayer = true
         container.layer?.backgroundColor = Fang.bg.cgColor
         container.translatesAutoresizingMaskIntoConstraints = true
-        container.frame = NSRect(origin: .zero, size: NSSize(width: 400, height: 400))
+        container.frame = NSRect(origin: .zero, size: NSSize(width: 470, height: 400))
         container.autoresizingMask = [.width, .height]
         container.addSubview(column)
         NSLayoutConstraint.activate([
@@ -211,13 +211,13 @@ final class ModelConfigWindow: NSObject {
         ])
 
         panel.contentView = container
-        panel.setContentSize(NSSize(width: 400, height: column.fittingSize.height + Fang.space24 * 2))
+        panel.setContentSize(NSSize(width: 470, height: column.fittingSize.height + Fang.space24 * 2))
         editPanel = panel
 
         // 居中于主窗口
         if let main = window, let screen = main.screen ?? NSScreen.main {
             let vf = screen.visibleFrame
-            panel.setFrameOrigin(NSPoint(x: vf.midX - 200, y: vf.midY - 160))
+            panel.setFrameOrigin(NSPoint(x: vf.midX - 235, y: vf.midY - 160))
         }
         panel.orderFrontRegardless()
     }
