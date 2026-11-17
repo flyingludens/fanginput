@@ -516,7 +516,7 @@ extension M3UI {
         row.addSubview(label)
         row.addSubview(control)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: M3.Metric.fieldHeight),
+            row.heightAnchor.constraint(equalToConstant: M3.Metric.fieldHeight + M3.Metric.spacing8 * 2),
             label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: M3.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             label.widthAnchor.constraint(equalToConstant: M3.Metric.labelColumnWidth),

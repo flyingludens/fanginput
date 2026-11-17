@@ -592,7 +592,7 @@ final class SettingsWindow: NSObject {
         row.addSubview(label)
         row.addSubview(dropdown)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: M3.Metric.fieldHeight),
+            row.heightAnchor.constraint(equalToConstant: M3.Metric.fieldHeight + M3.Metric.spacing8 * 2),
             label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: M3.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -M3.Metric.spacing16),

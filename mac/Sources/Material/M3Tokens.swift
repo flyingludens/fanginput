@@ -85,42 +85,50 @@ enum M3 {
         static let labelSmall = TypeStyle(size: 11, lineHeight: 16, weight: .medium)
     }
 
-    // MARK: - 尺寸（全部取自 @material/web 官方默认值，绝不手调）
+    // MARK: - 尺寸（M3 官方值 + 桌面 compact 密度档）
     //
-    // 数值来源：node_modules/@material/web 各组件的 CSS 变量默认值。
-    // 每个控件高度独立命名——不存在「一个 rowHeight 通吃」的糊概念。
+    // M3 各组件的「默认高度」是触屏档（文本字段/列表 56、按钮 40，目标尺寸 48–56）。
+    // 那是给 Android 触屏的。Google 自己的 Web 桌面界面（Gmail/Drive/Console）用
+    // M3 的 density scale 降档：每档 −4dp，height = 默认 + 4×档位。
+    // 这里是桌面设置界面，取 compact 档：
+    //   文本字段/下拉  56 → 40（密度 −4，官方 compact）
+    //   按钮          40 → 36（密度 −1）
+    //   列表行        56 → 48（密度 −2）
+    // 开关轨道是图形尺寸（M3 规定图标/字形不随密度缩放），保持 52×32，只缩行高。
+    // 触达目标仍 ≥44（macOS 指针），不因密度降到不可点。
 
     enum Metric {
-        /// 按钮容器高：--md-*-button-container-height 默认 40
-        static let buttonHeight: CGFloat = 40
-        /// 文本字段 / 下拉容器高：outlined 上下各 16 + 正文行高 24 = 56
-        static let fieldHeight: CGFloat = 56
-        /// 列表项（单行）：M3 list-item 单行 56
-        static let listItemHeight: CGFloat = 56
-        /// 触达目标最小：M3 指针 44 / 触屏 48，取 48
-        static let touchTarget: CGFloat = 48
+        // ---- 控件高度（compact 密度档）----
 
-        /// 开关轨道：--md-switch-track-width/height 默认 52×32
+        /// 按钮容器高：官方默认 40，桌面密度 −1 → 36
+        static let buttonHeight: CGFloat = 36
+        /// 文本字段 / 下拉容器高：官方默认 56，桌面密度 −4（compact）→ 40
+        static let fieldHeight: CGFloat = 40
+        /// 列表项单行：官方默认 56，密度 −2 → 48
+        static let listItemHeight: CGFloat = 48
+        /// 触达目标最小（macOS 指针 44；密度只缩视觉高，不动点击区）
+        static let touchTarget: CGFloat = 44
+
+        /// 开关轨道：图形尺寸，M3 规定不随密度缩放 → 52×32
         static let switchTrackWidth: CGFloat = 52
         static let switchTrackHeight: CGFloat = 32
-        /// 开关滑块：handle 默认 16，选中 24
         static let switchHandle: CGFloat = 16
         static let switchHandleSelected: CGFloat = 24
         static let switchInset: CGFloat = 4
 
-        /// 文本字段左右内边距：outlined leading/trailing space 默认 16
+        /// 文本字段左右内边距：官方 16（密度不改水平内边距）
         static let fieldPaddingH: CGFloat = 16
-        /// 按钮左右内边距：24
+        /// 按钮左右内边距：官方 24，compact 可略收；保持 24（M3 不因密度改水平间距）
         static let buttonPaddingH: CGFloat = 24
 
-        /// 表单字段标准宽（M3 无强制值，取 M3 表单常用 300，令牌化免得散落）
+        /// 表单字段标准宽（桌面表单常用）
         static let fieldWidth: CGFloat = 300
         /// 表单标签列宽（控件左对齐到其后）
         static let labelColumnWidth: CGFloat = 72
         /// 独立下拉/短字段宽
-        static let controlWidth: CGFloat = 240
+        static let controlWidth: CGFloat = 220
 
-        /// 图标尺寸：M3 leading/trailing icon 默认 24（chevron 占位取此宽）
+        /// 图标尺寸：官方 leading/trailing icon 24（不随密度变）
         static let iconSize: CGFloat = 24
         /// 描边宽：M3 outline 1px，聚焦 2px
         static let outlineWidth: CGFloat = 1
