@@ -53,14 +53,14 @@ struct EditorSheet: View {
             }
 
             HStack(spacing: 8) {
-                Button("拉取模型") { fetchModels() }.disabled(busy)
-                Button("测试连接") { testConnection() }.disabled(busy)
+                M3Button(title: "拉取模型", variant: .outlined, enabled: !busy) { fetchModels() }
+                M3Button(title: "测试连接", variant: .outlined, enabled: !busy) { testConnection() }
                 if let onDelete {
-                    Button("删除", role: .destructive) { onDelete(); dismiss() }
+                    M3Button(title: "删除", variant: .text, destructive: true) { onDelete(); dismiss() }
                 }
                 Spacer()
-                Button("取消") { dismiss() }
-                Button("保存") { save() }.keyboardShortcut(.defaultAction).tint(Theme.accent)
+                M3Button(title: "取消", variant: .text) { dismiss() }
+                M3Button(title: "保存", variant: .filled, isDefault: true) { save() }
             }
         }
         .padding(20)
