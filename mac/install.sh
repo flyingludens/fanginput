@@ -8,7 +8,6 @@ cd "$(dirname "$0")"
 
 DEST="$HOME/Library/Input Methods"
 mkdir -p "$DEST"
-killall BestInput 2>/dev/null || true
 rm -rf "$DEST/BestInput.app"
 cp -R build/BestInput.app "$DEST/"
 xattr -cr "$DEST/BestInput.app"
@@ -26,7 +25,7 @@ fi
 
 BIN="$DEST/BestInput.app/Contents/MacOS/BestInput"
 "$BIN" --register
-# 重装会替换 bundle、杀掉旧进程，系统可能把这个输入源从「当前使用的输入源」
+# 重装会替换 bundle，系统可能把这个输入源从「当前使用的输入源」
 # 列表里摘掉——那时切过去敲字只会出英文。这里重新选中一次。
 "$BIN" --activate
 set +e

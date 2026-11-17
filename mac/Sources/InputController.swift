@@ -357,7 +357,7 @@ final class BestInputController: IMKInputController {
             return nil
         }
         let raw = attributed.string as NSString
-        guard raw.length > 0, raw.length == range.length else { return nil }
+        guard raw.length > 0 else { return nil }
 
         // 从句尾往回找句末标点，切出最后一句
         let enders: Set<unichar> = [0x3002, 0xFF01, 0xFF1F, 0xFF1B, 0x000A, 0x2E, 0x21, 0x3F]
@@ -375,7 +375,12 @@ final class BestInputController: IMKInputController {
 
         // 句首位置 = 光标 x − **这一句**的宽度（不是句子之前所有文字的宽度）。
         // 句子跨行时按单行量出来的宽度会偏大，由面板按屏幕边界收敛。
-        let caret = caretRectFromClient(client)
+        var caret = caretRectFromClient(client)
+        if caret == .zero {
+            var actual = NSRange()
+            let fr = client.firstRect(forCharacterRange: NSRange(location: selection.location, length: 0), actualRange: &actual)
+            if fr != .zero { caret = fr }
+        }
         let sentenceRange = NSRange(location: cut, length: raw.length - cut)
         let sentenceAttr = attributed.attributedSubstring(from: sentenceRange)
         let x = caret.minX - sentenceAttr.size().width
@@ -440,7 +445,7 @@ final class BestInputController: IMKInputController {
             let oldFont = FangStyle.fontRaw(M3.Typescale.bodyMedium)
             // 两行之间要拉开：段后间距给第一行，换行符上的 before 不生效
             let oldStyle = NSMutableParagraphStyle()
-            oldStyle.paragraphSpacing = FangStyle.Metric.spacing12
+            oldStyle.paragraphSpacing = FangStyle.Metric.spacing4
             for step in steps {
                 switch step {
                 case .same(let text):
@@ -451,7 +456,7 @@ final class BestInputController: IMKInputController {
                 case .removed(let text):
                     out.append(NSAttributedString(string: text, attributes: [
                         .font: oldFont,
-                        .foregroundColor: FangStyle.Semantic.danger,
+                        .foregroundColor: M3.Color.onSurfaceVariant,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                         .paragraphStyle: oldStyle,
                     ]))
@@ -470,7 +475,7 @@ final class BestInputController: IMKInputController {
                     break
                 case .inserted(let text):
                     out.append(NSAttributedString(string: text, attributes: [
-                        .font: font, .foregroundColor: FangStyle.Semantic.positive,
+                        .font: font, .foregroundColor: M3.Color.onSurface,
                     ]))
                 }
             }

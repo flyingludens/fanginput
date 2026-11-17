@@ -253,7 +253,7 @@ if CommandLine.arguments.contains("--preview-polish") {
             let steps = BestInputController.diff(old, new)
             let oldFont = FangStyle.fontRaw(M3.Typescale.bodyMedium)
             let oldStyle = NSMutableParagraphStyle()
-            oldStyle.paragraphSpacing = FangStyle.Metric.spacing12
+            oldStyle.paragraphSpacing = FangStyle.Metric.spacing4
             for step in steps {
                 switch step {
                 case .same(let t):
@@ -262,7 +262,7 @@ if CommandLine.arguments.contains("--preview-polish") {
                         .paragraphStyle: oldStyle]))
                 case .removed(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: oldFont, .foregroundColor: FangStyle.Semantic.danger,
+                        .font: oldFont, .foregroundColor: M3.Color.onSurfaceVariant,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                         .paragraphStyle: oldStyle]))
                 case .inserted:
@@ -279,7 +279,7 @@ if CommandLine.arguments.contains("--preview-polish") {
                     break
                 case .inserted(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: font, .foregroundColor: FangStyle.Semantic.positive]))
+                        .font: font, .foregroundColor: M3.Color.onSurface]))
                 }
             }
             let panel = PolishPanel()
