@@ -1,4 +1,5 @@
 import Cocoa
+import SwiftUI
 import UniformTypeIdentifiers
 
 /// Rime 配置的读写口。
@@ -356,7 +357,8 @@ final class SettingsWindow: NSObject {
             w.makeKeyAndOrderFront(nil)
             return
         }
-        let content = build()
+        // 界面层改用 SwiftUI：NSHostingView 承载 SettingsView，AppKit 只做窗口壳
+        let host = NSHostingView(rootView: SettingsView())
         let size = NSSize(width: FangStyle.Metric.settingsWindowInit.width, height: FangStyle.Metric.settingsWindowInit.height)
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .resizable],
@@ -364,12 +366,15 @@ final class SettingsWindow: NSObject {
         w.title = "小方输入法"
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = M3.Color.surface
-        w.contentView = content
+        w.contentView = host
         w.minSize = NSSize(width: FangStyle.Metric.settingsWindowMin.width, height: FangStyle.Metric.settingsWindowMin.height)
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
     }
+
+    /// 供 SwiftUI 调用的导入词库
+    func doImportDict() { importDict() }
 
     private func build() -> NSView {
         let page = NSView()

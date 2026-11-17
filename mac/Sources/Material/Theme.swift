@@ -1,0 +1,37 @@
+import SwiftUI
+
+/// SwiftUI 主题：色值取自 M3Tokens（朱红 #c3272b 种子经官方算法生成），
+/// 字号按 macOS 系统字号（正文 13 / 小字 11），不裸用 M3 触屏字阶。
+enum Theme {
+    // 色（引用 M3 算法输出的色值；SwiftUI Color 从 NSColor 转，保持同源）
+    static let surface = Color(nsColor: M3.Color.surface)
+    static let surfaceContainer = Color(nsColor: M3.Color.surfaceContainer)
+    static let surfaceContainerHigh = Color(nsColor: M3.Color.surfaceContainerHigh)
+    static let surfaceContainerHighest = Color(nsColor: M3.Color.surfaceContainerHighest)
+    static let onSurface = Color(nsColor: M3.Color.onSurface)
+    static let onSurfaceVariant = Color(nsColor: M3.Color.onSurfaceVariant)
+    static let outline = Color(nsColor: M3.Color.outline)
+    static let outlineVariant = Color(nsColor: M3.Color.outlineVariant)
+    /// 主题强调色 = 朱红本体（primaryContainer 是 #c3272b，深色方案里 primary 是浅粉，不用于此）
+    static let accent = Color(nsColor: M3.Color.primaryContainer)
+    static let danger = Color(nsColor: M3.Color.error)
+
+    // 字号（macOS 系统字号体系）
+    enum Font {
+        static let body = SwiftUI.Font.system(size: 13)
+        static let bodyMedium = SwiftUI.Font.system(size: 13, weight: .medium)
+        static let small = SwiftUI.Font.system(size: 11)
+        static let smallStrong = SwiftUI.Font.system(size: 11, weight: .semibold)
+        /// 候选词大字号
+        static let candidate = SwiftUI.Font.system(size: 18)
+        static let candidateNumber = SwiftUI.Font.system(size: 11)
+    }
+
+    // 几何
+    enum Metric {
+        static let rowHeight: CGFloat = 32
+        static let rowPaddingH: CGFloat = 12
+        static let cornerRadius: CGFloat = 12
+        static let sectionGap: CGFloat = 20
+    }
+}
