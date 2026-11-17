@@ -30,7 +30,7 @@ final class FangDropdown: NSControl {
         focusRingType = .none
         wantsLayer = true
         layer?.cornerRadius = Fang.radiusSM
-        layer?.backgroundColor = Fang.surfaceHigh.cgColor
+        layer?.backgroundColor = Fang.surface.cgColor
         setupPanel()
     }
 
@@ -52,7 +52,7 @@ final class FangDropdown: NSControl {
         listBody.layer?.backgroundColor = Fang.surfaceHigh.cgColor
         listBody.layer?.borderColor = Fang.inkEdge.cgColor
         listBody.layer?.borderWidth = 1
-        listBody.layer?.cornerRadius = Fang.radiusSM
+        listBody.layer?.cornerRadius = Fang.radiusMD
         listBody.layer?.cornerCurve = .continuous
 
         listStack.orientation = .vertical
@@ -89,7 +89,7 @@ final class FangDropdown: NSControl {
             .foregroundColor: items.isEmpty ? Fang.inkTertiary : Fang.inkPrimary,
         ]
         let size = (title as NSString).size(withAttributes: attrs)
-        (title as NSString).draw(at: NSPoint(x: Fang.space8, y: (bounds.height - size.height) / 2),
+        (title as NSString).draw(at: NSPoint(x: Fang.space12, y: (bounds.height - size.height) / 2),
                                  withAttributes: attrs)
         // 右侧小箭头（向下）
         let chevron = NSBezierPath()
@@ -163,14 +163,14 @@ final class FangDropdown: NSControl {
             }
             listStack.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: listStack.widthAnchor).isActive = true
-            row.heightAnchor.constraint(equalToConstant: Fang.rowHeightCompact).isActive = true
+            row.heightAnchor.constraint(equalToConstant: Fang.btnHeightLG).isActive = true
         }
     }
 
     private func positionPanel() {
-        let rowH = Fang.rowHeightCompact
+        let rowH = Fang.btnHeightLG
         let maxText = items.map { ($0 as NSString).size(withAttributes: [.font: Fang.font(Fang.Text.md, Fang.Weight.normal)]).width }.max() ?? 0
-        let width = max(Fang.fieldWidth, maxText + Fang.space12 * 2)
+        let width = min(max(Fang.fieldWidth, maxText + Fang.space12 * 2), Fang.fieldWidthWide)
         let height = CGFloat(items.count) * rowH + Fang.space4 * 2 + 2
         listPanel.setContentSize(NSSize(width: width, height: height))
 
@@ -209,7 +209,7 @@ private final class DropdownRow: NSView {
         if selected { Fang.selectedFill.setFill(); bounds.fill() }
         else if hovered { Fang.hoverFill.setFill(); bounds.fill() }
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: Fang.font(Fang.Text.md, Fang.Weight.normal),
+            .font: Fang.font(Fang.Text.md, selected ? Fang.Weight.strong : Fang.Weight.normal),
             .foregroundColor: selected ? Fang.inkPrimary : Fang.inkSecondary,
         ]
         let size = (title as NSString).size(withAttributes: attrs)

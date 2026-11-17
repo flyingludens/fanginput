@@ -1,5 +1,4 @@
 import Cocoa
-import Security
 import UniformTypeIdentifiers
 
 /// Rime 配置的读写口。
@@ -255,47 +254,7 @@ enum RimeConfig {
     }
 }
 
-/// 模型密钥存 Keychain，不再明文写 UserDefaults（任何能读容器 plist 的进程都能拿到）。
-private enum Keychain {
-    static let service = "com.yg.inputmethod.BestInput.polish"
-
-    static func get(_ account: String) -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data,
-              let s = String(data: data, encoding: .utf8) else { return nil }
-        return s
-    }
-
-    static func set(_ value: String, account: String) {
-        let base: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-        ]
-        if value.isEmpty {
-            SecItemDelete(base as CFDictionary)
-            return
-        }
-        let data = Data(value.utf8)
-        if SecItemCopyMatching(base as CFDictionary, nil) == errSecSuccess {
-            SecItemUpdate(base as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        } else {
-            var add = base
-            add[kSecValueData as String] = data
-            SecItemAdd(add as CFDictionary, nil)
-        }
-    }
-}
-
-/// 一套模型配置。密钥不进这里——单独存 Keychain（按 id），主页不回显。
+/// 一套模型配置。密钥单独存本地偏好（modelAPIKeys，按 id），主页不回显。
 struct ModelProfile: Codable, Equatable, Identifiable {
     var id: String
     var name: String
@@ -351,15 +310,22 @@ enum Prefs {
         return list.first
     }
 
-    static func apiKey(for id: String) -> String { Keychain.get("profile.\(id)") ?? "" }
-    static func setAPIKey(_ value: String, for id: String) { Keychain.set(value, account: "profile.\(id)") }
+    private static let apiKeysKey = "modelAPIKeys"
+    static func apiKey(for id: String) -> String {
+        (UserDefaults.standard.dictionary(forKey: apiKeysKey) as? [String: String])?[id] ?? ""
+    }
+    static func setAPIKey(_ value: String, for id: String) {
+        var dict = (UserDefaults.standard.dictionary(forKey: apiKeysKey) as? [String: String]) ?? [:]
+        if value.isEmpty { dict.removeValue(forKey: id) } else { dict[id] = value }
+        UserDefaults.standard.set(dict, forKey: apiKeysKey)
+    }
 
-    /// 旧的单配置（endpoint/key/model 三个键 + Keychain "apiKey"）迁移成一套 profile，只迁一次。
+    /// 旧的单配置（endpoint/key/model 三个键）迁移成一套 profile，只迁一次。
     private static func migrateLegacyIfNeeded() -> [ModelProfile] {
         let d = UserDefaults.standard
         let endpoint = d.string(forKey: "polishEndpoint") ?? ""
         let model = d.string(forKey: "polishModel") ?? ""
-        let legacyKey = Keychain.get("apiKey") ?? d.string(forKey: "polishAPIKey") ?? ""
+        let legacyKey = d.string(forKey: "polishAPIKey") ?? ""
         d.removeObject(forKey: "polishEndpoint")
         d.removeObject(forKey: "polishModel")
         d.removeObject(forKey: "polishAPIKey")

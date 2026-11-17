@@ -20,7 +20,7 @@ clang++ -std=c++17 -O2 -fobjc-arc -target "$TARGET" -c Sources/RimeBridge.mm -o 
 swiftc -O -module-name BestInput \
   -target "$TARGET" \
   -import-objc-header Sources/BestInput-Bridging-Header.h \
-  -framework Cocoa -framework InputMethodKit -framework Security \
+  -framework Cocoa -framework InputMethodKit \
   Sources/*.swift build/RimeBridge.o \
   "$RIMELIB/librime.dylib" -lc++ \
   -Xlinker -rpath -Xlinker "@executable_path/../Frameworks" \

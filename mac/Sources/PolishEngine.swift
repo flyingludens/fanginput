@@ -152,7 +152,7 @@ struct LLMPolisher: Polisher {
 
     /// 从配置读；缺任一项返回 nil（调用方回落到本地规则）
     static func fromDefaults() -> LLMPolisher? {
-        // 用「当前选中的模型配置」；密钥从 Keychain 按 profile id 取。
+        // 用「当前选中的模型配置」；密钥从本地偏好按 profile id 取。
         guard let profile = Prefs.selectedProfile else { return nil }
         let raw = profile.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: raw), url.scheme == "https", url.host != nil else { return nil }
