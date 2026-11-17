@@ -123,7 +123,7 @@ enum FangUI {
         return container
     }
 
-    /// 表单行：标签在左、控件靠右，控件固定宽；行内左右各留 12。
+    /// 表单行：标签在左，控件**左对齐到固定标签列**（同一表单内所有控件同一起始边，宽度收敛）。
     static func fieldRow(_ title: String, control: NSView,
                          width: CGFloat = Fang.fieldWidth) -> NSView {
         let row = NSView()
@@ -138,9 +138,15 @@ enum FangUI {
             row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
             label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: Fang.space12),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            control.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -Fang.space12),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: row.leadingAnchor,
+                                            constant: Fang.labelColumnWidth),
+            // 所有控件从同一条边开始
+            control.leadingAnchor.constraint(equalTo: row.leadingAnchor,
+                                             constant: Fang.labelColumnWidth + Fang.space12),
             control.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             control.widthAnchor.constraint(equalToConstant: width),
+            control.trailingAnchor.constraint(lessThanOrEqualTo: row.trailingAnchor,
+                                               constant: -Fang.space12),
         ])
         return row
     }

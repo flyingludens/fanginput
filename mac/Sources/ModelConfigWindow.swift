@@ -72,7 +72,7 @@ final class ModelConfigWindow: NSObject {
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
-        let gutter = Fang.space16
+        let gutter = Fang.frameGutter
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: page.topAnchor, constant: gutter),
             column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: gutter),
@@ -166,10 +166,10 @@ final class ModelConfigWindow: NSObject {
         let actions = FangUI.actionsRow([fetchButton, testButton, cancelButton, saveButton])
 
         let form = FangUI.groupCard([
-            FangUI.fieldRow("提供商", control: editProvider!, width: Fang.fieldWidthNarrow),
-            FangUI.fieldRow("端点", control: editEndpoint!, width: Fang.fieldWidthWide),
+            FangUI.fieldRow("提供商", control: editProvider!, width: Fang.fieldWidth),
+            FangUI.fieldRow("端点", control: editEndpoint!, width: Fang.fieldWidth),
             FangUI.fieldRow("密钥", control: editKey!, width: Fang.fieldWidth),
-            FangUI.fieldRow("模型", control: editModel!, width: Fang.fieldWidthNarrow),
+            FangUI.fieldRow("模型", control: editModel!, width: Fang.fieldWidth),
             actions,
         ])
 
@@ -180,7 +180,7 @@ final class ModelConfigWindow: NSObject {
         let column = NSStackView(views: [title, form])
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = Fang.space16
+        column.spacing = Fang.space12
         column.translatesAutoresizingMaskIntoConstraints = false
 
         let panel = NSPanel(contentRect: NSRect(origin: .zero, size: NSSize(width: 560, height: 320)),
@@ -201,23 +201,23 @@ final class ModelConfigWindow: NSObject {
         container.wantsLayer = true
         container.layer?.backgroundColor = Fang.bg.cgColor
         container.translatesAutoresizingMaskIntoConstraints = true
-        container.frame = NSRect(origin: .zero, size: NSSize(width: 560, height: 400))
+        container.frame = NSRect(origin: .zero, size: NSSize(width: 400, height: 400))
         container.autoresizingMask = [.width, .height]
         container.addSubview(column)
         NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: container.topAnchor, constant: Fang.space16),
-            column.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Fang.space16),
-            column.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Fang.space16),
+            column.topAnchor.constraint(equalTo: container.topAnchor, constant: Fang.space24),
+            column.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Fang.space24),
+            column.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Fang.space24),
         ])
 
         panel.contentView = container
-        panel.setContentSize(NSSize(width: 560, height: column.fittingSize.height + Fang.space16 * 2))
+        panel.setContentSize(NSSize(width: 400, height: column.fittingSize.height + Fang.space24 * 2))
         editPanel = panel
 
         // 居中于主窗口
         if let main = window, let screen = main.screen ?? NSScreen.main {
             let vf = screen.visibleFrame
-            panel.setFrameOrigin(NSPoint(x: vf.midX - 280, y: vf.midY - 160))
+            panel.setFrameOrigin(NSPoint(x: vf.midX - 200, y: vf.midY - 160))
         }
         panel.orderFrontRegardless()
     }

@@ -533,7 +533,7 @@ final class SettingsWindow: NSObject {
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
-        let gutter = Fang.space16
+        let gutter = Fang.frameGutter
         let fill = column.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -gutter * 2)
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: page.topAnchor, constant: gutter),

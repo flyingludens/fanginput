@@ -30,8 +30,6 @@ final class FangDropdown: NSView {
         wantsLayer = true
         layer?.cornerRadius = Fang.radiusSM
         layer?.backgroundColor = Fang.surface.cgColor
-        layer?.borderColor = Fang.inkEdge.cgColor
-        layer?.borderWidth = 1
         translatesAutoresizingMaskIntoConstraints = false
         heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
         setupPanel()

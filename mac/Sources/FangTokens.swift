@@ -83,6 +83,8 @@ enum Fang {
     static let fieldWidthShort: CGFloat = 120
     static let fieldWidthWide: CGFloat = 320
     static let fieldWidthNarrow: CGFloat = 160
+    /// 表单标签列宽：控件统一从 12+该值 处起笔，整列对齐
+    static let labelColumnWidth: CGFloat = 64
     /// 表单最大内容宽度：宽窗口也不横铺。
     static let formMaxWidth: CGFloat = 620
 
