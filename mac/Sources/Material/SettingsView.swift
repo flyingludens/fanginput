@@ -87,8 +87,11 @@ struct ToggleRow: View {
             Toggle("", isOn: $isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.small)          // 系统小号开关
                 .tint(Theme.accent)           // 朱红
+                // macOS 的 switch 固定 54×24、controlSize 不生效；缩放到 ~40×18，
+                // 接近系统设置里的小开关观感（仍是系统控件渲染，非自绘）
+                .scaleEffect(0.75)
+                .frame(width: 54 * 0.75, height: 24 * 0.75)
         }
         .padding(.horizontal, Theme.Metric.rowPaddingH)
         .frame(height: Theme.Metric.rowHeight)
