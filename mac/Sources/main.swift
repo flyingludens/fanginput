@@ -274,7 +274,7 @@ if CommandLine.arguments.contains("--preview-polish") {
                 switch step {
                 case .same(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: font, .foregroundColor: M3.Color.onSurface]))
+                        .font: font, .foregroundColor: M3.Color.onSurfaceVariant]))
                 case .removed:
                     break
                 case .inserted(let t):

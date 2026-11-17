@@ -517,8 +517,9 @@ final class BestInputController: IMKInputController {
             for step in steps {
                 switch step {
                 case .same(let text):
+                    // 与原文相同的内容 → 灰色（subdue），只有新增部分才是正常色以突出 diff
                     out.append(NSAttributedString(string: text, attributes: [
-                        .font: font, .foregroundColor: M3.Color.onSurface,
+                        .font: font, .foregroundColor: M3.Color.onSurfaceVariant,
                     ]))
                 case .removed:
                     break
