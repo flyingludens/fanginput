@@ -36,9 +36,29 @@ enum Theme {
         static let rowPaddingV: CGFloat = M3.Spacing.s8
         static let cornerRadius: CGFloat = 12
         static let sectionGap: CGFloat = 20
-        /// 下拉控件高（与行内控件对齐）
+
+        // 下拉选择器（全部读 M3 间距/形状令牌，不散落裸值）
+        /// 触发控件高：与行内控件对齐
         static let controlHeight: CGFloat = 30
+        /// 菜单项高（比触发控件略高，便于点选）
+        static let menuItemHeight: CGFloat = 32
+        /// 菜单项左右内边距：M3 spacing s12
+        static let menuItemPaddingH: CGFloat = M3.Spacing.s12
+        /// 菜单容器内边距：M3 spacing s4
+        static let menuPadding: CGFloat = M3.Spacing.s4
+        /// 菜单项之间间距：M3 spacing s2
+        static let menuItemSpacing: CGFloat = M3.Spacing.s2
+        /// 触发控件圆角：M3 shape small=8
+        static let selectCorner: CGFloat = M3.Shape.small
+        /// 菜单容器圆角：M3 shape medium=12
+        static let menuCorner: CGFloat = M3.Shape.medium
+        /// 菜单项圆角：M3 shape extra-small=4
+        static let menuItemCorner: CGFloat = M3.Shape.extraSmall
         /// 下拉控件最小宽
         static let dropdownWidth: CGFloat = 180
+        /// 箭头图标尺寸
+        static let selectChevron: CGFloat = 10
+        /// 选中勾图标尺寸
+        static let selectCheck: CGFloat = 11
     }
 }

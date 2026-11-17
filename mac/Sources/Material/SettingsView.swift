@@ -112,16 +112,16 @@ struct SelectTrigger: View {
                 Text(label).font(Theme.Font.body).foregroundStyle(Theme.onSurface).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: Theme.Metric.selectChevron, weight: .semibold))
                     .foregroundStyle(Theme.onSurfaceVariant)
                     .rotationEffect(.degrees(open ? 180 : 0))
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Theme.Metric.menuItemPaddingH)
             .frame(height: Theme.Metric.controlHeight)
             .background(Theme.surfaceContainerHigh)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(open ? Theme.accent : Theme.outline.opacity(0.6), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous)
+                .stroke(open ? Theme.accent : Theme.outline.opacity(0.6), lineWidth: M3.Component.outlineWidth))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -138,7 +138,7 @@ struct SelectMenu<Value: Hashable>: View {
     @State private var hovered: Value?
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: Theme.Metric.menuItemSpacing) {
             ForEach(options, id: \.self) { opt in
                 Button {
                     selection = opt
@@ -149,15 +149,15 @@ struct SelectMenu<Value: Hashable>: View {
                         Spacer(minLength: 8)
                         if opt == selection {
                             Image(systemName: "checkmark")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: Theme.Metric.selectCheck, weight: .semibold))
                                 .foregroundStyle(Theme.accent)
                         }
                     }
-                    .padding(.horizontal, 12)
-                    .frame(height: 34)
+                    .padding(.horizontal, Theme.Metric.menuItemPaddingH)
+                    .frame(height: Theme.Metric.menuItemHeight)
                     .background(opt == hovered ? Theme.surfaceContainerHighest
                                 : (opt == selection ? Theme.surfaceContainerHighest.opacity(0.6) : Color.clear))
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.menuItemCorner, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -165,11 +165,11 @@ struct SelectMenu<Value: Hashable>: View {
                 .onHover { hovered = $0 ? opt : (hovered == opt ? nil : hovered) }
             }
         }
-        .padding(6)
+        .padding(Theme.Metric.menuPadding)
         .background(Theme.surfaceContainerHigh)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .stroke(Theme.outlineVariant.opacity(0.8), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.menuCorner, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Metric.menuCorner, style: .continuous)
+            .stroke(Theme.outlineVariant.opacity(0.8), lineWidth: M3.Component.outlineWidth))
         .shadow(color: .black.opacity(0.45), radius: 10, x: 0, y: 6)
     }
 }
