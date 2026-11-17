@@ -1,5 +1,23 @@
 import SwiftUI
 
+/// 鼠标停留反馈：hovered 时在控件上叠一层 8% 顶色状态层（M3 state layer）。
+private struct HoverLayer: ViewModifier {
+    var radius: CGFloat
+    @State private var on = false
+    func body(content: Content) -> some View {
+        content
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(Theme.onSurface.opacity(on ? 0.08 : 0))
+                    .allowsHitTesting(false)
+            )
+            .onHover { on = $0 }
+    }
+}
+extension View {
+    func hoverLayer(_ radius: CGFloat = 0) -> some View { modifier(HoverLayer(radius: radius)) }
+}
+
 /// 设置页（SwiftUI 版）。下拉是自绘 M3 select：菜单紧贴控件下方展开，无气泡箭头、非系统菜单。
 struct SettingsView: View {
     @State private var asciiPunct = Prefs.asciiPunct
@@ -144,6 +162,7 @@ struct SelectTrigger: View {
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
+        .hoverLayer(Theme.Metric.selectCorner)
     }
 }
 
@@ -243,6 +262,7 @@ struct NavRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .hoverLayer()
     }
 }
 
@@ -285,6 +305,7 @@ struct DictionarySection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .hoverLayer()
 
             if expanded {
                 Divider().overlay(Theme.outlineVariant.opacity(0.5))
@@ -366,6 +387,7 @@ struct DictToggleRow: View {
         .padding(.horizontal, Theme.Metric.rowPaddingH)
         .padding(.vertical, Theme.Metric.rowPaddingV)
         .frame(minHeight: Theme.Metric.rowHeight)
+        .hoverLayer()
     }
 }
 
@@ -393,7 +415,7 @@ struct MiniButton: View {
     }
 }
 
-/// M3 outlined icon button：40×40 圆形、24dp 图标、on-surface-variant 图标色、1dp outline 描边、hover/pressed 状态层 8%/12%
+/// M3 filled icon button：40×40 圆形实心（主色底 + on-accent 图标），hover/pressed 状态层 8%/12%
 struct M3IconButton: View {
     let systemName: String
     var help: String = ""
@@ -404,13 +426,13 @@ struct M3IconButton: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().fill(Theme.onSurfaceVariant.opacity(pressed ? 0.12 : (hovered ? 0.08 : 0)))
+                Circle().fill(Theme.accent)   // 实心：主色（朱红）
+                Circle().fill(Color.white.opacity(pressed ? 0.12 : (hovered ? 0.08 : 0)))  // 状态层
                 Image(systemName: systemName)
                     .font(.system(size: 20))
-                    .foregroundStyle(Theme.onSurfaceVariant)
+                    .foregroundStyle(Color.white)   // on-accent
             }
             .frame(width: 40, height: 40)
-            .overlay(Circle().stroke(Theme.outline, lineWidth: M3.Component.outlineWidth))
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
