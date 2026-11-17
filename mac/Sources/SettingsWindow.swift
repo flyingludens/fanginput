@@ -393,8 +393,10 @@ final class FangSwitch: NSControl {
 /// 高度由使用方按 `--fang-btn-height` 的某一档约束。
 final class PillButton: NSButton {
     private var trackingAreaRef: NSTrackingArea?
+    private let primary: Bool
 
-    init(title: String, target: AnyObject?, action: Selector?) {
+    init(title: String, target: AnyObject?, action: Selector?, primary: Bool = false) {
+        self.primary = primary
         super.init(frame: .zero)
         self.title = title
         self.target = target
@@ -403,8 +405,15 @@ final class PillButton: NSButton {
         focusRingType = .none
         wantsLayer = true
         layer?.cornerCurve = .continuous
-        layer?.backgroundColor = NSColor.clear.cgColor
-        applyTitle(Fang.inkSecondary)
+        if primary {
+            layer?.backgroundColor = Fang.accent.cgColor
+            applyTitle(Fang.onAccent)
+        } else {
+            layer?.backgroundColor = Fang.surface.cgColor
+            layer?.borderColor = Fang.inkEdge.cgColor
+            layer?.borderWidth = 1
+            applyTitle(Fang.inkSecondary)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -427,6 +436,10 @@ final class PillButton: NSButton {
         layer?.cornerRadius = bounds.height / 2
     }
 
+    private func setBackground(_ color: NSColor) {
+        layer?.backgroundColor = color.cgColor
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let trackingAreaRef { removeTrackingArea(trackingAreaRef) }
@@ -438,17 +451,21 @@ final class PillButton: NSButton {
     }
 
     override func mouseEntered(with event: NSEvent) {
-        layer?.backgroundColor = Fang.hoverFill.cgColor
+        if primary {
+            setBackground(NSColor(srgbRed: 0.68, green: 0.13, blue: 0.14, alpha: 1))
+        } else {
+            setBackground(Fang.hoverFill)
+        }
     }
 
     override func mouseExited(with event: NSEvent) {
-        layer?.backgroundColor = NSColor.clear.cgColor
+        setBackground(primary ? Fang.accent : Fang.surface)
     }
 
     override func mouseDown(with event: NSEvent) {
-        layer?.backgroundColor = Fang.activeFill.cgColor
+        setBackground(primary ? NSColor(srgbRed: 0.60, green: 0.11, blue: 0.12, alpha: 1) : Fang.activeFill)
         super.mouseDown(with: event)
-        layer?.backgroundColor = Fang.hoverFill.cgColor
+        setBackground(primary ? Fang.accent : Fang.surface)
     }
 }
 
@@ -465,22 +482,16 @@ final class SettingsWindow: NSObject {
             w.makeKeyAndOrderFront(nil)
             return
         }
-        let width = Fang.settingsWindowWidth
         let content = build()
-        let scroll = FangUI.scrollView(document: content)
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 400),
+        let size = NSSize(width: 440, height: 420)
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "小方输入法"
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = Fang.bg
-        w.contentView = scroll
-        scroll.layoutSubtreeIfNeeded()
-        let needed = content.fittingSize.height
-        let screenH = (w.screen ?? NSScreen.main)?.visibleFrame.height ?? 900
-        let height = min(max(needed, Fang.space24 * 6), screenH - 160)
-        w.setContentSize(NSSize(width: width, height: height))
-        w.minSize = NSSize(width: width, height: Fang.space24 * 6)
+        w.contentView = content
+        w.minSize = NSSize(width: 360, height: 300)
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
@@ -491,19 +502,18 @@ final class SettingsWindow: NSObject {
         page.wantsLayer = true
         page.layer?.backgroundColor = Fang.bg.cgColor
 
-        let inputTitle = FangUI.sectionTitle("输入")
-        let inputRows = FangUI.rowsContainer([
+        let inputHeader = FangUI.sectionTitle("输入")
+        let inputCard = FangUI.groupCard([
             switchRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:))),
             switchRow("润色建议", isOn: Prefs.polishEnabled, action: #selector(togglePolish(_:))),
         ])
 
-        let modelTitle = FangUI.sectionTitle("模型")
-        let modelRows = FangUI.rowsContainer([modelSelectRow()])
+        let modelHeader = FangUI.sectionTitle("模型")
+        let modelCard = FangUI.groupCard([modelSelectRow()])
 
-        // 动作行放内容流末尾，右对齐
-        let actions = FangUI.actionsRow([
-            pillButton("配置模型…", action: #selector(openModelConfig)),
-            pillButton("导入词库…", action: #selector(importDict)),
+        let actionsCard = FangUI.groupCard([
+            FangUI.navRow("配置模型…", target: self, action: #selector(openModelConfig)),
+            FangUI.navRow("导入词库…", target: self, action: #selector(importDict)),
         ])
 
         statusLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
@@ -512,28 +522,27 @@ final class SettingsWindow: NSObject {
         statusLabel.alignment = .left
         statusLabel.isHidden = true
 
-        let column = NSStackView(views: [inputTitle, inputRows, modelTitle, modelRows, actions, statusLabel])
+        let column = NSStackView(views: [inputHeader, inputCard,
+                                         modelHeader, modelCard,
+                                         actionsCard, statusLabel])
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = Fang.sectionGap
-        column.setCustomSpacing(Fang.space8, after: inputTitle)
-        column.setCustomSpacing(Fang.space8, after: modelTitle)
+        column.spacing = Fang.space24
+        column.setCustomSpacing(Fang.space8, after: inputHeader)
+        column.setCustomSpacing(Fang.space8, after: modelHeader)
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
-        let fill = column.widthAnchor.constraint(equalTo: page.widthAnchor,
-                                                 constant: -Fang.frameGutter * 2)
-        fill.priority = .defaultHigh
+        let gutter = Fang.space16
+        let fill = column.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -gutter * 2)
         NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: page.topAnchor, constant: Fang.frameGutter),
-            column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: Fang.frameGutter),
+            column.topAnchor.constraint(equalTo: page.topAnchor, constant: gutter),
+            column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: gutter),
             fill,
-            column.widthAnchor.constraint(lessThanOrEqualToConstant: Fang.formMaxWidth),
-            inputRows.widthAnchor.constraint(equalTo: column.widthAnchor),
-            modelRows.widthAnchor.constraint(equalTo: column.widthAnchor),
-            actions.widthAnchor.constraint(equalTo: column.widthAnchor),
+            inputCard.widthAnchor.constraint(equalTo: column.widthAnchor),
+            modelCard.widthAnchor.constraint(equalTo: column.widthAnchor),
+            actionsCard.widthAnchor.constraint(equalTo: column.widthAnchor),
             statusLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
-            column.bottomAnchor.constraint(equalTo: page.bottomAnchor, constant: -Fang.frameGutter),
         ])
         return page
     }
@@ -555,9 +564,9 @@ final class SettingsWindow: NSObject {
         row.addSubview(toggle)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: Fang.space12),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -Fang.space12),
             toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
         ])
         return row
@@ -589,12 +598,10 @@ final class SettingsWindow: NSObject {
         row.addSubview(dropdown)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: Fang.space12),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -Fang.space12),
             dropdown.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dropdown.widthAnchor.constraint(equalToConstant: Fang.fieldWidth),
-            dropdown.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM),
         ])
         return row
     }

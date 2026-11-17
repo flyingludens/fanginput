@@ -8,7 +8,7 @@ import Cocoa
 /// 次序、还会被裁切，所以自己画。
 final class FangDropdown: NSControl {
     /// 选项文案
-    var items: [String] = [] { didSet { clampSelection(); needsDisplay = true } }
+    var items: [String] = [] { didSet { clampSelection(); invalidateIntrinsicContentSize(); needsDisplay = true } }
     /// 没有选项时显示的占位
     var placeholder: String = "未配置"
     /// 当前选中项（越界自动收敛）
@@ -37,7 +37,12 @@ final class FangDropdown: NSControl {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: Fang.fieldWidth, height: Fang.btnHeightSM)
+        // 宽度按内容收敛：最宽选项 + 左右内边距 + 箭头，夹在 [96, 320]；不拿长条显示几个字。
+        let font = Fang.font(Fang.Text.md, Fang.Weight.normal)
+        let texts = items.isEmpty ? [placeholder] : items
+        let maxText = texts.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        let width = min(max(maxText + Fang.space12 * 2 + Fang.space16, Fang.space24 * 4), Fang.fieldWidthWide)
+        return NSSize(width: width, height: Fang.btnHeightSM)
     }
 
     private func setupPanel() {
@@ -170,7 +175,7 @@ final class FangDropdown: NSControl {
     private func positionPanel() {
         let rowH = Fang.btnHeightLG
         let maxText = items.map { ($0 as NSString).size(withAttributes: [.font: Fang.font(Fang.Text.md, Fang.Weight.normal)]).width }.max() ?? 0
-        let width = min(max(Fang.fieldWidth, maxText + Fang.space12 * 2), Fang.fieldWidthWide)
+        let width = min(max(bounds.width, maxText + Fang.space12 * 2), Fang.fieldWidthWide)
         let height = CGFloat(items.count) * rowH + Fang.space4 * 2 + 2
         listPanel.setContentSize(NSSize(width: width, height: height))
 

@@ -64,7 +64,7 @@ enum Fang {
     /// 分区之间的固定间距
     static let sectionGap: CGFloat = 24
     /// 设置窗默认宽度：够放下「标签 + 240 字段/开关 + 两侧 gutter」，比 compact 更紧凑
-    static let settingsWindowWidth: CGFloat = 380
+    static let settingsWindowWidth: CGFloat = 420
     /// 模型配置窗默认宽度：字段较宽（320），并排得下“新增/删除”
     static let modelConfigWindowWidth: CGFloat = 520
     // 开关几何（与 fang-style 的 --fang-switch-* 对齐）：轨道 36×20、内核 16、内缩 2
@@ -82,6 +82,7 @@ enum Fang {
     static let fieldWidth: CGFloat = 240
     static let fieldWidthShort: CGFloat = 120
     static let fieldWidthWide: CGFloat = 320
+    static let fieldWidthNarrow: CGFloat = 160
     /// 表单最大内容宽度：宽窗口也不横铺。
     static let formMaxWidth: CGFloat = 620
 
