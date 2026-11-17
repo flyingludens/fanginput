@@ -127,7 +127,7 @@ final class BestInputController: IMKInputController {
             acceptSuggestion()
             return true
         case 0x1B:
-            if pendingSuggestion != nil {
+            if PolishPanel.shared.isVisible {
                 dismissSuggestion()
                 return true
             }
@@ -149,7 +149,7 @@ final class BestInputController: IMKInputController {
             // 只有输入新字符才收起并回到第一行；翻页、移动高亮不收起
             expanded = false
             highlight = 0
-            if pendingSuggestion != nil { dismissSuggestion() }
+            if PolishPanel.shared.isVisible { dismissSuggestion() }
         }
         return send(scalar.value)
     }
