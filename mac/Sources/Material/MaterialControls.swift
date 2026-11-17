@@ -45,13 +45,15 @@ final class M3Switch: NSControl {
         // 朱红填充（on）/ 浅灰（off）；主题色是朱红，不用系统蓝
         (isOn ? M3.Color.primaryContainer : M3.Color.surfaceContainerHighest).setFill()
         trackPath.fill()
-        if !isOn { M3.Color.outline.withAlphaComponent(0.5).setStroke(); trackPath.lineWidth = 1; trackPath.stroke() }
+        if !isOn { M3.Color.outline.withAlphaComponent(Theme.Metric.dividerOpacity).setStroke()
+            trackPath.lineWidth = M3.Component.outlineWidth
+            trackPath.stroke() }
         // 白色滑块
         let d = FangStyle.Metric.switchKnobD
         let inset = FangStyle.Metric.switchKnobInset
         let knobX = isOn ? track.maxX - d - inset : track.minX + inset
         let knob = NSRect(x: knobX, y: track.midY - d / 2, width: d, height: d)
-        NSColor.white.setFill(); NSBezierPath(ovalIn: knob).fill()
+        M3.Color.onPrimaryContainer.setFill(); NSBezierPath(ovalIn: knob).fill()
     }
 
     override func updateTrackingAreas() {

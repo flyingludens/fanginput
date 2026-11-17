@@ -111,7 +111,7 @@ final class PolishPanel: NSPanel {
         bodyLabel.preferredMaxLayoutWidth = 460   // 放宽容器宽度，能不跨行就不跨行
 
         hintLabel.font = FangStyle.fontRaw(M3.Typescale.labelSmall)
-        hintLabel.textColor = NSColor(srgbRed: 0.557, green: 0.557, blue: 0.576, alpha: 1)  // 灰色提示
+        hintLabel.textColor = M3.Color.onSurfaceVariant.withAlphaComponent(0.75)  // 灰色提示（弱化一档）
 
         let stack = NSStackView(views: [titleLabel, bodyLabel, hintLabel])
         stack.orientation = .vertical

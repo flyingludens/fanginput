@@ -95,6 +95,26 @@ enum M3 {
         static let switchHandle: CGFloat = 16
         static let switchHandleSelected: CGFloat = 24
         static let switchInset: CGFloat = 4
+
+        // MARK: 按钮体系（官方 md-comp-*-button；spacing 见 tokens/_md-comp-*-button.scss）
+        /// filled / tonal / outlined 按钮左右内边距：官方 leading/trailing-space = 24px
+        static let buttonPaddingHFilled: CGFloat = 24
+        /// text 按钮左右内边距：官方 leading/trailing-space = 12px
+        static let buttonPaddingHText: CGFloat = 12
+        /// 带前置图标时左侧内边距：官方 with-leading-icon-leading-space = 16px
+        static let buttonWithIconPaddingH: CGFloat = 16
+        /// 带前置图标时右侧内边距：官方 with-leading-icon-trailing-space = 24px
+        static let buttonWithIconTrailingH: CGFloat = 24
+        /// 按钮内图标尺寸：官方 with-icon-icon-size = 18px
+        static let buttonIconSize: CGFloat = 18
+        /// 图标按钮容器：官方 container-width/height = 40px
+        static let iconButtonWidth: CGFloat = 40
+        static let iconButtonHeight: CGFloat = 40
+        /// 图标按钮内图标：官方 icon-size = 24px
+        static let iconButtonIconSize: CGFloat = 24
+        /// 按钮标签字阶：官方 label-large-size / line-height
+        static let buttonLabelSize: CGFloat = 14
+        static let buttonLabelLine: CGFloat = 20
     }
 
     // MARK: - 密度档（M3 density scale：height = 默认 + 4×档位）
@@ -105,5 +125,37 @@ enum M3 {
         static let hover: CGFloat = 0.08
         static let focus: CGFloat = 0.12
         static let pressed: CGFloat = 0.12
+    }
+
+    // MARK: - 禁用态透明度（官方 md-comp-*-button 的 disabled-*-opacity）
+    enum Disabled {
+        /// 容器：on-surface @ 12%（官方 disabled-container-opacity）
+        static let containerOpacity: CGFloat = 0.12
+        /// 标签：on-surface @ 38%（官方 disabled-label-text-opacity）
+        static let labelOpacity: CGFloat = 0.38
+        /// 描边：on-surface @ 12%（官方 disabled-outline-opacity）
+        static let outlineOpacity: CGFloat = 0.12
+    }
+
+    // MARK: - 阴影（官方 elevation 公式，双层 box-shadow：环境层 .3 / 键光层 .15）
+    enum Elevation {
+        struct Shadow {
+            let y: CGFloat
+            let blur: CGFloat
+            let spread: CGFloat
+            let alpha: CGFloat
+        }
+        enum level1 {
+            static let ambient = Shadow(y: 1, blur: 2, spread: 0, alpha: 0.3)
+            static let key = Shadow(y: 1, blur: 3, spread: 1, alpha: 0.15)
+        }
+        enum level2 {
+            static let ambient = Shadow(y: 1, blur: 2, spread: 0, alpha: 0.3)
+            static let key = Shadow(y: 2, blur: 6, spread: 2, alpha: 0.15)
+        }
+        enum level3 {
+            static let ambient = Shadow(y: 1, blur: 3, spread: 0, alpha: 0.3)
+            static let key = Shadow(y: 4, blur: 8, spread: 3, alpha: 0.15)
+        }
     }
 }

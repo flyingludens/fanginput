@@ -42,10 +42,14 @@ enum FangStyle {
 
         // 开关：自绘小号（原生 NSSwitch 54×24 尺寸/颜色不可定制，且偏大）。
         // 轨道 32×18、滑块 14、内缩 2——比系统开关明显小，主题朱红。
+        /// 开关轨道宽 32（官方 52 的比例缩小版）
         static let switchTrackW: CGFloat = 32
+        /// 开关轨道高 18（官方 32 的比例缩小版，宽高比与官方一致）
         static let switchTrackH: CGFloat = 18
         static var switchTrackSize: NSSize { NSSize(width: switchTrackW, height: switchTrackH) }
+        /// 开关滑块直径 14（官方 16，随轨道等比缩）
         static let switchKnobD: CGFloat = 14
+        /// 开关滑块内缩 2（官方 4，随轨道等比缩）
         static let switchKnobInset: CGFloat = 2
 
         // 内边距 / 图标 / 描边：引用官方基准
@@ -84,11 +88,17 @@ enum FangStyle {
         static let controlWidth: CGFloat = 220
 
         // ---- 窗口初始几何（我的定制，可调整窗口的默认/最小尺寸）----
+        /// 设置窗口初始尺寸：M3 是设计系统，不含窗口几何
         static let settingsWindowInit = CGSize(width: 440, height: 420)
+        /// 设置窗口最小尺寸：卡片内容宽 400 + 两侧留白
         static let settingsWindowMin = CGSize(width: 360, height: 300)
+        /// 配置窗口初始尺寸：与设置窗口同宽，高一些容纳模型列表
         static let configWindowInit = CGSize(width: 440, height: 480)
+        /// 配置窗口最小尺寸：与初始一致（内容不可再压缩）
         static let configWindowMin = CGSize(width: 440, height: 480)
+        /// 模型编辑面板宽：比配置窗口略宽，容纳"提供商/端点/密钥/模型"四行字段
         static let editorPanelWidth: CGFloat = 470
+        /// 模型编辑面板最小高：四行字段 + 按钮行 + 留白
         static let editorPanelMinHeight: CGFloat = 320
 
         // 状态层透明度：引用官方基准
@@ -137,7 +147,7 @@ enum FangStyle {
         static var surfaceHigh: NSColor { M3.Color.surfaceContainerHigh }
         /// 强调色 = 朱红本体（primaryContainer #c3272b）。此前误映射成 primary(浅粉) 是错的。
         static var accent: NSColor { M3.Color.primaryContainer }
-        static var onAccent: NSColor { NSColor.white }
+        static var onAccent: NSColor { M3.Color.onPrimaryContainer }
         static var danger: NSColor { M3.Color.error }
         /// 暗红：diff 删除项用（比 error 的亮红更沉，近黑底上不刺眼）
         static var dangerDim: NSColor { NSColor(srgbRed: 0.65, green: 0.12, blue: 0.12, alpha: 1) }

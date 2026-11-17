@@ -31,13 +31,13 @@ struct EditorSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Metric.spacing16) {
             GroupCard {
                 FieldRow(label: "提供商") {
                     SelectTrigger(label: provider == 0 ? "OpenAI 兼容" : "自定义", open: providerMenuOpen) {
                         providerMenuOpen.toggle()
                     }
-                    .frame(width: 200)
+                    .frame(width: Theme.Metric.menuMinWidth)
                     .anchorPreference(key: SelectAnchorKey.self, value: .bounds) { $0 }
                 }
                 fieldDivider
@@ -52,7 +52,7 @@ struct EditorSheet: View {
                 Text(status).font(Theme.Font.small).foregroundStyle(Theme.onSurfaceVariant)
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.Metric.spacing8) {
                 M3Button(title: "拉取模型", variant: .text, enabled: !busy) { fetchModels() }
                 M3Button(title: "测试连接", variant: .text, enabled: !busy) { testConnection() }
                 if let onDelete {
@@ -63,15 +63,15 @@ struct EditorSheet: View {
                 M3Button(title: "保存", variant: .filled, isDefault: true) { save() }
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .padding(Theme.Metric.panelPadding)
+        .frame(width: Theme.Metric.editorContentWidth)
         .background(Theme.surface)
         .overlayPreferenceValue(SelectAnchorKey.self) { anchor in
             GeometryReader { proxy in
                 if providerMenuOpen, let anchor {
                     let r = proxy[anchor]
                     ZStack(alignment: .topLeading) {
-                        Color.black.opacity(0.001)
+                        Color.black.opacity(Theme.Metric.hitTestOpacity)
                             .contentShape(Rectangle())
                             .onTapGesture { providerMenuOpen = false }
                         SelectMenu(
@@ -80,15 +80,15 @@ struct EditorSheet: View {
                             selection: Binding(get: { provider }, set: { v in provider = v; if v == 0 { applyPreset() } }),
                             onPick: { providerMenuOpen = false }
                         )
-                        .frame(width: max(r.width, 200))
-                        .offset(x: r.minX, y: r.maxY + 4)
+                        .frame(width: max(r.width, Theme.Metric.menuMinWidth))
+                        .offset(x: r.minX, y: r.maxY + Theme.Metric.spacing4)
                     }
                 }
             }
         }
     }
 
-    private var fieldDivider: some View { Divider().overlay(Theme.outlineVariant.opacity(0.5)) }
+    private var fieldDivider: some View { Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity)) }
 
     private func applyPreset() {
         if endpoint.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -151,13 +151,13 @@ struct FieldRow<Content: View>: View {
     let label: String
     @ViewBuilder var content: Content
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Theme.Metric.spacing8) {
             Text(label).font(Theme.Font.body).foregroundStyle(Theme.onSurfaceVariant)
-                .frame(width: 56, alignment: .leading)
+                .frame(width: Theme.Metric.fieldLabelWidth, alignment: .leading)
             content
         }
         .padding(.horizontal, Theme.Metric.rowPaddingH)
-        .frame(height: 40)
+        .frame(height: Theme.Metric.fieldRowHeight)
     }
 }
 
@@ -221,11 +221,11 @@ extension View {
     func m3Field() -> some View {
         self
             .textFieldStyle(.plain)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, Theme.Metric.fieldInnerPaddingH)
             .frame(height: Theme.Metric.controlHeight)
             .background(Theme.surfaceContainerHigh)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous)
-                .stroke(Theme.outline.opacity(0.6), lineWidth: M3.Component.outlineWidth))
+                .stroke(Theme.outline.opacity(Theme.Metric.borderOpacity), lineWidth: M3.Component.outlineWidth))
     }
 }

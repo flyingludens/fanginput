@@ -8,7 +8,7 @@ private struct HoverLayer: ViewModifier {
         content
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Theme.onSurface.opacity(on ? 0.08 : 0))
+                    .fill(Theme.onSurface.opacity(on ? M3.State.hover : 0))
                     .allowsHitTesting(false)
             )
             .onHover { on = $0 }
@@ -42,17 +42,17 @@ struct SettingsView: View {
                     GroupCard {
                         ToggleRow(title: "半角标点", isOn: $asciiPunct)
                             .onChange(of: asciiPunct) { _, v in Prefs.asciiPunct = v }
-                        Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                        Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
                         ToggleRow(title: "润色建议", isOn: $polishEnabled)
                             .onChange(of: polishEnabled) { _, v in Prefs.polishEnabled = v }
-                        Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                        Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
                         ToggleRow(title: "模糊音", isOn: $fuzzyPinyin)
                             .onChange(of: fuzzyPinyin) { _, v in
                                 Prefs.fuzzyPinyin = v
                                 RimeConfig.setFuzzyPinyin(v)
                                 RimeConfig.redeploy { msg in status = msg }
                             }
-                        Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                        Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
                         ToggleRow(title: "动画", isOn: $animations)
                             .onChange(of: animations) { _, v in Prefs.animationsEnabled = v }
                     }
@@ -102,7 +102,7 @@ struct SettingsView: View {
                     let r = proxy[anchor]
                     ZStack(alignment: .topLeading) {
                         // 透明遮罩：点菜单以外区域关闭
-                        Color.black.opacity(0.001)
+                        Color.black.opacity(Theme.Metric.hitTestOpacity)
                             .contentShape(Rectangle())
                             .onTapGesture { modelMenuOpen = false }
                         SelectMenu(
@@ -112,7 +112,7 @@ struct SettingsView: View {
                             onPick: { modelMenuOpen = false }
                         )
                         .frame(width: max(r.width, Theme.Metric.dropdownWidth))
-                        .offset(x: r.minX, y: r.maxY + 4)
+                        .offset(x: r.minX, y: r.maxY + Theme.Metric.spacing4)
                     }
                 }
             }
@@ -122,7 +122,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private func sectionBlock<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.Metric.spacing8) {
             Text(title).font(Theme.Font.smallStrong).foregroundStyle(Theme.onSurfaceVariant)
             content()
         }
@@ -144,7 +144,7 @@ struct SelectTrigger: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.Metric.spacing8) {
                 Text(label).font(Theme.Font.body).foregroundStyle(Theme.onSurface).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.down")
@@ -157,7 +157,7 @@ struct SelectTrigger: View {
             .background(Theme.surfaceContainerHigh)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous)
-                .stroke(open ? Theme.accent : Theme.outline.opacity(0.6), lineWidth: M3.Component.outlineWidth))
+                .stroke(open ? Theme.accent : Theme.outline.opacity(Theme.Metric.borderOpacity), lineWidth: M3.Component.outlineWidth))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -181,7 +181,7 @@ struct SelectMenu<Value: Hashable>: View {
                     selection = opt
                     onPick()
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Theme.Metric.spacing8) {
                         Text(label(opt)).font(Theme.Font.body).foregroundStyle(Theme.onSurface).lineLimit(1)
                         Spacer(minLength: 8)
                         if opt == selection {
@@ -193,7 +193,7 @@ struct SelectMenu<Value: Hashable>: View {
                     .padding(.horizontal, Theme.Metric.menuItemPaddingH)
                     .frame(height: Theme.Metric.menuItemHeight)
                     .background(opt == hovered ? Theme.surfaceContainerHighest
-                                : (opt == selection ? Theme.surfaceContainerHighest.opacity(0.6) : Color.clear))
+                                : (opt == selection ? Theme.surfaceContainerHighest.opacity(Theme.Metric.borderOpacity) : Color.clear))
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.menuItemCorner, style: .continuous))
                     .contentShape(Rectangle())
                 }
@@ -206,8 +206,21 @@ struct SelectMenu<Value: Hashable>: View {
         .background(Theme.surfaceContainerHigh)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.menuCorner, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.Metric.menuCorner, style: .continuous)
-            .stroke(Theme.outlineVariant.opacity(0.8), lineWidth: M3.Component.outlineWidth))
-        .shadow(color: .black.opacity(0.45), radius: 10, x: 0, y: 6)
+            .stroke(Theme.outlineVariant.opacity(Theme.Metric.menuBorderOpacity), lineWidth: M3.Component.outlineWidth))
+        .modifier(MenuElevation())
+    }
+}
+
+/// 菜单浮层阴影：官方 md-comp-menu 的 container-elevation = level2。
+/// M3 的 elevation 是双层 box-shadow（环境层 + 键光层），SwiftUI 的 .shadow 不带 spread，
+/// 这里按 M3.Elevation.level2 的 y/blur 落两层，量级与官方一致。
+struct MenuElevation: ViewModifier {
+    func body(content: Content) -> some View {
+        let a = M3.Elevation.level2.ambient
+        let k = M3.Elevation.level2.key
+        content
+            .shadow(color: .black.opacity(a.alpha), radius: a.blur, x: 0, y: a.y)
+            .shadow(color: .black.opacity(k.alpha), radius: k.blur, x: 0, y: k.y)
     }
 }
 
@@ -219,7 +232,7 @@ struct GroupCard<Content: View>: View {
             .background(Theme.surfaceContainer)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.cornerRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Metric.cornerRadius, style: .continuous)
-                .stroke(Theme.outlineVariant.opacity(0.6), lineWidth: 1))
+                .stroke(Theme.outlineVariant.opacity(Theme.Metric.borderOpacity), lineWidth: M3.Component.outlineWidth))
     }
 }
 
@@ -236,10 +249,11 @@ struct ToggleRow: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .tint(Theme.accent)
-                .scaleEffect(0.75)
-                .frame(width: 54 * 0.75, height: 24 * 0.75)
-                .padding(4)
-                .background(Capsule().fill(Theme.onSurface.opacity(hoverSwitch ? 0.10 : 0)))
+                .scaleEffect(Theme.Metric.nativeSwitchScale)
+                .frame(width: Theme.Metric.nativeSwitchW * Theme.Metric.nativeSwitchScale,
+                    height: Theme.Metric.nativeSwitchH * Theme.Metric.nativeSwitchScale)
+                .padding(Theme.Metric.switchHaloPadding)
+                .background(Capsule().fill(Theme.onSurface.opacity(hoverSwitch ? Theme.Metric.switchHaloOpacity : 0)))
                 .onHover { hoverSwitch = $0 }
         }
         .padding(.horizontal, Theme.Metric.rowPaddingH)
@@ -257,7 +271,7 @@ struct NavRow: View {
             HStack {
                 Text(title).font(Theme.Font.body).foregroundStyle(Theme.onSurface)
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                Image(systemName: "chevron.right").font(.system(size: Theme.Metric.navChevron, weight: .semibold))
                     .foregroundStyle(Theme.onSurfaceVariant)
             }
             .padding(.horizontal, Theme.Metric.rowPaddingH)
@@ -299,7 +313,7 @@ struct DictionarySection: View {
                     Text("词库").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: Theme.Metric.navChevron, weight: .semibold))
                         .foregroundStyle(Theme.onSurfaceVariant)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                 }
@@ -312,13 +326,13 @@ struct DictionarySection: View {
             .hoverLayer()
 
             if expanded {
-                Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
                 NavRow(title: "＋ 添加词库") {
                     SettingsWindow.shared.doImportDict()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reload() }
                 }
                 ForEach(items) { item in
-                    Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                    Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity))
                     DictToggleRow(item: item, onToggle: { on in toggle(item, on) })
                 }
             }
@@ -387,9 +401,10 @@ struct DictToggleRow: View {
             Spacer()
             Toggle("", isOn: Binding(get: { item.enabled }, set: { onToggle($0) }))
                 .labelsHidden().toggleStyle(.switch).tint(Theme.accent)
-                .scaleEffect(0.75).frame(width: 54 * 0.75, height: 24 * 0.75)
-                .padding(4)
-                .background(Capsule().fill(Theme.onSurface.opacity(hoverSwitch ? 0.10 : 0)))
+                .scaleEffect(Theme.Metric.nativeSwitchScale).frame(width: Theme.Metric.nativeSwitchW * Theme.Metric.nativeSwitchScale,
+                    height: Theme.Metric.nativeSwitchH * Theme.Metric.nativeSwitchScale)
+                .padding(Theme.Metric.switchHaloPadding)
+                .background(Capsule().fill(Theme.onSurface.opacity(hoverSwitch ? Theme.Metric.switchHaloOpacity : 0)))
                 .onHover { hoverSwitch = $0 }
         }
         .padding(.horizontal, Theme.Metric.rowPaddingH)
@@ -399,28 +414,38 @@ struct DictToggleRow: View {
 }
 
 
-/// M3 filled icon button：40×40 圆形实心（主色底 + on-accent 图标），hover/pressed 状态层 8%/12%
+/// M3 filled icon button：容器 40×40 圆形、容器色主色、图标 24dp 用容器墨色；
+/// 状态层 hover 8% / focus 12% / pressed 12%（官方 md-comp-filled-icon-button + md-sys-state）。
 struct M3IconButton: View {
     let systemName: String
     var help: String = ""
     let action: () -> Void
     @State private var hovered = false
     @State private var pressed = false
+    @FocusState private var focused: Bool
+
+    private var stateLayerOpacity: CGFloat {
+        if pressed { return M3.State.pressed }
+        if focused { return M3.State.focus }
+        if hovered { return M3.State.hover }
+        return 0
+    }
 
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().fill(Theme.accent)   // 实心：主色（朱红）
-                Circle().fill(Color.white.opacity(pressed ? 0.12 : (hovered ? 0.08 : 0)))  // 状态层
+                Circle().fill(Theme.accent)
+                Circle().fill(Theme.onAccent.opacity(stateLayerOpacity))  // 官方状态层 = on-primary
                 Image(systemName: systemName)
-                    .font(.system(size: 20))
-                    .foregroundStyle(Color.white)   // on-accent
+                    .font(.system(size: M3.Component.iconButtonIconSize))
+                    .foregroundStyle(Theme.onAccent)
             }
-            .frame(width: 40, height: 40)
+            .frame(width: M3.Component.iconButtonWidth, height: M3.Component.iconButtonHeight)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
+        .focused($focused)
         .onHover { hovered = $0 }
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)

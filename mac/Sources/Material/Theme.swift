@@ -14,30 +14,76 @@ enum Theme {
     static let outlineVariant = Color(nsColor: M3.Color.outlineVariant)
     /// 主题强调色 = 朱红本体（primaryContainer 是 #c3272b，深色方案里 primary 是浅粉，不用于此）
     static let accent = Color(nsColor: M3.Color.primaryContainer)
+    /// 朱红容器上的墨色（官方 on-primary-container = #ffddda）——实心按钮/图标按钮的标签用它
+    static let onAccent = Color(nsColor: M3.Color.onPrimaryContainer)
+    /// 官方 primary（outlined 按钮标签、状态层用它，M3 的 outlined 文字不是纯白）
+    static let primary = Color(nsColor: M3.Color.primary)
+    /// tonal 按钮容器/墨色（官方 secondary-container 角色）
+    static let secondaryContainer = Color(nsColor: M3.Color.secondaryContainer)
+    static let onSecondaryContainer = Color(nsColor: M3.Color.onSecondaryContainer)
     static let danger = Color(nsColor: M3.Color.error)
+    /// 危险文字的次级色（删除等 diff，比 error 稍暗，来自 FangStyle 语义层）
+    static let dangerDim = Color(nsColor: FangStyle.Semantic.dangerDim)
 
     // 字号（macOS 系统字号体系）
     enum Font {
+        /// 正文：macOS 系统正文字号（等价 FangStyle.pt 对 body-large/body-medium 的映射）
         static let body = SwiftUI.Font.system(size: 13)
+        /// 正文加粗：用于强调标签
         static let bodyMedium = SwiftUI.Font.system(size: 13, weight: .medium)
+        /// 辅助小字：macOS 系统小字号（等价 FangStyle.pt 对 body-small 的映射）
         static let small = SwiftUI.Font.system(size: 11)
+        /// 辅助小字加粗
         static let smallStrong = SwiftUI.Font.system(size: 11, weight: .semibold)
         /// 候选词大字号
         static let candidate = SwiftUI.Font.system(size: 18)
+        /// 候选序号：比候选正文小一档，形成层级
         static let candidateNumber = SwiftUI.Font.system(size: 11)
     }
 
     // 几何（尺寸读 M3 间距刻度，不写裸值）
     enum Metric {
+        /// 设置页行高 32：M3 列表项官方 56 是触屏尺度，macOS 设置行约 32
         static let rowHeight: CGFloat = 32
         /// 行水平内边距：M3 spacing s16（比原 s12 更宽松）
         static let rowPaddingH: CGFloat = M3.Spacing.s16
         /// 行竖直内边距：M3 spacing s8，行高作最小高，内容上下留白
         static let rowPaddingV: CGFloat = M3.Spacing.s8
+        /// 卡片圆角 12：M3 shape medium（官方卡片用 large=16，桌面视觉偏大）
         static let cornerRadius: CGFloat = 12
+        /// 分区间距 20：M3 spacing scale 无 20，取 16 与 24 之间的观感值
         static let sectionGap: CGFloat = 20
         /// 设置页内容固定宽度（窗口 440 − 两侧 gutter 20×2）。卡片按此固定，不随展开/滚动条变化。
         static let settingsContentWidth: CGFloat = 400
+
+        // 间距：直接引用官方 spacing scale，供 SwiftUI 视图写 spacing/padding
+        static let spacing2: CGFloat = M3.Spacing.s2
+        static let spacing4: CGFloat = M3.Spacing.s4
+        static let spacing8: CGFloat = M3.Spacing.s8
+        static let spacing12: CGFloat = M3.Spacing.s12
+        static let spacing16: CGFloat = M3.Spacing.s16
+        static let spacing24: CGFloat = M3.Spacing.s24
+
+        /// 分隔线/描边的视觉权重（M3 无 hairline 令牌，取值见登记表）
+        /// 卡片内分隔线（Divider）的透明度
+        static let dividerOpacity: CGFloat = 0.5
+        /// 控件描边的透明度
+        static let borderOpacity: CGFloat = 0.6
+        /// 菜单容器描边的透明度（比控件描边重一档，浮层需要边界）
+        static let menuBorderOpacity: CGFloat = 0.8
+        /// 不可见点击遮罩的透明度：给"点外部关闭"提供命中区，不是视觉值
+        static let hitTestOpacity: CGFloat = 0.001
+
+        // 编辑面板几何（M3 无面板概念，见登记表）
+        static let panelPadding: CGFloat = 20
+        /// 编辑面板内容宽：与配置窗口同宽
+        static let editorContentWidth: CGFloat = 440
+        /// 表单标签列宽（"提供商"/"端点"这类短标签）
+        static let fieldLabelWidth: CGFloat = 56
+        /// 表单字段行高（比控件高，行内上下留白）
+        static let fieldRowHeight: CGFloat = 40
+        /// 字段内水平内边距
+        static let fieldInnerPaddingH: CGFloat = 10
 
         // 下拉选择器（全部读 M3 间距/形状令牌，不散落裸值）
         /// 触发控件高：与行内控件对齐
@@ -58,9 +104,24 @@ enum Theme {
         static let menuItemCorner: CGFloat = M3.Shape.extraSmall
         /// 下拉控件最小宽
         static let dropdownWidth: CGFloat = 180
+        /// 菜单最小宽（比触发字段窄时不再收缩，避免文字挤断）
+        static let menuMinWidth: CGFloat = 200
         /// 箭头图标尺寸
         static let selectChevron: CGFloat = 10
         /// 选中勾图标尺寸
         static let selectCheck: CGFloat = 11
+        /// 尾部 chevron（导航行）
+        static let navChevron: CGFloat = 12
+
+        // 原生开关缩放（系统 NSSwitch 54×24，缩到与本页行高协调）
+        static let nativeSwitchScale: CGFloat = 0.75
+        /// 原生 NSSwitch 宽 54：这是 macOS 系统开关尺寸，不是 M3 的 52
+        static let nativeSwitchW: CGFloat = 54
+        /// 原生 NSSwitch 高 24：macOS 系统开关尺寸
+        static let nativeSwitchH: CGFloat = 24
+        /// 开关 hover 光晕内边距
+        static let switchHaloPadding: CGFloat = 4
+        /// 开关 hover 光晕透明度
+        static let switchHaloOpacity: CGFloat = 0.10
     }
 }

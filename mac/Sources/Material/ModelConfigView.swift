@@ -18,17 +18,17 @@ struct ModelConfigView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Metric.sectionGap) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Theme.Metric.spacing8) {
                     Text("已配置的模型").font(Theme.Font.smallStrong).foregroundStyle(Theme.onSurfaceVariant)
                     GroupCard {
                         ForEach(Array(profiles.enumerated()), id: \.element.id) { idx, p in
-                            if idx > 0 { Divider().overlay(Theme.outlineVariant.opacity(0.5)) }
+                            if idx > 0 { Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity)) }
                             SelectRowView(
                                 title: p.name,
                                 tag: p.id == selectedID ? "默认" : nil
                             ) { openEditor(p) }
                         }
-                        if !profiles.isEmpty { Divider().overlay(Theme.outlineVariant.opacity(0.5)) }
+                        if !profiles.isEmpty { Divider().overlay(Theme.outlineVariant.opacity(Theme.Metric.dividerOpacity)) }
                         NavRow(title: "＋ 添加模型") { openNew() }
                     }
                 }
