@@ -422,14 +422,14 @@ final class BestInputController: IMKInputController {
 
     private func plain(_ text: String) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [
-            .font: FangStyle.font(M3.Typescale.bodyLarge),
+            .font: FangStyle.fontRaw(M3.Typescale.bodyLarge),
             .foregroundColor: M3.Color.onSurface,
         ])
     }
 
     /// 润色出 diff（删的带走删除线，加的高亮）；续写把上下文压成半透明
     private func render(_ suggestion: PolishSuggestion) -> NSAttributedString {
-        let font = FangStyle.font(M3.Typescale.bodyLarge)
+        let font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
         let out = NSMutableAttributedString()
 
         switch suggestion.mode {
@@ -437,7 +437,7 @@ final class BestInputController: IMKInputController {
             // 中文逐字 diff 交错起来读不成句，改成两行对照：
             // 上行原文（删掉的标红划线），下行新文（加上的标朱红）
             let steps = Self.diff(suggestion.original, suggestion.replacement)
-            let oldFont = FangStyle.font(M3.Typescale.bodyMedium)
+            let oldFont = FangStyle.fontRaw(M3.Typescale.bodyMedium)
             // 两行之间要拉开：段后间距给第一行，换行符上的 before 不生效
             let oldStyle = NSMutableParagraphStyle()
             oldStyle.paragraphSpacing = FangStyle.Metric.spacing12

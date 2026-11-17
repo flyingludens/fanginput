@@ -62,6 +62,12 @@ enum FangStyle {
         static var spacing16: CGFloat { M3.Spacing.s16 }
         static var spacing24: CGFloat { M3.Spacing.s24 }
 
+        // ---- 设置页几何（我的定制：macOS 设置界面行高比 M3 Web 列表紧凑）----
+        /// 设置页行高：macOS 设置行（字号 13 配 32 行高）
+        static let settingsRowHeight: CGFloat = 32
+        /// 设置页/导航行尾部箭头图标（比 M3 的 24 小，配 13pt 正文）
+        static let settingsIconSize: CGFloat = 16
+
         // ---- 候选条几何（我的定制：输入法候选条是紧凑浮层，不套设置页的列表行高）----
         /// 候选行高：输入法候选条专用（16pt 字配 34 行高，上下有呼吸；26 太挤、48 太空）
         static let candidateRowHeight: CGFloat = 34
@@ -90,14 +96,33 @@ enum FangStyle {
         static var pressedOpacity: CGFloat { M3.State.pressed }
     }
 
-    // MARK: - 字体（M3 px 折算到 macOS pt）
+    // MARK: - 字体（M3 字阶 → macOS 系统字号映射）
 
-    /// CSS px = 1 Cocoa pt（W3C/Apple：Mac 上 1 CSS px 映射为 1 point，163dpi 基线一致）。
-    /// 不做任何缩放——M3 的 16px 就是 16pt，之前 ×0.82 是错缩。
-    static let pxToPt: CGFloat = 1.0
+    // M3 的字阶是「触屏/Web」尺度：body-large 16px 在 Material 体系成立，但搬到 macOS
+    // 系统级界面就偏大——macOS 正文是 13pt、小字 11pt（NSFont.systemFontSize /
+    // smallSystemFontSize）。所以这里不是把 M3 px 原样给 pt，而是**按角色映射到 macOS
+    // 的系统字号**，得到"读起来像 macOS 设置界面"的观感；字重沿用 M3 的 role 意图。
 
-    /// 便捷：M3 字阶 → 我折算后的 NSFont
+    /// M3 字阶 role → macOS 字号。只映射角色，不缩放数值——用户看到的字号是 macOS 的。
     static func font(_ ts: M3.TypeStyle) -> NSFont {
+        .systemFont(ofSize: pt(for: ts.px), weight: ts.weight)
+    }
+
+    /// 把 M3 的 px 值映射成 macOS 设置界面合理字号。
+    /// M3 的常见档：16(body-large)/14(body-medium,label-large)/12(body-small)/11(label-small)。
+    /// macOS 对应：16→13(正文)、14→13(控件标签也是正文级)、12→11(小字)、11→11。
+    static func pt(for m3px: CGFloat) -> CGFloat {
+        switch m3px {
+        case ..<12: return 11            // label-small 11 → 11
+        case 12..<14: return 11          // body-small / label-medium 12 → 11（辅助小字）
+        case 14..<16: return 13          // body-medium / label-large 14 → 13（正文/控件标签）
+        default: return 13               // body-large 16 及以上 → 13（正文，macOS 系统正文字号）
+        }
+    }
+
+    /// 输入法候选条/润色浮层专用：这类是"阅读型大字号"，不套设置页的 13pt 缩放，
+    /// 直接用 M3 px（候选字要足够大可辨认）。候选正文 16、序号 12。
+    static func fontRaw(_ ts: M3.TypeStyle) -> NSFont {
         .systemFont(ofSize: ts.px, weight: ts.weight)
     }
 

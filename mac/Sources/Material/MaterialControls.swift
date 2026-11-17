@@ -302,7 +302,7 @@ final class M3ListRow: NSControl {
         focusRingType = .none
     }
     required init?(coder: NSCoder) { fatalError() }
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: FangStyle.Metric.listItemHeight) }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: FangStyle.Metric.settingsRowHeight) }
 
     override func draw(_ dirtyRect: NSRect) {
         if hovered {
@@ -323,7 +323,7 @@ final class M3ListRow: NSControl {
             p.line(to: NSPoint(x: cx + 2, y: cy))
             p.line(to: NSPoint(x: cx - 4, y: cy - 5))
             M3.Color.onSurfaceVariant.setStroke(); p.stroke()
-            rightX -= FangStyle.Metric.iconSize
+            rightX -= FangStyle.Metric.settingsIconSize
         }
         if let trailing, !trailing.isEmpty {
             let tsAttrs: [NSAttributedString.Key: Any] = [

@@ -51,17 +51,17 @@ final class PolishPanel: NSPanel {
         card.layer?.cornerRadius = M3.Shape.medium
         card.layer?.cornerCurve = .continuous
 
-        titleLabel.font = FangStyle.font(M3.Typescale.titleSmall)
+        titleLabel.font = FangStyle.fontRaw(M3.Typescale.titleSmall)
         titleLabel.textColor = M3.Color.onSurfaceVariant
         // 标题里拼了模型返回的 note：必须能截断，否则长 note 会把面板撑到屏幕外
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.maximumNumberOfLines = 1
 
-        bodyLabel.font = FangStyle.font(M3.Typescale.bodyLarge)
+        bodyLabel.font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
         bodyLabel.textColor = M3.Color.onSurface
         bodyLabel.preferredMaxLayoutWidth = FangStyle.Metric.fieldWidth - FangStyle.Metric.spacing24 * 2
 
-        hintLabel.font = FangStyle.font(M3.Typescale.bodyMedium)
+        hintLabel.font = FangStyle.fontRaw(M3.Typescale.bodyMedium)
         hintLabel.textColor = M3.Color.onSurfaceVariant
 
         let stack = NSStackView(views: [titleLabel, bodyLabel, hintLabel])

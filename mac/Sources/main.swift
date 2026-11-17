@@ -248,10 +248,10 @@ if CommandLine.arguments.contains("--preview-polish") {
         MainActor.assumeIsolated {
             let old = "这个这个方案其实吧我觉得挺好的，就是说还要再想想。"
             let new = "这个方案整体可行，仍需进一步斟酌。"
-            let font = FangStyle.font(M3.Typescale.bodyLarge)
+            let font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
             let body = NSMutableAttributedString()
             let steps = BestInputController.diff(old, new)
-            let oldFont = FangStyle.font(M3.Typescale.bodyMedium)
+            let oldFont = FangStyle.fontRaw(M3.Typescale.bodyMedium)
             let oldStyle = NSMutableParagraphStyle()
             oldStyle.paragraphSpacing = FangStyle.Metric.spacing12
             for step in steps {
@@ -301,7 +301,7 @@ if CommandLine.arguments.contains("--preview-continue") {
     app.setActivationPolicy(.accessory)
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
-            let font = FangStyle.font(M3.Typescale.bodyLarge)
+            let font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
             let body = NSMutableAttributedString()
             body.append(NSAttributedString(string: "…个问题要处理。", attributes: [
                 .font: font, .foregroundColor: FangStyle.Semantic.inkFaint]))

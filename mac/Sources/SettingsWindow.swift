@@ -437,7 +437,8 @@ final class SettingsWindow: NSObject {
         row.addSubview(label)
         row.addSubview(toggle)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: FangStyle.Metric.listItemHeight),
+            // 开关行要容下 32 高的开关 + 上下各 8 留白（纯文字行才用 settingsRowHeight）
+            row.heightAnchor.constraint(equalToConstant: FangStyle.Metric.switchTrackHeight + FangStyle.Metric.spacing8),
             label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: FangStyle.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -FangStyle.Metric.spacing16),

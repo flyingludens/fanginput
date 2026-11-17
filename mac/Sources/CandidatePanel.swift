@@ -91,7 +91,7 @@ final class CandidatePanel: NSPanel {
         hintPanel.hidesOnDeactivate = false
         hintPanel.ignoresMouseEvents = true
         hintPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        hintLabel.font = FangStyle.font(M3.Typescale.bodySmall)
+        hintLabel.font = FangStyle.fontRaw(M3.Typescale.bodySmall)
         hintLabel.textColor = M3.Color.onSurfaceVariant
         hintPanel.contentView = hintLabel
     }
@@ -112,14 +112,14 @@ final class CandidatePanel: NSPanel {
 
         // 收起画一行；展开画全部候选，超出视口靠滚动
         let limit = expanded ? items.count : min(columns, items.count)
-        let font = FangStyle.font(M3.Typescale.bodyLarge)
+        let font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
 
         // 宽度规则按状态分：
         // - 收起态（一行）：每格只占自己那个词的宽（词宽 + 序号宽 + 内边距），短项就窄，
         //   不被同屏最长的词撑宽。
         // - 展开态（多行网格）：列要能上下对齐，全表统一取最宽词的格宽，短词补到同宽，
         //   否则每个短词各占各的宽，第二列起就参差不齐、扫读时竖线是断的。
-        let smallFont = FangStyle.font(M3.Typescale.bodySmall)
+        let smallFont = FangStyle.fontRaw(M3.Typescale.bodySmall)
         let numberWidth = ("\(columns) " as NSString).size(withAttributes: [.font: smallFont]).width
         func ownWidth(for word: String) -> CGFloat {
             let wordWidth = (word as NSString).size(withAttributes: [.font: font]).width
@@ -179,7 +179,7 @@ final class CandidatePanel: NSPanel {
         // 省略号放在最后一行的末尾（最右），表示还有更多
         if hasMore, !expanded, let lastLine = stack.arrangedSubviews.last as? NSStackView {
             let ellipsis = NSTextField(labelWithString: "…")
-            ellipsis.font = FangStyle.font(M3.Typescale.bodyLarge)
+            ellipsis.font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
             ellipsis.textColor = M3.Color.onSurfaceVariant
             ellipsis.translatesAutoresizingMaskIntoConstraints = false
             lastLine.addArrangedSubview(ellipsis)
@@ -268,11 +268,11 @@ final class CandidatePanel: NSPanel {
         let numberColor = highlighted ? FangStyle.Semantic.onAccent : M3.Color.onSurfaceVariant
         let wordColor = highlighted ? FangStyle.Semantic.onAccent : M3.Color.onSurface
         result.append(NSAttributedString(string: "\(number)  ", attributes: [
-            .font: FangStyle.font(M3.Typescale.bodySmall),
+            .font: FangStyle.fontRaw(M3.Typescale.bodySmall),
             .foregroundColor: numberColor,
         ]))
         result.append(NSAttributedString(string: word, attributes: [
-            .font: FangStyle.font(M3.Typescale.bodyLarge),
+            .font: FangStyle.fontRaw(M3.Typescale.bodyLarge),
             .foregroundColor: wordColor,
         ]))
         return result
