@@ -342,24 +342,17 @@ enum Prefs {
     }
 }
 
-
-
-/// 设置窗口：把 Rime 里常用的开关摆出来，改完自动重新部署。
+/// 设置窗口（SwiftUI 版）：NSHostingView 承载 SettingsView；这里只做窗口壳与「导入词库」入口。
 @MainActor
 final class SettingsWindow: NSObject {
     static let shared = SettingsWindow()
-
     private var window: NSWindow?
-    private var statusLabel = NSTextField(labelWithString: "")
 
     func present() {
-        if let w = window {
-            w.makeKeyAndOrderFront(nil)
-            return
-        }
-        // 界面层改用 SwiftUI：NSHostingView 承载 SettingsView，AppKit 只做窗口壳
+        if let w = window { w.makeKeyAndOrderFront(nil); return }
         let host = NSHostingView(rootView: SettingsView())
-        let size = NSSize(width: FangStyle.Metric.settingsWindowInit.width, height: FangStyle.Metric.settingsWindowInit.height)
+        let size = NSSize(width: FangStyle.Metric.settingsWindowInit.width,
+                          height: FangStyle.Metric.settingsWindowInit.height)
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
@@ -367,161 +360,27 @@ final class SettingsWindow: NSObject {
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = M3.Color.surface
         w.contentView = host
-        w.minSize = NSSize(width: FangStyle.Metric.settingsWindowMin.width, height: FangStyle.Metric.settingsWindowMin.height)
+        w.minSize = NSSize(width: FangStyle.Metric.settingsWindowMin.width,
+                           height: FangStyle.Metric.settingsWindowMin.height)
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
     }
 
-    /// 供 SwiftUI 调用的导入词库
+    /// 供 SwiftUI 视图调用：导入词库
     func doImportDict() { importDict() }
 
-    private func build() -> NSView {
-        let page = NSView()
-        page.wantsLayer = true
-        page.layer?.backgroundColor = M3.Color.surface.cgColor
-
-        let inputHeader = M3UI.sectionTitle("输入")
-        let inputCard = M3UI.groupCard([
-            switchRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:))),
-            switchRow("润色建议", isOn: Prefs.polishEnabled, action: #selector(togglePolish(_:))),
-        ])
-
-        let modelHeader = M3UI.sectionTitle("模型")
-        let modelCard = M3UI.groupCard([modelSelectRow()])
-
-        let actionsCard = M3UI.groupCard([
-            M3UI.listRow("配置模型…", chevron: true, target: self, action: #selector(openModelConfig)),
-            M3UI.listRow("导入词库…", chevron: true, target: self, action: #selector(importDict)),
-        ])
-
-        statusLabel.font = FangStyle.font(M3.Typescale.bodySmall)
-        statusLabel.textColor = M3.Color.onSurfaceVariant
-        statusLabel.lineBreakMode = .byTruncatingTail
-        statusLabel.alignment = .left
-        statusLabel.isHidden = true
-
-        let column = NSStackView(views: [inputHeader, inputCard,
-                                         modelHeader, modelCard,
-                                         actionsCard, statusLabel])
-        column.orientation = .vertical
-        column.alignment = .leading
-        column.spacing = FangStyle.Metric.spacing24
-        column.setCustomSpacing(FangStyle.Metric.spacing8, after: inputHeader)
-        column.setCustomSpacing(FangStyle.Metric.spacing8, after: modelHeader)
-        column.translatesAutoresizingMaskIntoConstraints = false
-        page.addSubview(column)
-
-        let gutter = FangStyle.Metric.spacing24
-        let fill = column.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -gutter * 2)
-        NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: page.topAnchor, constant: gutter),
-            column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: gutter),
-            fill,
-            inputCard.widthAnchor.constraint(equalTo: column.widthAnchor),
-            modelCard.widthAnchor.constraint(equalTo: column.widthAnchor),
-            actionsCard.widthAnchor.constraint(equalTo: column.widthAnchor),
-            statusLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
-        ])
-        return page
-    }
-
-    /// 开关行：标签在左、原生开关在右，行高固定
-    private func switchRow(_ title: String, isOn: Bool, action: Selector) -> NSView {
-        let row = NSView()
-        row.translatesAutoresizingMaskIntoConstraints = false
-        let label = NSTextField(labelWithString: title)
-        label.font = FangStyle.font(M3.Typescale.bodyLarge)
-        label.textColor = M3.Color.onSurface
-        label.translatesAutoresizingMaskIntoConstraints = false
-        let toggle = M3Switch()
-        toggle.isOn = isOn
-        toggle.target = self
-        toggle.action = action
-        toggle.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(label)
-        row.addSubview(toggle)
-        NSLayoutConstraint.activate([
-            // 小号开关(18高)行；内边距 12 收紧
-            row.heightAnchor.constraint(equalToConstant: 28),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: FangStyle.Metric.spacing12),
-            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -FangStyle.Metric.spacing12),
-            toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-        ])
-        return row
-    }
-
-    /// 模型行：只显示当前已配置的模型（下拉选择），不暴露端点与密钥
-    private func modelSelectRow() -> NSView {
-        let row = NSView()
-        row.translatesAutoresizingMaskIntoConstraints = false
-        let label = NSTextField(labelWithString: "当前模型")
-        label.font = FangStyle.font(M3.Typescale.bodyLarge)
-        label.textColor = M3.Color.onSurface
-        label.translatesAutoresizingMaskIntoConstraints = false
-
-        let dropdown = M3Dropdown(frame: .zero)
-        dropdown.translatesAutoresizingMaskIntoConstraints = false
-        let profiles = Prefs.modelProfiles
-        dropdown.items = profiles.map { $0.name }
-        dropdown.placeholder = "未配置"
-        if let idx = profiles.firstIndex(where: { $0.id == Prefs.selectedProfile?.id }) {
-            dropdown.selectedIndex = idx
-        }
-        dropdown.onSelect = { idx in
-            let list = Prefs.modelProfiles
-            guard idx >= 0, idx < list.count else { return }
-            Prefs.selectedProfileID = list[idx].id
-        }
-        row.addSubview(label)
-        row.addSubview(dropdown)
-        NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: FangStyle.Metric.fieldHeight + FangStyle.Metric.spacing8 * 2),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: FangStyle.Metric.spacing12),
-            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -FangStyle.Metric.spacing12),
-            dropdown.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dropdown.widthAnchor.constraint(equalToConstant: FangStyle.Metric.controlWidth),
-        ])
-        return row
-    }
-
-    @objc private func importDict() {
+    private func importDict() {
         let panel = NSOpenPanel()
-        // UTType(filenameExtension:) 是可失败初始化器：没有声明 yaml 的应用时返回 nil，
-        // 强解包会让「导入词库…」直接崩。用 .plainText 兜底。
         panel.allowedContentTypes = [UTType(filenameExtension: "yaml") ?? .plainText, .plainText]
         panel.allowsMultipleSelection = false
         panel.message = "选择要导入的词库文件"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let name = try RimeConfig.importDictionary(from: url)
-            statusLabel.stringValue = "已导入 \(name)，正在重新部署…"
-            deploy()
+            _ = try RimeConfig.importDictionary(from: url)
+            RimeConfig.redeploy { _ in }
         } catch {
-            statusLabel.stringValue = "导入失败：\(error.localizedDescription)"
-        }
-    }
-
-    @objc private func togglePunct(_ sender: M3Switch) {
-        Prefs.asciiPunct = sender.isOn
-    }
-
-    @objc private func togglePolish(_ sender: M3Switch) {
-        Prefs.polishEnabled = sender.isOn
-    }
-
-    @objc private func openModelConfig() {
-        ModelConfigWindow.shared.present()
-    }
-
-    /// 只有导入词库会用到：换词库之后必须重新部署
-    private func deploy() {
-        statusLabel.isHidden = false
-        statusLabel.stringValue = "正在重新部署…"
-        RimeConfig.redeploy { [weak self] message in
-            self?.statusLabel.stringValue = message
+            NSSound.beep()
         }
     }
 }
