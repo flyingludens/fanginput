@@ -6,6 +6,11 @@ enum AppState {
     /// 当前激活的输入控制器。全局热键要在任意应用里触发，只能从这里拿。
     static weak var activeController: BestInputController?
     static let hotKey = HotKey()
+    /// 句子缓冲放在全局：IMK 给每个输入上下文建一个控制器，写在控制器里的话
+    /// 在窗口之间切换就会丢（2026-11-17：热键触发时 buffer 恒为 0 的原因）。
+    static let sentenceBuffer = SentenceBuffer()
+    /// 建议是异步回来的，全局递增以作废过期请求
+    static var polishGeneration = 0
 }
 
 /// IMKit 胶水层。
@@ -24,12 +29,13 @@ final class BestInputController: IMKInputController {
 
     private var client: IMKTextInput? { self.client() }
 
-    // 润色：句子缓冲 + 建议窗 + 当前待采纳的建议
-    private let sentenceBuffer = SentenceBuffer()
-    private let polishPanel = PolishPanel()
+    // 润色：当前待采纳的建议（句子缓冲与代次在 AppState 里，跨控制器共享）
     private var pendingSuggestion: PolishSuggestion?
-    /// 建议是异步回来的，返回时若用户已经打到下一句，就作废
-    private var polishGeneration = 0
+    private var sentenceBuffer: SentenceBuffer { AppState.sentenceBuffer }
+    private var polishGeneration: Int {
+        get { AppState.polishGeneration }
+        set { AppState.polishGeneration = newValue }
+    }
 
     // X11 keysym
     private enum Key {
@@ -210,13 +216,29 @@ final class BestInputController: IMKInputController {
     /// 只记句子，不在句末自动弹窗——弹窗由 Cmd+; 触发（见 requestPolish）。
     private func feedPolish(_ text: String) {
         _ = sentenceBuffer.append(text)
+        // 无条件记一行：排查「按了快捷键没反应」时，这行能立刻区分是缓冲没攒到
+        // 还是热键没到。每次上屏一行，量比逐键日志小得多。
+        Log.write("polish: buffer=\(sentenceBuffer.sentence.count) 字 最近一句=\(sentenceBuffer.lastFinished.count) 字")
     }
 
     /// Cmd+; 的动作：对「当前这句」要一次建议，窗开在句首。
+    /// 每一步失败都弹窗说明原因——静默 return 会让人分不清是热键没到还是没内容。
     func requestPolish() {
-        guard Prefs.polishEnabled else { return }
         let sentence = sentenceBuffer.latest
-        guard sentence.count >= 2 else { return }
+        Log.write("polish: 触发 enabled=\(Prefs.polishEnabled) buffer=\(sentence.count) 字")
+
+        guard Prefs.polishEnabled else {
+            PolishPanel.shared.showNotice("润色未开启",
+                                          detail: "在设置里勾选「润色建议」",
+                                          near: caretRect())
+            return
+        }
+        guard sentence.count >= 2 else {
+            PolishPanel.shared.showNotice("没有可润色的内容",
+                                          detail: "当前缓冲区 \(sentence.count) 字，先打几个字再按",
+                                          near: caretRect())
+            return
+        }
 
         // 位置在异步返回前算好：等回来时光标可能已经挪了
         let anchor = sentenceStartRect(sentence)
@@ -225,9 +247,15 @@ final class BestInputController: IMKInputController {
         let generation = polishGeneration
         PolishService.preferred.polish(sentence) { [weak self] suggestion in
             DispatchQueue.main.async {
-                guard let self, let suggestion, generation == self.polishGeneration else { return }
+                guard let suggestion else {
+                    PolishPanel.shared.showNotice("这一句没有建议",
+                                                  detail: "已通读，不需要改",
+                                                  near: anchor)
+                    return
+                }
+                guard let self, generation == self.polishGeneration else { return }
                 self.pendingSuggestion = suggestion
-                self.polishPanel.show(suggestion, near: anchor)
+                PolishPanel.shared.show(suggestion, near: anchor)
             }
         }
     }
@@ -271,7 +299,7 @@ final class BestInputController: IMKInputController {
     private func dismissSuggestion() {
         pendingSuggestion = nil
         polishGeneration += 1
-        polishPanel.hidePanel()
+        PolishPanel.shared.hidePanel()
     }
 
     /// 全角标点转半角。只转标点本身，词里的汉字与字母不动。

@@ -5,6 +5,9 @@ import Cocoa
 /// 不用 `IMKCandidates`，也不进候选窗——候选窗只在有组合串时存在，
 /// 而润色发生在句子已经上屏之后，两者的生命周期互斥。
 final class PolishPanel: NSPanel {
+    /// 单例：热键触发时即使没有活动的输入会话，也要能把状态显示出来
+    static let shared = PolishPanel()
+
     private let titleLabel = NSTextField(labelWithString: "润色")
     private let bodyLabel = NSTextField(wrappingLabelWithString: "")
     private let hintLabel = NSTextField(labelWithString: "Tab 采纳    Esc 忽略")
@@ -62,6 +65,19 @@ final class PolishPanel: NSPanel {
         self.suggestion = suggestion
         titleLabel.stringValue = "润色 · \(suggestion.note)"
         bodyLabel.stringValue = suggestion.polished
+        hintLabel.stringValue = "Tab 采纳    Esc 忽略"
+        hintLabel.isHidden = false
+        layoutCard(above: caret)
+        orderFrontRegardless()
+    }
+
+    /// 无建议时也显示：调试期用它区分「热键没生效」和「生效了但没有内容」
+    func showNotice(_ title: String, detail: String, near caret: NSRect) {
+        suggestion = nil
+        titleLabel.stringValue = title
+        bodyLabel.stringValue = detail
+        hintLabel.stringValue = ""
+        hintLabel.isHidden = true
         layoutCard(above: caret)
         orderFrontRegardless()
     }
