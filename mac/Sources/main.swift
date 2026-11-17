@@ -172,7 +172,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--polish-llm-test") {
     let group = DispatchGroup()
     group.enter()
     let started = Date()
-    llm.suggest(mode: .rewrite, selected: arg, before: arg) { suggestion in
+    llm.suggest(mode: .rewrite, selected: arg, before: arg, after: "") { suggestion in
         let spent = Date().timeIntervalSince(started)
         if let suggestion {
             print(String(format: "耗时：%.1f 秒", spent))
@@ -189,15 +189,18 @@ if let i = CommandLine.arguments.firstIndex(of: "--polish-llm-test") {
 if let i = CommandLine.arguments.firstIndex(of: "--continue-test") {
     let arg = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1]
         : "这个方案整体可以，不过还有几个问题要处理。"
+    // 第二个参数是光标之后的文字；给了它就是要「衔接」而不是「往下写」
+    let after = (i + 2 < CommandLine.arguments.count) ? CommandLine.arguments[i + 2] : ""
     guard let llm = LLMPolisher.fromDefaults() else {
         print("没有配置模型")
         exit(1)
     }
-    print("上文：\(arg)")
+    print("光标前：\(arg)")
+    if !after.isEmpty { print("光标后：\(after)") }
     let group = DispatchGroup()
     group.enter()
     let started = Date()
-    llm.suggest(mode: .continueWriting, selected: nil, before: arg) { suggestion in
+    llm.suggest(mode: .continueWriting, selected: nil, before: arg, after: after) { suggestion in
         let spent = Date().timeIntervalSince(started)
         if let suggestion {
             print(String(format: "耗时：%.1f 秒", spent))
@@ -238,15 +241,19 @@ if CommandLine.arguments.contains("--preview-polish") {
             let body = NSMutableAttributedString()
             let steps = BestInputController.diff(old, new)
             let oldFont = Fang.font(Fang.Text.md, .regular)
+            let oldStyle = NSMutableParagraphStyle()
+            oldStyle.paragraphSpacing = Fang.space12
             for step in steps {
                 switch step {
                 case .same(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: oldFont, .foregroundColor: Fang.inkTertiary]))
+                        .font: oldFont, .foregroundColor: Fang.inkTertiary,
+                        .paragraphStyle: oldStyle]))
                 case .removed(let t):
                     body.append(NSAttributedString(string: t, attributes: [
                         .font: oldFont, .foregroundColor: Fang.danger,
-                        .strikethroughStyle: NSUnderlineStyle.single.rawValue]))
+                        .strikethroughStyle: NSUnderlineStyle.single.rawValue,
+                        .paragraphStyle: oldStyle]))
                 case .inserted:
                     break
                 }
@@ -261,7 +268,7 @@ if CommandLine.arguments.contains("--preview-polish") {
                     break
                 case .inserted(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: font, .foregroundColor: Fang.accent]))
+                        .font: font, .foregroundColor: Fang.positive]))
                 }
             }
             let panel = PolishPanel()
@@ -285,12 +292,12 @@ if CommandLine.arguments.contains("--preview-continue") {
         MainActor.assumeIsolated {
             let font = Fang.font(Fang.Text.lg, .regular)
             let body = NSMutableAttributedString()
-            body.append(NSAttributedString(string: "还有几个问题要处理。", attributes: [
-                .font: font, .foregroundColor: Fang.inkTertiary]))
-            body.append(NSAttributedString(string: "首先，接口超时策略需要细化，其次异常回滚机制也要明确。", attributes: [
-                .font: font, .foregroundColor: Fang.inkPrimary]))
-            body.append(NSAttributedString(string: "这些做完再上线。", attributes: [
-                .font: font, .foregroundColor: Fang.inkTertiary]))
+            body.append(NSAttributedString(string: "…个问题要处理。", attributes: [
+                .font: font, .foregroundColor: Fang.inkFaint]))
+            body.append(NSAttributedString(string: "比如接口文档的更新以及异常回滚机制，这两块需要补充具体说明。", attributes: [
+                .font: font, .foregroundColor: Fang.positive]))
+            body.append(NSAttributedString(string: "处理完之后…", attributes: [
+                .font: font, .foregroundColor: Fang.inkFaint]))
             let panel = PolishPanel()
             panel.show(title: "续写 · 模型续写", body: body,
                        hint: "Tab 采纳    Esc 忽略",

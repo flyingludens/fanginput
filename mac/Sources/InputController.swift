@@ -275,7 +275,7 @@ final class BestInputController: IMKInputController {
                                 suggestion: nil, near: anchor)
 
         polisher.suggest(mode: mode, selected: isRewrite ? captured.text : nil,
-                         before: captured.text) { [weak self] suggestion in
+                         before: captured.text, after: pendingAfter) { [weak self] suggestion in
             DispatchQueue.main.async {
                 guard let self, generation == self.polishGeneration else { return }
                 guard let suggestion else {
@@ -401,17 +401,22 @@ final class BestInputController: IMKInputController {
             // 上行原文（删掉的标红划线），下行新文（加上的标朱红）
             let steps = Self.diff(suggestion.original, suggestion.replacement)
             let oldFont = Fang.font(Fang.Text.md, Fang.Weight.normal)
+            // 两行之间要拉开：段后间距给第一行，换行符上的 before 不生效
+            let oldStyle = NSMutableParagraphStyle()
+            oldStyle.paragraphSpacing = Fang.space12
             for step in steps {
                 switch step {
                 case .same(let text):
                     out.append(NSAttributedString(string: text, attributes: [
                         .font: oldFont, .foregroundColor: Fang.inkTertiary,
+                        .paragraphStyle: oldStyle,
                     ]))
                 case .removed(let text):
                     out.append(NSAttributedString(string: text, attributes: [
                         .font: oldFont,
                         .foregroundColor: Fang.danger,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
+                        .paragraphStyle: oldStyle,
                     ]))
                 case .inserted:
                     break
@@ -428,24 +433,25 @@ final class BestInputController: IMKInputController {
                     break
                 case .inserted(let text):
                     out.append(NSAttributedString(string: text, attributes: [
-                        .font: font, .foregroundColor: Fang.accent,
+                        .font: font, .foregroundColor: Fang.positive,
                     ]))
                 }
             }
         case .continueWriting:
-            let tail = String(suggestion.original.suffix(24))
-            let head = String(pendingAfter.prefix(24))
+            // 上下文只留几个字：这里是提示「接在哪」，不是让人重读全文
+            let tail = String(suggestion.original.suffix(6))
+            let head = String(pendingAfter.prefix(6))
             if !tail.isEmpty {
-                out.append(NSAttributedString(string: tail, attributes: [
-                    .font: font, .foregroundColor: Fang.inkTertiary,
+                out.append(NSAttributedString(string: "…\(tail)", attributes: [
+                    .font: font, .foregroundColor: Fang.inkFaint,
                 ]))
             }
             out.append(NSAttributedString(string: suggestion.replacement, attributes: [
-                .font: font, .foregroundColor: Fang.inkPrimary,
+                .font: font, .foregroundColor: Fang.positive,
             ]))
             if !head.isEmpty {
-                out.append(NSAttributedString(string: head, attributes: [
-                    .font: font, .foregroundColor: Fang.inkTertiary,
+                out.append(NSAttributedString(string: "\(head)…", attributes: [
+                    .font: font, .foregroundColor: Fang.inkFaint,
                 ]))
             }
         }

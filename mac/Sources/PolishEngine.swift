@@ -46,7 +46,8 @@ protocol Polisher {
     /// - Parameters:
     ///   - selected: 有选区的润色模式下是选中的文字；续写时为 nil
     ///   - before: 光标之前的文字（续写要用，润色用来做上下文）
-    func suggest(mode: PolishMode, selected: String?, before: String,
+    /// - Parameter after: 光标之后的文字（续写要把前后接起来）
+    func suggest(mode: PolishMode, selected: String?, before: String, after: String,
                  completion: @escaping (PolishSuggestion?) -> Void)
 }
 
@@ -56,7 +57,7 @@ protocol Polisher {
 struct RulePolisher: Polisher {
     let name = "本地规则"
 
-    func suggest(mode: PolishMode, selected: String?, before: String,
+    func suggest(mode: PolishMode, selected: String?, before: String, after: String,
                  completion: @escaping (PolishSuggestion?) -> Void) {
         // 规则能做的只有「把病句改掉」，续写要理解语义，不是规则该干的
         guard mode == .rewrite, let selected else {
@@ -160,14 +161,17 @@ struct LLMPolisher: Polisher {
                            model: model.isEmpty ? "gpt-4o-mini" : model)
     }
 
-    func suggest(mode: PolishMode, selected: String?, before: String,
+    func suggest(mode: PolishMode, selected: String?, before: String, after: String,
                  completion: @escaping (PolishSuggestion?) -> Void) {
         let payload: String
         switch mode {
         case .rewrite:
             payload = selected ?? ""
         case .continueWriting:
-            payload = before
+            // 光标之后有内容时是「衔接」，没有才是「往下写」
+            payload = after.isEmpty
+                ? "【光标前】\n\(before)"
+                : "【光标前】\n\(before)\n【光标后】\n\(after)"
         }
         guard !payload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             completion(nil)
@@ -194,6 +198,8 @@ struct LLMPolisher: Polisher {
 
         let body: [String: Any] = [
             "model": model,
+            // 短文本改写不需要推理链：关掉思考，省一半往返时间
+            "reasoning_effort": "none",
             "temperature": mode == .rewrite ? 0.3 : 0.7,
             "messages": [
                 ["role": "system", "content": instruction],

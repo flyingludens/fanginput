@@ -102,6 +102,10 @@ enum Fang {
     static let accent = NSColor(srgbRed: 0.7647, green: 0.1529, blue: 0.1686, alpha: 1)      // #c3272b
     static let onAccent = NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
     static let danger = NSColor(srgbRed: 0.9255, green: 0.0745, blue: 0.0745, alpha: 1)      // #ec1313
+    /// 增量（diff 里新增的文字）。fang-style 原色板只有强调与危险两色，
+    /// 润色的「改好了」需要第三种语义色。取偏暗的绿 #2ea043：系统绿 #30d158
+    /// 在纯黑底上太扎眼，盖过正文本身。
+    static let positive = NSColor(srgbRed: 0.1804, green: 0.6275, blue: 0.2627, alpha: 1)   // #2ea043
 
     // MARK: - 状态填充三档（墨色混进 surface）
 
