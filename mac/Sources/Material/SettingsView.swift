@@ -256,7 +256,7 @@ struct DictionarySection: View {
     @State private var items: [DictRowModel] = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        GroupCard {
             Button {
                 expanded.toggle()
                 if expanded { reload() }
@@ -277,15 +277,14 @@ struct DictionarySection: View {
             .buttonStyle(.plain)
 
             if expanded {
-                GroupCard {
-                    NavRow(title: "＋ 添加词库") {
-                        SettingsWindow.shared.doImportDict()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reload() }
-                    }
-                    ForEach(items) { item in
-                        Divider().overlay(Theme.outlineVariant.opacity(0.5))
-                        DictToggleRow(item: item, onToggle: { on in toggle(item, on) })
-                    }
+                Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                NavRow(title: "＋ 添加词库") {
+                    SettingsWindow.shared.doImportDict()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reload() }
+                }
+                ForEach(items) { item in
+                    Divider().overlay(Theme.outlineVariant.opacity(0.5))
+                    DictToggleRow(item: item, onToggle: { on in toggle(item, on) })
                 }
             }
         }
