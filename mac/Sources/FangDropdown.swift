@@ -22,6 +22,8 @@ final class FangDropdown: NSView {
     private let listBody = NSView()
     private let listStack = NSStackView()
     private var isOpen = false
+    /// 键盘高亮所在行（打开面板时从当前选中项起算），↑↓ 移它、回车落它、Esc 撤离
+    private var highlighted = 0
     private var monitor: Any?
     private var resignObserver: NSObjectProtocol?
 
@@ -30,12 +32,15 @@ final class FangDropdown: NSView {
         wantsLayer = true
         layer?.cornerRadius = Fang.radiusSM
         layer?.backgroundColor = Fang.surface.cgColor
+        layer?.borderWidth = 0
         translatesAutoresizingMaskIntoConstraints = false
         heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
         setupPanel()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var acceptsFirstResponder: Bool { true }
 
     override var intrinsicContentSize: NSSize {
         // 宽度按内容收敛：最宽选项 + 左右内边距 + 箭头，夹在 [96, 320]；不拿长条显示几个字。
@@ -118,16 +123,28 @@ final class FangDropdown: NSView {
 
     private func open() {
         guard !items.isEmpty else { return }
+        highlighted = min(max(selectedIndex, 0), items.count - 1)
         rebuildRows()
         positionPanel()
         listPanel.orderFrontRegardless()
         isOpen = true
+        setRing(true)
 
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
             guard let self, self.isOpen else { return event }
             if event.type == .keyDown {
-                if event.keyCode == 53 { self.close(); return nil }   // Esc
-                return event
+                switch event.keyCode {
+                case 53:                                     // Esc
+                    self.close(); return nil
+                case 125:                                    // ↓
+                    self.moveHighlight(1); return nil
+                case 126:                                    // ↑
+                    self.moveHighlight(-1); return nil
+                case 36, 76:                                 // Enter / 小键盘 Enter
+                    self.commitHighlighted(); return nil
+                default:
+                    return event
+                }
             }
             guard let win = event.window else { self.close(); return event }
             let point = win.convertPoint(toScreen: event.locationInWindow)
@@ -147,9 +164,16 @@ final class FangDropdown: NSView {
     private func close() {
         guard isOpen else { return }
         isOpen = false
+        setRing(false)
         listPanel.orderOut(nil)
         if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver); self.resignObserver = nil }
+    }
+
+    /// 打开时描一圈 accent 焦点边，关闭撤掉
+    private func setRing(_ on: Bool) {
+        layer?.borderWidth = on ? 1 : 0
+        layer?.borderColor = on ? Fang.accent.cgColor : NSColor.clear.cgColor
     }
 
     private func screenRect() -> NSRect {
@@ -160,7 +184,9 @@ final class FangDropdown: NSView {
     private func rebuildRows() {
         listStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for (i, title) in items.enumerated() {
-            let row = DropdownRow(title: title, index: i, selected: i == selectedIndex)
+            let row = DropdownRow(title: title, index: i,
+                                  selected: i == selectedIndex,
+                                  highlighted: i == highlighted)
             row.onPick = { [weak self] idx in
                 guard let self else { return }
                 self.selectedIndex = idx
@@ -171,6 +197,22 @@ final class FangDropdown: NSView {
             row.widthAnchor.constraint(equalTo: listStack.widthAnchor).isActive = true
             row.heightAnchor.constraint(equalToConstant: Fang.btnHeightLG).isActive = true
         }
+    }
+
+    /// 键盘上下移动高亮行（不回绕，到顶/底停住）
+    private func moveHighlight(_ delta: Int) {
+        let next = min(max(highlighted + delta, 0), items.count - 1)
+        guard next != highlighted else { return }
+        highlighted = next
+        rebuildRows()
+    }
+
+    /// 回车落到高亮行：选中并回调、关闭
+    private func commitHighlighted() {
+        guard highlighted >= 0, highlighted < items.count else { close(); return }
+        selectedIndex = highlighted
+        onSelect?(highlighted)
+        close()
     }
 
     private func positionPanel() {
@@ -193,19 +235,21 @@ final class FangDropdown: NSView {
     }
 }
 
-/// 下拉里的一行选项：自绘 hover / 选中填充与文字。
+/// 下拉里的一行选项：自绘 hover / 选中填充与文字；键盘高亮带一圈 accent 内边。
 private final class DropdownRow: NSView {
     private let title: String
     private let index: Int
     private let selected: Bool
+    private let highlighted: Bool
     private var hovered = false { didSet { needsDisplay = true } }
     var onPick: ((Int) -> Void)?
     private var tracking: NSTrackingArea?
 
-    init(title: String, index: Int, selected: Bool) {
+    init(title: String, index: Int, selected: Bool, highlighted: Bool) {
         self.title = title
         self.index = index
         self.selected = selected
+        self.highlighted = highlighted
         super.init(frame: .zero)
     }
 
@@ -213,7 +257,16 @@ private final class DropdownRow: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         if selected { Fang.selectedFill.setFill(); bounds.fill() }
+        else if highlighted { Fang.selectedFill.setFill(); bounds.fill() }
         else if hovered { Fang.hoverFill.setFill(); bounds.fill() }
+
+        if highlighted {
+            let ring = bounds.insetBy(dx: 1, dy: 1)
+            let p = NSBezierPath(roundedRect: ring, xRadius: Fang.radiusXS, yRadius: Fang.radiusXS)
+            p.lineWidth = 1
+            Fang.accent.setStroke()
+            p.stroke()
+        }
         let attrs: [NSAttributedString.Key: Any] = [
             .font: Fang.font(Fang.Text.md, selected ? Fang.Weight.strong : Fang.Weight.normal),
             .foregroundColor: selected ? Fang.inkPrimary : Fang.inkSecondary,

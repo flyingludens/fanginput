@@ -244,8 +244,11 @@ final class FangRow: NSControl {
 }
 
 /// 带内边距的输入框：surface-high 填充 + 圆角，文本左右各留 8pt。
-final class FangField: NSView {
+/// 内层 NSTextField 关掉系统焦点环，改由容器自绘一圈 accent 焦点边——系统环在本色板上
+/// 常被设成透明，用户看不出哪个框在编辑。
+final class FangField: NSView, NSTextFieldDelegate {
     let field: NSTextField
+    private var focused = false
 
     init(secure: Bool) {
         field = secure ? NSSecureTextField() : NSTextField()
@@ -255,6 +258,7 @@ final class FangField: NSView {
         layer?.backgroundColor = Fang.surfaceHigh.cgColor
         layer?.cornerRadius = Fang.radiusSM
         layer?.cornerCurve = .continuous
+        layer?.borderWidth = 0
         heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
 
         field.isBordered = false
@@ -263,6 +267,7 @@ final class FangField: NSView {
         field.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
         field.textColor = Fang.inkPrimary
         field.translatesAutoresizingMaskIntoConstraints = false
+        field.delegate = self
         addSubview(field)
         NSLayoutConstraint.activate([
             field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Fang.space8),
@@ -276,5 +281,16 @@ final class FangField: NSView {
     var stringValue: String {
         get { field.stringValue }
         set { field.stringValue = newValue }
+    }
+
+    /// 焦点环：编辑中描一圈 accent 边，离开撤掉
+    func controlTextDidBeginEditing(_ obj: Notification) { setFocused(true) }
+    func controlTextDidEndEditing(_ obj: Notification) { setFocused(false) }
+
+    private func setFocused(_ on: Bool) {
+        guard on != focused else { return }
+        focused = on
+        layer?.borderWidth = on ? 1 : 0
+        layer?.borderColor = on ? Fang.accent.cgColor : NSColor.clear.cgColor
     }
 }

@@ -16,6 +16,7 @@ final class ModelConfigWindow: NSObject {
     private var editKey: FangField?
     private var editModel: FangField?
     private var editProvider: FangDropdown?
+    private var editError: NSTextField?
     private var editingID: String?
     private var isNew = false
 
@@ -174,22 +175,30 @@ final class ModelConfigWindow: NSObject {
             FangUI.fieldRow("模型", control: editModel!, width: Fang.fieldWidthWide),
         ])
 
-        let title = NSTextField(labelWithString: isNew ? "添加模型" : "编辑模型")
-        title.font = Fang.font(Fang.Text.lg, Fang.Weight.strong)
-        title.textColor = Fang.inkPrimary
+        // 内联错误：固定占位（用 visibility 而非隐藏），出现时不把按钮往下挤，避免鼠标点空
+        let error = NSTextField(labelWithString: "")
+        error.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
+        error.textColor = Fang.danger
+        error.lineBreakMode = .byTruncatingTail
+        error.translatesAutoresizingMaskIntoConstraints = false
+        error.isHidden = true
+        editError = error
 
+        // 标题进窗口标题栏，不占内容区（规范：对话框用标题栏命名，内容区只放字段）
         // 按钮组在表单卡之外（Apple：控件与按钮间留 12pt），右对齐，按钮间距 12
-        let column = NSStackView(views: [title, form, actions])
+        let column = NSStackView(views: [form, error, actions])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = Fang.space12
         column.setCustomSpacing(Fang.space12, after: form)
+        column.setCustomSpacing(Fang.space12, after: error)
         column.translatesAutoresizingMaskIntoConstraints = false
+        error.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
 
         let panel = NSPanel(contentRect: NSRect(origin: .zero, size: NSSize(width: 560, height: 320)),
-                            styleMask: [.titled, .closable, .nonactivatingPanel],
+                            styleMask: [.titled, .closable],
                             backing: .buffered, defer: false)
-        panel.title = ""
+        panel.title = isNew ? "添加模型" : "编辑模型"
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.backgroundColor = Fang.bg
         panel.isFloatingPanel = true
@@ -200,7 +209,9 @@ final class ModelConfigWindow: NSObject {
         form.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
 
         // 内容容器：四周 16 内边距，标题不贴角、卡片不顶边
-        let container = NSView()
+        // 用能响应 Esc 的容器：Esc 走 cancelOperation，等价于「取消」
+        let container = EscClosingView()
+        container.onCancel = { [weak self] in self?.cancelEdit() }
         container.wantsLayer = true
         container.layer?.backgroundColor = Fang.bg.cgColor
         container.translatesAutoresizingMaskIntoConstraints = true
@@ -222,7 +233,10 @@ final class ModelConfigWindow: NSObject {
             let vf = screen.visibleFrame
             panel.setFrameOrigin(NSPoint(x: vf.midX - 235, y: vf.midY - 160))
         }
-        panel.orderFrontRegardless()
+        // 打开即获得焦点：面板成 key window，首字段（名称）进编辑态，用户可立即打字
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        if let first = editName { panel.makeFirstResponder(first.field) }
     }
 
     private func closeEditor() {
@@ -233,6 +247,7 @@ final class ModelConfigWindow: NSObject {
         editKey = nil
         editModel = nil
         editProvider = nil
+        editError = nil
         reload()
     }
 
@@ -251,6 +266,20 @@ final class ModelConfigWindow: NSObject {
 
     @objc private func cancelEdit() { closeEditor() }
 
+    /// 弹窗内错误：显示一行红字并把焦点移到出错字段（若给了就是它）
+    private func showEditorError(_ text: String, focus: FangField?) {
+        editError?.stringValue = text
+        editError?.isHidden = false
+        if let focus, let panel = editPanel {
+            panel.makeFirstResponder(focus.field)
+        }
+    }
+
+    private func hideEditorError() {
+        editError?.isHidden = true
+        editError?.stringValue = ""
+    }
+
     @objc private func saveProfile() {
         func trimmed(_ box: FangField?) -> String {
             (box?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -259,10 +288,17 @@ final class ModelConfigWindow: NSObject {
         let endpoint = trimmed(editEndpoint)
         let model = trimmed(editModel)
         let key = trimmed(editKey)
-        guard !name.isEmpty, !endpoint.isEmpty else {
-            showStatus("名称和端点不能为空")
+        // 提交时校验：哪个先空就聚焦哪个（规范：move focus to the first invalid field），
+        // 错误显示在弹窗内、不靠列表页那行看不见的 status
+        if name.isEmpty {
+            showEditorError("请填写名称", focus: editName)
             return
         }
+        if endpoint.isEmpty {
+            showEditorError("请填写端点", focus: editEndpoint)
+            return
+        }
+        hideEditorError()
         var list = Prefs.modelProfiles
         let id = editingID ?? UUID().uuidString
         let profile = ModelProfile(id: id, name: name, endpoint: endpoint,
@@ -387,4 +423,11 @@ final class ModelConfigWindow: NSObject {
             }
         }.resume()
     }
+}
+
+/// 编辑弹窗的内容容器：接管 Esc（cancelOperation）触发取消，其余键交回默认链。
+/// 不这么做的话，NSPanel 没挂 cancel action，Esc 不会关闭窗口。
+private final class EscClosingView: NSView {
+    var onCancel: (() -> Void)?
+    override func cancelOperation(_ sender: Any?) { onCancel?() }
 }
