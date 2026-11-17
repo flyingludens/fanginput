@@ -473,6 +473,15 @@ if CommandLine.arguments.contains("--activate") {
     exit(InputSource.isSelected(s) ? 0 : 2)
 }
 
+if CommandLine.arguments.contains("--model-config") {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    app.activate(ignoringOtherApps: true)
+    DispatchQueue.main.async { MainActor.assumeIsolated { ModelConfigWindow.shared.present() } }
+    app.run()
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--settings") {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)

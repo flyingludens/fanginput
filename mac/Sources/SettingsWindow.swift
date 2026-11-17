@@ -525,17 +525,17 @@ final class SettingsWindow: NSObject {
         page.wantsLayer = true
         page.layer?.backgroundColor = Fang.bg.cgColor
 
-        let inputTitle = sectionTitle("输入")
-        let inputRows = rowsContainer([
+        let inputTitle = FangUI.sectionTitle("输入")
+        let inputRows = FangUI.rowsContainer([
             switchRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:))),
             switchRow("润色建议", isOn: Prefs.polishEnabled, action: #selector(togglePolish(_:))),
         ])
 
-        let modelTitle = sectionTitle("模型")
-        let modelRows = rowsContainer([modelSelectRow()])
+        let modelTitle = FangUI.sectionTitle("模型")
+        let modelRows = FangUI.rowsContainer([modelSelectRow()])
 
         // 动作行放内容流末尾，右对齐
-        let actions = actionsRow([
+        let actions = FangUI.actionsRow([
             pillButton("配置模型…", action: #selector(openModelConfig)),
             pillButton("导入词库…", action: #selector(importDict)),
         ])
@@ -570,33 +570,6 @@ final class SettingsWindow: NSObject {
         ])
         columnRef = column
         return page
-    }
-
-    /// 分区标题：sm / tertiary，位于行组上方（页面标题在窗口标题栏，正文不再重复）
-    private func sectionTitle(_ text: String) -> NSTextField {
-        let l = NSTextField(labelWithString: text)
-        l.font = Fang.font(Fang.Text.sm, Fang.Weight.medium)
-        l.textColor = Fang.inkTertiary
-        return l
-    }
-
-    /// 行组：无外层卡片/表格，只在行间画发丝线（简单选项不该套表格）
-    private func rowsContainer(_ rows: [NSView]) -> NSView {
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 0
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        for (i, row) in rows.enumerated() {
-            if i > 0 {
-                let line = Fang.hairline()
-                stack.addArrangedSubview(line)
-                line.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-            }
-            stack.addArrangedSubview(row)
-            row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-        }
-        return stack
     }
 
     /// 开关行：标签在左、原生开关在右，行高固定
@@ -660,27 +633,8 @@ final class SettingsWindow: NSObject {
         return row
     }
 
-    /// 动作行：一个等宽的容器，按钮从左到右紧挨、整体贴右。
-    private func actionsRow(_ buttons: [NSButton]) -> NSView {
-        let row = NSView()
-        row.translatesAutoresizingMaskIntoConstraints = false
-        row.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
-        var previous: NSButton?
-        for button in buttons {
-            button.translatesAutoresizingMaskIntoConstraints = false
-            row.addSubview(button)
-            button.centerYAnchor.constraint(equalTo: row.centerYAnchor).isActive = true
-            if let previous {
-                button.leadingAnchor.constraint(equalTo: previous.trailingAnchor,
-                                                constant: Fang.space8).isActive = true
-            }
-            previous = button
-        }
-        previous?.trailingAnchor.constraint(equalTo: row.trailingAnchor).isActive = true
-        return row
-    }
-
-    private func pillButton(_ title: String, action: Selector) -> NSButton {        let b = PillButton(title: title, target: self, action: action)
+    private func pillButton(_ title: String, action: Selector) -> NSButton {
+        let b = PillButton(title: title, target: self, action: action)
         b.font = Fang.font(Fang.Text.md, Fang.Weight.medium)
         b.translatesAutoresizingMaskIntoConstraints = false
         b.widthAnchor.constraint(greaterThanOrEqualToConstant: Fang.space24 * 2 + Fang.btnHeightSM).isActive = true
