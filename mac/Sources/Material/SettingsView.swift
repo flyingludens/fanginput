@@ -398,29 +398,6 @@ struct DictToggleRow: View {
     }
 }
 
-/// 小按钮（用于行内，如「配置模型」）：纵向撑满所在行，与左侧卡片等高
-struct MiniButton: View {
-    let title: String
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(Theme.Font.body)
-                .foregroundStyle(Theme.onSurface)
-                .fixedSize()
-                .padding(.horizontal, 14)
-                .frame(maxHeight: .infinity)
-                .background(Theme.surfaceContainerHigh)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Theme.outline.opacity(0.5), lineWidth: 1))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .frame(maxHeight: .infinity)
-    }
-}
 
 /// M3 filled icon button：40×40 圆形实心（主色底 + on-accent 图标），hover/pressed 状态层 8%/12%
 struct M3IconButton: View {

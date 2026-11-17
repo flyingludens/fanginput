@@ -37,15 +37,15 @@ struct EditorSheet: View {
                         Text("OpenAI 兼容").tag(0)
                         Text("自定义").tag(1)
                     }
-                    .labelsHidden().pickerStyle(.menu)
+                    .labelsHidden().pickerStyle(.menu).focusEffectDisabled()
                     .onChange(of: provider) { _, v in if v == 0 { applyPreset() } }
                 }
                 fieldDivider
-                FieldRow(label: "端点") { TextField("", text: $endpoint).textFieldStyle(.roundedBorder) }
+                FieldRow(label: "端点") { TextField("", text: $endpoint).m3Field() }
                 fieldDivider
-                FieldRow(label: "密钥") { SecureField("", text: $key).textFieldStyle(.roundedBorder) }
+                FieldRow(label: "密钥") { SecureField("", text: $key).m3Field() }
                 fieldDivider
-                FieldRow(label: "模型") { TextField("", text: $model).textFieldStyle(.roundedBorder) }
+                FieldRow(label: "模型") { TextField("", text: $model).m3Field() }
             }
 
             if let status {
@@ -53,8 +53,8 @@ struct EditorSheet: View {
             }
 
             HStack(spacing: 8) {
-                M3Button(title: "拉取模型", variant: .outlined, enabled: !busy) { fetchModels() }
-                M3Button(title: "测试连接", variant: .outlined, enabled: !busy) { testConnection() }
+                M3Button(title: "拉取模型", variant: .text, enabled: !busy) { fetchModels() }
+                M3Button(title: "测试连接", variant: .text, enabled: !busy) { testConnection() }
                 if let onDelete {
                     M3Button(title: "删除", variant: .text, destructive: true) { onDelete(); dismiss() }
                 }
@@ -193,5 +193,19 @@ enum ModelNet {
                 completion(.success(first))
             }
         }.resume()
+    }
+}
+
+/// 与设置页一致的字段外观：surfaceContainerHigh + 圆角 + 细描边（无系统 roundedBorder）
+extension View {
+    func m3Field() -> some View {
+        self
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 10)
+            .frame(height: Theme.Metric.controlHeight)
+            .background(Theme.surfaceContainerHigh)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Metric.selectCorner, style: .continuous)
+                .stroke(Theme.outline.opacity(0.6), lineWidth: M3.Component.outlineWidth))
     }
 }
