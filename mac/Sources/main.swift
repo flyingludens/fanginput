@@ -311,6 +311,43 @@ if CommandLine.arguments.contains("--preview-continue") {
     app.run()
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--preview-candidates") {
+    setvbuf(stdout, nil, _IONBF, 0)   // 之后要进 runloop，输出得立刻可见
+    // 真实数据预览：跑 rime 取某个输入的全部候选，按展开态画出来
+    let input = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1] : "de"
+    RimeBridge.shared().setup()
+    for ch in input {
+        _ = RimeBridge.shared().processKey(UInt16(ch.asciiValue ?? 0), modifiers: 0)
+    }
+    var all = RimeBridge.shared().candidates()
+    var advanced = 0
+    while !RimeBridge.shared().isLastPage() {
+        _ = RimeBridge.shared().processKey(0xFF56, modifiers: 0)
+        let next = RimeBridge.shared().candidates()
+        if next.isEmpty { break }
+        print("第 \(advanced + 2) 页 pageNo=\(RimeBridge.shared().pageNo()): \(next)")
+        all += next
+        advanced += 1
+    }
+    for _ in 0 ..< advanced {
+        _ = RimeBridge.shared().processKey(0xFF55, modifiers: 0)
+    }
+    print("共 \(all.count) 个候选：\(all)")
+
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            let panel = CandidatePanel()
+            panel.show(items: all.enumerated().map { (index: $0.offset, word: $0.element) },
+                       hint: "[ ] 切换行    数字选当前行",
+                       near: NSRect(x: 200, y: 600, width: 2, height: 20),
+                       expanded: true, hasMore: false)
+        }
+    }
+    app.run()
+}
+
 if CommandLine.arguments.contains("--preview-panel") {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)

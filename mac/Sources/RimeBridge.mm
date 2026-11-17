@@ -43,7 +43,14 @@ static RimeApi *rime(void) {
     // 必须给绝对路径：user_data_dir 传空串会让 librime 报
     // "Error creating user data dir"，配置加载不出来，候选永远是空。
     static char dataDir[PATH_MAX];
-    snprintf(dataDir, sizeof(dataDir), "%s/Library/Rime", [NSHomeDirectory() UTF8String]);
+    // 预览/自检时可以指向一份数据副本（BESTINPUT_RIME_DIR），避免与正在运行的
+    // 输入法争抢 userdb 的 leveldb 锁
+    const char *override = getenv("BESTINPUT_RIME_DIR");
+    if (override && *override) {
+        snprintf(dataDir, sizeof(dataDir), "%s", override);
+    } else {
+        snprintf(dataDir, sizeof(dataDir), "%s/Library/Rime", [NSHomeDirectory() UTF8String]);
+    }
 
     RimeTraits traits = {0};
     traits.data_size = sizeof(RimeTraits);

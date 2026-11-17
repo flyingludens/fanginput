@@ -1,6 +1,7 @@
 import Cocoa
 
-/// 候选窗。模仿系统拼音：一列多行，一行一个候选，当前行高亮。
+/// 候选窗。一格多列的网格：一行 columns(=6) 个候选，1–6 选当前行的第几个；
+/// 折叠时一行，展开时 4 行滚动视口。
 ///
 /// 没用 IMKCandidates：它的三种面板都是固定 9 行/5 列网格，做不了「行间切换 + 高亮」。
 final class CandidatePanel: NSPanel {
@@ -106,24 +107,25 @@ final class CandidatePanel: NSPanel {
         let limit = expanded ? items.count : min(columns, items.count)
         let font = Fang.font(Fang.Text.lg, Fang.Weight.normal)
 
-        // 等宽列：先量出每一列里最宽的「序号 + 词」，整列按它定宽，上下行才对得齐
-        var columnWidths = [CGFloat](repeating: 0, count: columns)
+        // 等宽格子：所有列同一个宽度，格内放不下就截断。
+        // 不能按「该列最宽的词」定宽——候选里只要出现一个长词（DeepSeek-V4-Flash、
+        // Delete键），那一列就会被撑到几百像素，其余列挤成一团，整块网格变形。
+        let smallFont = Fang.font(Fang.Text.sm, Fang.Weight.normal)
+        let numberWidth = ("6 " as NSString).size(withAttributes: [.font: smallFont]).width
+        var widestWord: CGFloat = 0
         for n in 0 ..< limit {
-            let column = n % columns
-            let smallFont = Fang.font(Fang.Text.sm, Fang.Weight.normal)
-            let numberPart = "\(column + 1) "
-            let w = (numberPart as NSString).size(withAttributes: [.font: smallFont]).width
-                + (items[n].word as NSString).size(withAttributes: [.font: font]).width + 16
-            columnWidths[column] = max(columnWidths[column], w)
+            widestWord = max(widestWord,
+                             (items[n].word as NSString).size(withAttributes: [.font: font]).width)
         }
-        // 分割线宽度 = 一行候选的总宽（含列间距），不额外撑宽面板
-        let contentWidth = columnWidths.reduce(0, +) + CGFloat(max(0, columns - 1)) * 8
+        // 单格上限：约 6 个汉字（宽 + 序号 + 内边距），超出截断
+        let cellWidth = min(widestWord, font.pointSize * 4) + numberWidth + Fang.space8 * 2
+        let contentWidth = cellWidth * CGFloat(columns) + CGFloat(max(0, columns - 1)) * Fang.space4
         var start = 0
         while start < limit {
             let end = min(start + columns, limit)
             let line = NSStackView()
             line.orientation = .horizontal
-            line.spacing = 4
+            line.spacing = Fang.space4
             for n in start ..< end {
                 let item = items[n]
                 let column = n % columns
@@ -136,7 +138,8 @@ final class CandidatePanel: NSPanel {
                 row.wantsLayer = true
                 row.layer?.cornerRadius = Fang.radiusXS
                 row.translatesAutoresizingMaskIntoConstraints = false
-                row.widthAnchor.constraint(equalToConstant: columnWidths[column]).isActive = true
+                row.widthAnchor.constraint(equalToConstant: cellWidth).isActive = true
+                row.lineBreakMode = .byTruncatingTail
                 // 高度给够，高亮块的上下留白才一致
                 row.heightAnchor.constraint(equalToConstant: Fang.rowHeightCompact).isActive = true
                 row.attributedTitle = Self.rowTitle(number: n + 1, word: item.word,
