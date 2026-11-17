@@ -100,7 +100,9 @@ struct RulePolisher: Polisher {
 
 // MARK: - OpenAI 兼容后端
 
-/// 填了 endpoint + key 就会用它。请求是异步的，超时 4 秒，慢于这个就不值得等。
+/// 填了 endpoint + key 就会用它。
+/// 实测 agnes-3.0-flash 一次往返 6 秒左右，超时放到 10 秒；等待期间由面板显示
+/// 「改写中」，否则几秒钟没有任何反馈，用起来像坏了。
 struct LLMPolisher: Polisher {
     let name = "模型"
     let endpoint: URL
@@ -121,7 +123,7 @@ struct LLMPolisher: Polisher {
     func polish(_ sentence: String, completion: @escaping (PolishSuggestion?) -> Void) {
         var req = URLRequest(url: endpoint)
         req.httpMethod = "POST"
-        req.timeoutInterval = 4
+        req.timeoutInterval = 10
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
 

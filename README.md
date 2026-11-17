@@ -77,13 +77,21 @@ cd mac && ./install.sh      # 构建 + 安装 + 注册 + 选中输入源；全�
 
 - **本地规则**（默认，不联网）：去口语填充词（就是说 / 其实吧 / 那个…）、相邻重复
   （这个这个）、重复的连接词（然后…然后→接着），几条规则链式跑，理由显示在窗标题上。
-- **OpenAI 兼容接口**：填了就改用它，4 秒超时、失败静默回落。
+- **OpenAI 兼容接口**：填了就改用它，10 秒超时，失败时面板如实说「没有取到改写」。
+  等待期间面板先显示「模型 · 改写中」和原句，不让人对着空白等。
 
 ```bash
-defaults write com.yg.inputmethod.BestInput polishEndpoint -string "https://api.example.com/v1/chat/completions"
+defaults write com.yg.inputmethod.BestInput polishEndpoint -string "https://apihub.agnes-ai.com/v1/chat/completions"
 defaults write com.yg.inputmethod.BestInput polishAPIKey   -string "sk-..."
-defaults write com.yg.inputmethod.BestInput polishModel    -string "gpt-4o-mini"
-killall BestInput     # 输入法进程重读配置
+defaults write com.yg.inputmethod.BestInput polishModel    -string "agnes-3.0-flash"
+```
+
+模型后端可单独测，不必真机打字：
+
+```bash
+mac/build/BestInput.app/Contents/MacOS/BestInput --polish-llm-test "这个这个方案其实吧我觉得挺好的。"
+# 耗时：1.2 秒
+# 建议：这个方案整体不错，但仍需进一步思考。
 ```
 
 只把**这一句**送去改写，不读宿主应用的文档内容——跨进程取文本在部分应用里会卡住

@@ -253,10 +253,18 @@ final class BestInputController: IMKInputController {
 
         polishGeneration += 1
         let generation = polishGeneration
-        PolishService.preferred.polish(sentence) { [weak self] suggestion in
+
+        // 先占位：模型要几秒，中间不给反馈等于让用户以为没生效
+        let polisher = PolishService.preferred
+        PolishPanel.shared.show(title: "\(polisher.name) · 改写中",
+                                body: sentence,
+                                hint: "Esc 取消",
+                                suggestion: nil, near: anchor)
+
+        polisher.polish(sentence) { [weak self] suggestion in
             DispatchQueue.main.async {
                 guard let suggestion else {
-                    PolishPanel.shared.show(title: "这一句没有建议", body: "已通读，不需要改",
+                    PolishPanel.shared.show(title: "没有取到改写", body: "这一句已足够好，或请求失败",
                                             hint: "Esc 关闭", suggestion: nil, near: anchor)
                     return
                 }
