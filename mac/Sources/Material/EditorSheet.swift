@@ -15,6 +15,7 @@ struct EditorSheet: View {
     @State private var provider = 0
     @State private var status: String?
     @State private var busy = false
+    @State private var providerMenuOpen = false
 
     init(target: ModelConfigView.EditTarget,
          onSave: @escaping (ModelProfile, String) -> Void,
@@ -33,12 +34,11 @@ struct EditorSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             GroupCard {
                 FieldRow(label: "提供商") {
-                    Picker("", selection: $provider) {
-                        Text("OpenAI 兼容").tag(0)
-                        Text("自定义").tag(1)
+                    SelectTrigger(label: provider == 0 ? "OpenAI 兼容" : "自定义", open: providerMenuOpen) {
+                        providerMenuOpen.toggle()
                     }
-                    .labelsHidden().pickerStyle(.menu).focusEffectDisabled()
-                    .onChange(of: provider) { _, v in if v == 0 { applyPreset() } }
+                    .frame(width: 200)
+                    .anchorPreference(key: SelectAnchorKey.self, value: .bounds) { $0 }
                 }
                 fieldDivider
                 FieldRow(label: "端点") { TextField("", text: $endpoint).m3Field() }
@@ -66,6 +66,26 @@ struct EditorSheet: View {
         .padding(20)
         .frame(width: 440)
         .background(Theme.surface)
+        .overlayPreferenceValue(SelectAnchorKey.self) { anchor in
+            GeometryReader { proxy in
+                if providerMenuOpen, let anchor {
+                    let r = proxy[anchor]
+                    ZStack(alignment: .topLeading) {
+                        Color.black.opacity(0.001)
+                            .contentShape(Rectangle())
+                            .onTapGesture { providerMenuOpen = false }
+                        SelectMenu(
+                            options: [0, 1],
+                            label: { $0 == 0 ? "OpenAI 兼容" : "自定义" },
+                            selection: Binding(get: { provider }, set: { v in provider = v; if v == 0 { applyPreset() } }),
+                            onPick: { providerMenuOpen = false }
+                        )
+                        .frame(width: max(r.width, 200))
+                        .offset(x: r.minX, y: r.maxY + 4)
+                    }
+                }
+            }
+        }
     }
 
     private var fieldDivider: some View { Divider().overlay(Theme.outlineVariant.opacity(0.5)) }
