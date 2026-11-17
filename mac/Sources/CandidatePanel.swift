@@ -114,24 +114,35 @@ final class CandidatePanel: NSPanel {
         let limit = expanded ? items.count : min(columns, items.count)
         let font = Fang.font(Fang.Text.lg, Fang.Weight.normal)
 
-        // 等宽格子：所有列同一个宽度，宽度取这组候选里最宽的那个词，完整显示不截断。
-        // （此前用 min(widest, 四字宽) 截断，长句/稍长的词首位候选会被省略号吃掉——
-        //   显示长度不该由界面擅自限制。）
+        // 宽度规则按状态分：
+        // - 收起态（一行）：每格只占自己那个词的宽（词宽 + 序号宽 + 内边距），短项就窄，
+        //   不被同屏最长的词撑宽。
+        // - 展开态（多行网格）：列要能上下对齐，全表统一取最宽词的格宽，短词补到同宽，
+        //   否则每个短词各占各的宽，第二列起就参差不齐、扫读时竖线是断的。
         let smallFont = Fang.font(Fang.Text.sm, Fang.Weight.normal)
         let numberWidth = ("\(columns) " as NSString).size(withAttributes: [.font: smallFont]).width
-        var widestWord: CGFloat = 0
-        for n in 0 ..< limit {
-            widestWord = max(widestWord,
-                             (items[n].word as NSString).size(withAttributes: [.font: font]).width)
+        func ownWidth(for word: String) -> CGFloat {
+            let wordWidth = (word as NSString).size(withAttributes: [.font: font]).width
+            return wordWidth + numberWidth + Fang.space8 * 2
         }
-        let cellWidth = widestWord + numberWidth + Fang.space8 * 2
-        let contentWidth = cellWidth * CGFloat(columns) + CGFloat(max(0, columns - 1)) * Fang.space4
+        var widestWord: CGFloat = 0
+        if expanded {
+            for n in 0 ..< limit {
+                widestWord = max(widestWord,
+                                 (items[n].word as NSString).size(withAttributes: [.font: font]).width)
+            }
+        }
+        let alignedCellWidth = widestWord + numberWidth + Fang.space8 * 2
+        func cellWidth(for word: String) -> CGFloat {
+            expanded ? alignedCellWidth : ownWidth(for: word)
+        }
         var start = 0
         while start < limit {
             let end = min(start + columns, limit)
             let line = NSStackView()
             line.orientation = .horizontal
             line.spacing = Fang.space4
+            var contentWidth: CGFloat = 0
             for n in start ..< end {
                 let item = items[n]
                 let row = NSButton(title: "", target: self, action: #selector(pick(_:)))
@@ -143,7 +154,9 @@ final class CandidatePanel: NSPanel {
                 row.wantsLayer = true
                 row.layer?.cornerRadius = Fang.radiusXS
                 row.translatesAutoresizingMaskIntoConstraints = false
-                row.widthAnchor.constraint(equalToConstant: cellWidth).isActive = true
+                let w = cellWidth(for: item.word)
+                contentWidth += w + (n > start ? Fang.space4 : 0)
+                row.widthAnchor.constraint(equalToConstant: w).isActive = true
                 row.lineBreakMode = .byClipping
                 // 高度给够，高亮块的上下留白才一致
                 row.heightAnchor.constraint(equalToConstant: Fang.rowHeightCompact).isActive = true
