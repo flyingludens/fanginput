@@ -128,6 +128,12 @@ final class ModelConfigWindow: NSObject {
         openEditor(profileID: nil)
     }
 
+    /// 调试入口：--model-config-edit 直接打开编辑弹窗
+    func presentEditorForDebug() {
+        present()
+        openEditor(profileID: nil)
+    }
+
     // MARK: - 编辑弹窗（模态卡片）
 
     private func openEditor(profileID: String?) {
@@ -184,8 +190,14 @@ final class ModelConfigWindow: NSObject {
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.backgroundColor = Fang.bg
         panel.isFloatingPanel = true
+        panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        column.translatesAutoresizingMaskIntoConstraints = false
+        column.widthAnchor.constraint(equalToConstant: 528).isActive = true
+        // 表单卡必须有宽度锚，否则行宽循环依赖会塌到最小值
+        form.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
         panel.contentView = column
+        panel.setContentSize(NSSize(width: 560, height: column.fittingSize.height + Fang.space16 * 2))
         editPanel = panel
 
         // 居中于主窗口
@@ -193,7 +205,7 @@ final class ModelConfigWindow: NSObject {
             let vf = screen.visibleFrame
             panel.setFrameOrigin(NSPoint(x: vf.midX - 280, y: vf.midY - 160))
         }
-        panel.makeKeyAndOrderFront(nil)
+        panel.orderFrontRegardless()
     }
 
     private func closeEditor() {
