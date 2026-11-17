@@ -112,7 +112,7 @@ final class CandidatePanel: NSPanel {
 
         // 收起画一行；展开画全部候选，超出视口靠滚动
         let limit = expanded ? items.count : min(columns, items.count)
-        let font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
+        let font = NSFont.systemFont(ofSize: FangStyle.candidateTextSize, weight: .regular)
 
         // 宽度规则按状态分：
         // - 收起态（一行）：每格只占自己那个词的宽（词宽 + 序号宽 + 内边距），短项就窄，
@@ -179,7 +179,7 @@ final class CandidatePanel: NSPanel {
         // 省略号放在最后一行的末尾（最右），表示还有更多
         if hasMore, !expanded, let lastLine = stack.arrangedSubviews.last as? NSStackView {
             let ellipsis = NSTextField(labelWithString: "…")
-            ellipsis.font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
+            ellipsis.font = NSFont.systemFont(ofSize: FangStyle.candidateTextSize, weight: .regular)
             ellipsis.textColor = M3.Color.onSurfaceVariant
             ellipsis.translatesAutoresizingMaskIntoConstraints = false
             lastLine.addArrangedSubview(ellipsis)
@@ -272,7 +272,7 @@ final class CandidatePanel: NSPanel {
             .foregroundColor: numberColor,
         ]))
         result.append(NSAttributedString(string: word, attributes: [
-            .font: FangStyle.fontRaw(M3.Typescale.bodyLarge),
+            .font: NSFont.systemFont(ofSize: FangStyle.candidateTextSize, weight: .regular),
             .foregroundColor: wordColor,
         ]))
         return result

@@ -40,13 +40,13 @@ enum FangStyle {
         /// 触达目标最小（macOS 指针 44；密度只缩视觉高，不动点击区）
         static let touchTarget: CGFloat = 44
 
-        // 开关：按 macOS 原生 NSSwitch 标准（54×24，滑块 18）——不是 M3 的 52×32。
-        // macOS 系统开关高 24，比 M3 的 32 矮，才能在 13pt 设置行里比例正常。
-        static let switchTrackWidth: CGFloat = 54
-        static let switchTrackHeight: CGFloat = 24
-        static let switchHandle: CGFloat = 18
-        static let switchHandleSelected: CGFloat = 18
-        static let switchInset: CGFloat = 3
+        // 开关：自绘小号（原生 NSSwitch 54×24 尺寸/颜色不可定制，且偏大）。
+        // 轨道 32×18、滑块 14、内缩 2——比系统开关明显小，主题朱红。
+        static let switchTrackW: CGFloat = 32
+        static let switchTrackH: CGFloat = 18
+        static var switchTrackSize: NSSize { NSSize(width: switchTrackW, height: switchTrackH) }
+        static let switchKnobD: CGFloat = 14
+        static let switchKnobInset: CGFloat = 2
 
         // 内边距 / 图标 / 描边：引用官方基准
         static var fieldPaddingH: CGFloat { M3.Component.fieldPaddingH }
@@ -126,6 +126,9 @@ enum FangStyle {
     static func fontRaw(_ ts: M3.TypeStyle) -> NSFont {
         .systemFont(ofSize: ts.px, weight: ts.weight)
     }
+
+    /// 候选词正文字号：比 body-large(16) 再大一档，中文选字要看得清。
+    static let candidateTextSize: CGFloat = 18
 
     // MARK: - 语义别名（把 M3 角色映射成我惯用的名字，引用不重定义值）
 

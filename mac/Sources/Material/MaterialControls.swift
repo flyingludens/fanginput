@@ -124,32 +124,51 @@ final class M3Button: NSControl {
 // MARK: - M3 开关
 
 /// M3 开关（复选语义）。轨道 52×32，选中填 primary，滑块 24。照 M3 switch 规格手写。
+/// macOS 风格小号开关，主题朱红（自绘——原生 NSSwitch 尺寸/颜色都不可定制）。
+/// 轨道 32×18、滑块 14，明显小于系统 NSSwitch(54×24)，配 13pt 设置行。
 final class M3Switch: NSControl {
-    private let sw = NSSwitch()
+    var isOn = false { didSet { needsDisplay = true } }
+    private var hovered = false { didSet { needsDisplay = true } }
+    private var tracking: NSTrackingArea?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        focusRingType = .none
         translatesAutoresizingMaskIntoConstraints = false
-        sw.translatesAutoresizingMaskIntoConstraints = false
-        sw.target = self
-        sw.action = #selector(forward)
-        addSubview(sw)
-        NSLayoutConstraint.activate([
-            sw.leadingAnchor.constraint(equalTo: leadingAnchor),
-            sw.trailingAnchor.constraint(equalTo: trailingAnchor),
-            sw.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
     }
     required init?(coder: NSCoder) { fatalError() }
+    override var intrinsicContentSize: NSSize { FangStyle.Metric.switchTrackSize }
+    override var acceptsFirstResponder: Bool { true }
 
-    /// 对外 isOn 映射到原生 NSSwitch 的 state
-    var isOn: Bool {
-        get { sw.state == .on }
-        set { sw.state = newValue ? .on : .off }
+    override func draw(_ dirtyRect: NSRect) {
+        let (tw, th) = (FangStyle.Metric.switchTrackW, FangStyle.Metric.switchTrackH)
+        let track = NSRect(x: (bounds.width - tw) / 2, y: (bounds.height - th) / 2, width: tw, height: th)
+        let trackPath = NSBezierPath(roundedRect: track, xRadius: th / 2, yRadius: th / 2)
+        // 朱红填充（on）/ 浅灰（off）；主题色是朱红，不用系统蓝
+        (isOn ? M3.Color.primaryContainer : M3.Color.surfaceContainerHighest).setFill()
+        trackPath.fill()
+        if !isOn { M3.Color.outline.withAlphaComponent(0.5).setStroke(); trackPath.lineWidth = 1; trackPath.stroke() }
+        // 白色滑块
+        let d = FangStyle.Metric.switchKnobD
+        let inset = FangStyle.Metric.switchKnobInset
+        let knobX = isOn ? track.maxX - d - inset : track.minX + inset
+        let knob = NSRect(x: knobX, y: track.midY - d / 2, width: d, height: d)
+        NSColor.white.setFill(); NSBezierPath(ovalIn: knob).fill()
     }
-    override var intrinsicContentSize: NSSize { sw.intrinsicContentSize }
 
-    @objc private func forward() { sendAction(action, to: target) }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let a = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow], owner: self)
+        addTrackingArea(a); tracking = a
+    }
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
+    override func mouseDown(with event: NSEvent) { isOn.toggle(); sendAction(action, to: target) }
+    override func keyDown(with event: NSEvent) {
+        if event.charactersIgnoringModifiers == " " { isOn.toggle(); sendAction(action, to: target) }
+        else { super.keyDown(with: event) }
+    }
 }
 
 // MARK: - M3 文本框
@@ -307,9 +326,9 @@ final class M3ListRow: NSControl {
         let ts = M3.Typescale.bodyLarge
         let attrs: [NSAttributedString.Key: Any] = [.font: FangStyle.font(ts), .foregroundColor: M3.Color.onSurface]
         let size = (title as NSString).size(withAttributes: attrs)
-        (title as NSString).draw(at: NSPoint(x: FangStyle.Metric.fieldPaddingH, y: (bounds.height - size.height) / 2), withAttributes: attrs)
+        (title as NSString).draw(at: NSPoint(x: FangStyle.Metric.spacing12, y: (bounds.height - size.height) / 2), withAttributes: attrs)
 
-        var rightX = bounds.maxX - FangStyle.Metric.fieldPaddingH
+        var rightX = bounds.maxX - FangStyle.Metric.spacing12
         if chevron {
             let p = NSBezierPath()
             p.lineWidth = 1.5; p.lineCapStyle = .round

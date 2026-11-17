@@ -437,11 +437,11 @@ final class SettingsWindow: NSObject {
         row.addSubview(label)
         row.addSubview(toggle)
         NSLayoutConstraint.activate([
-            // 开关行要容下 32 高的开关 + 上下各 8 留白（纯文字行才用 settingsRowHeight）
-            row.heightAnchor.constraint(equalToConstant: FangStyle.Metric.settingsRowHeight),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: FangStyle.Metric.spacing16),
+            // 小号开关(18高)行；内边距 12 收紧
+            row.heightAnchor.constraint(equalToConstant: 28),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: FangStyle.Metric.spacing12),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -FangStyle.Metric.spacing16),
+            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -FangStyle.Metric.spacing12),
             toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
         ])
         return row
@@ -473,9 +473,9 @@ final class SettingsWindow: NSObject {
         row.addSubview(dropdown)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(equalToConstant: FangStyle.Metric.fieldHeight + FangStyle.Metric.spacing8 * 2),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: FangStyle.Metric.spacing16),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: FangStyle.Metric.spacing12),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -FangStyle.Metric.spacing16),
+            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -FangStyle.Metric.spacing12),
             dropdown.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             dropdown.widthAnchor.constraint(equalToConstant: FangStyle.Metric.controlWidth),
         ])
