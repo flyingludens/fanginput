@@ -52,14 +52,14 @@ enum M3 {
     }
     enum Typescale {
         static let titleLarge = TypeStyle(px: 22, linePx: 28, weight: .regular)
-        static let titleMedium = TypeStyle(px: 16, linePx: 24, weight: .regular)
-        static let titleSmall = TypeStyle(px: 14, linePx: 20, weight: .regular)
+        static let titleMedium = TypeStyle(px: 16, linePx: 24, weight: .medium)
+        static let titleSmall = TypeStyle(px: 14, linePx: 20, weight: .medium)
         static let bodyLarge = TypeStyle(px: 16, linePx: 24, weight: .regular)
         static let bodyMedium = TypeStyle(px: 14, linePx: 20, weight: .regular)
         static let bodySmall = TypeStyle(px: 12, linePx: 16, weight: .regular)
-        static let labelLarge = TypeStyle(px: 14, linePx: 20, weight: .regular)
-        static let labelMedium = TypeStyle(px: 12, linePx: 16, weight: .regular)
-        static let labelSmall = TypeStyle(px: 11, linePx: 16, weight: .regular)
+        static let labelLarge = TypeStyle(px: 14, linePx: 20, weight: .medium)
+        static let labelMedium = TypeStyle(px: 12, linePx: 16, weight: .medium)
+        static let labelSmall = TypeStyle(px: 11, linePx: 16, weight: .medium)
     }
 
     // MARK: - 间距（M3 spacing scale，4 基准）

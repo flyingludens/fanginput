@@ -86,12 +86,13 @@ enum FangStyle {
 
     // MARK: - 字体（M3 px 折算到 macOS pt）
 
-    /// CSS px → macOS pt 的观感折算系数（16px→13pt、14px→12pt、12px→10pt）。
-    static let pxToPt: CGFloat = 0.82
+    /// CSS px = 1 Cocoa pt（W3C/Apple：Mac 上 1 CSS px 映射为 1 point，163dpi 基线一致）。
+    /// 不做任何缩放——M3 的 16px 就是 16pt，之前 ×0.82 是错缩。
+    static let pxToPt: CGFloat = 1.0
 
     /// 便捷：M3 字阶 → 我折算后的 NSFont
     static func font(_ ts: M3.TypeStyle) -> NSFont {
-        .systemFont(ofSize: (ts.px * pxToPt).rounded(), weight: ts.weight)
+        .systemFont(ofSize: ts.px, weight: ts.weight)
     }
 
     // MARK: - 语义别名（把 M3 角色映射成我惯用的名字，引用不重定义值）
