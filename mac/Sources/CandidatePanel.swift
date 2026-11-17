@@ -59,7 +59,9 @@ final class CandidatePanel: NSPanel {
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = false
-        scrollView.scrollerStyle = .legacy
+        // overlay 滚动条浮在内容之上、不占内容宽度：用 legacy 常显条会吃掉 clip 宽度，
+        // 让钉死宽度的网格末列被裁掉
+        scrollView.scrollerStyle = .overlay
         scrollView.horizontalScrollElasticity = .none
         scrollView.verticalScrollElasticity = .automatic
         scrollView.documentView = stack
@@ -77,7 +79,8 @@ final class CandidatePanel: NSPanel {
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
             stack.topAnchor.constraint(equalTo: clip.topAnchor),
-            stack.widthAnchor.constraint(equalTo: clip.widthAnchor),
+            // greaterThanOrEqual：内容宽度已算死，滚动条占宽也不能反过来把 stack 挤压
+            stack.widthAnchor.constraint(greaterThanOrEqualTo: clip.widthAnchor),
         ])
         contentView = backdrop
 
@@ -91,6 +94,10 @@ final class CandidatePanel: NSPanel {
         hintLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
         hintLabel.textColor = Fang.inkTertiary
         hintPanel.contentView = hintLabel
+    }
+
+    deinit {
+        hintPanel.orderOut(nil)
     }
 
     func show(items: [(index: Int, word: String)], hint: String, near caret: NSRect,
@@ -111,7 +118,7 @@ final class CandidatePanel: NSPanel {
         // 不能按「该列最宽的词」定宽——候选里只要出现一个长词（DeepSeek-V4-Flash、
         // Delete键），那一列就会被撑到几百像素，其余列挤成一团，整块网格变形。
         let smallFont = Fang.font(Fang.Text.sm, Fang.Weight.normal)
-        let numberWidth = ("6 " as NSString).size(withAttributes: [.font: smallFont]).width
+        let numberWidth = ("\(columns) " as NSString).size(withAttributes: [.font: smallFont]).width
         var widestWord: CGFloat = 0
         for n in 0 ..< limit {
             widestWord = max(widestWord,
@@ -128,7 +135,6 @@ final class CandidatePanel: NSPanel {
             line.spacing = Fang.space4
             for n in start ..< end {
                 let item = items[n]
-                let column = n % columns
                 let row = NSButton(title: "", target: self, action: #selector(pick(_:)))
                 row.tag = n
                 row.isBordered = false
@@ -142,7 +148,7 @@ final class CandidatePanel: NSPanel {
                 row.lineBreakMode = .byTruncatingTail
                 // 高度给够，高亮块的上下留白才一致
                 row.heightAnchor.constraint(equalToConstant: Fang.rowHeightCompact).isActive = true
-                row.attributedTitle = Self.rowTitle(number: n + 1, word: item.word,
+                row.attributedTitle = Self.rowTitle(number: n % columns + 1, word: item.word,
                                                     highlighted: false)
                 line.addArrangedSubview(row)
                 rows.append(row)
@@ -153,7 +159,6 @@ final class CandidatePanel: NSPanel {
             if start < limit {
                 let divider = Fang.hairline()
                 divider.translatesAutoresizingMaskIntoConstraints = false
-                divider.heightAnchor.constraint(equalToConstant: 1).isActive = true
                 divider.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
                 stack.addArrangedSubview(divider)
             }
@@ -168,14 +173,16 @@ final class CandidatePanel: NSPanel {
             lastLine.addArrangedSubview(ellipsis)
         }
 
-        setHighlight(0, notify: false)
+        setHighlight(0)
         layout(above: caret)
-        // 内容超出视口才给滚动条；卡在 4 行以内就别摆个滚不动的条
+        // 内容超出视口才给滚动条；卡在 4 行以内就别摆个滚不动的条。
+        // 必须在 setContentSize 之后强制跑一遍 layout，否则 contentSize 还是旧值（首显为 0）。
+        backdrop.layoutSubtreeIfNeeded()
         scrollView.hasVerticalScroller = expanded && stack.fittingSize.height > scrollView.contentSize.height
         orderFrontRegardless()
     }
 
-    func setHighlight(_ index: Int, notify: Bool = true) {
+    func setHighlight(_ index: Int) {
         guard !rows.isEmpty else { return }
         highlighted = min(max(index, 0), rows.count - 1)
         for (i, row) in rows.enumerated() {
@@ -189,7 +196,6 @@ final class CandidatePanel: NSPanel {
         if expanded, highlighted < rows.count {
             rows[highlighted].scrollToVisible(rows[highlighted].bounds)
         }
-        _ = notify
     }
 
     var count: Int { rows.count }
@@ -215,7 +221,11 @@ final class CandidatePanel: NSPanel {
 
         guard let screen = NSScreen.screens.first(where: {
             $0.frame.contains(NSPoint(x: caret.midX, y: caret.midY))
-        }) ?? NSScreen.main else { return }
+        }) ?? NSScreen.main else {
+            // 尺寸已经改过：至少把提示条收掉，别留下孤儿浮窗
+            hintPanel.orderOut(nil)
+            return
+        }
 
         var x = caret.minX
         var y = caret.minY - padded.height - 4

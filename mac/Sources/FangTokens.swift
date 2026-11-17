@@ -119,17 +119,6 @@ enum Fang {
     /// 焦点环：主墨色 45%。不读系统焦点色——有的主题把它设成透明。
     static let focusInk = NSColor(srgbRed: 0.9490, green: 0.9490, blue: 0.9529, alpha: 0.45)
 
-    // MARK: - 阴影（配方令牌，禁止黑色字面量）
-
-    /// 卡片：触地层 + 近距 + 远距三层
-    static func cardShadow() -> NSShadow {
-        let s = NSShadow()
-        s.shadowColor = NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.04)
-        s.shadowBlurRadius = space8
-        s.shadowOffset = NSSize(width: 0, height: -space2)
-        return s
-    }
-
     // MARK: - 分隔线
 
     /// 内部分隔线：1 点高、读 ink-hair 档。不用 NSBox.separator——它取系统色，
@@ -138,6 +127,9 @@ enum Fang {
         let v = NSView()
         v.wantsLayer = true
         v.layer?.backgroundColor = inkHair.cgColor
+        v.translatesAutoresizingMaskIntoConstraints = false
+        // 高度由令牌自带，调用方不用再各自补 1pt，漏写会得到 0 高（不可见）
+        v.heightAnchor.constraint(equalToConstant: 1).isActive = true
         return v
     }
 

@@ -135,15 +135,15 @@ struct RulePolisher: Polisher {
         for (i, part) in parts.dropFirst().enumerated() {
             out += (i == 0 ? "然后" : "接着") + part
         }
-        return (out, "「然后」出现 \(parts.count - 1) 次，换掉一处")
+        return (out, "「然后」出现 \(parts.count - 1) 次，换掉 \(parts.count - 2) 处")
     }
 }
 
 // MARK: - OpenAI 兼容后端
 
 /// 填了 endpoint + key 就会用它。
-/// 实测 agnes-3.0-flash 一次往返 6 秒左右，超时放到 10 秒；等待期间由面板显示
-/// 「改写中」，否则几秒钟没有任何反馈，用起来像坏了。
+/// 实测 agnes-3.0-flash 一次往返 6 秒左右，超时放到 15 秒（与 URLRequest.timeoutInterval 对齐）；
+/// 等待期间由面板显示「改写中」，否则几秒钟没有任何反馈，用起来像坏了。
 struct LLMPolisher: Polisher {
     let name = "模型"
     let endpoint: URL
@@ -153,10 +153,16 @@ struct LLMPolisher: Polisher {
     /// 从配置读；缺任一项返回 nil（调用方回落到本地规则）
     static func fromDefaults() -> LLMPolisher? {
         let d = UserDefaults.standard
-        guard let raw = d.string(forKey: "polishEndpoint"), !raw.isEmpty,
-              let url = URL(string: raw),
-              let key = d.string(forKey: "polishAPIKey"), !key.isEmpty else { return nil }
-        let model = d.string(forKey: "polishModel") ?? ""
+        // 端点必须是合法 https：URL(string:) 对缺 scheme 的串也返回非 nil（相对 URL），
+        // 放任下去 Bearer token 会被发到任意 / 明文地址。key 必须 trim，否则粘贴带换行会拼出非法 header。
+        guard let raw = d.string(forKey: "polishEndpoint")?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+              let url = URL(string: raw), url.scheme == "https", url.host != nil,
+              let key = d.string(forKey: "polishAPIKey")?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+              !key.isEmpty else { return nil }
+        let model = (d.string(forKey: "polishModel") ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         return LLMPolisher(endpoint: url, apiKey: key,
                            model: model.isEmpty ? "gpt-4o-mini" : model)
     }
@@ -206,9 +212,27 @@ struct LLMPolisher: Polisher {
                 ["role": "user", "content": payload],
             ],
         ]
-        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        do {
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        } catch {
+            Log.write("polish: 请求体序列化失败 \(error.localizedDescription)")
+            completion(nil)
+            return
+        }
 
-        URLSession.shared.dataTask(with: req) { data, _, _ in
+        URLSession.shared.dataTask(with: req) { data, response, error in
+            // 401（key 错）/429（限流）/超时/非 2xx 都要能与「模型没给结果」区分，否则用户无法排查。
+            if let error {
+                Log.write("polish: 请求失败 \(error.localizedDescription)")
+                completion(nil)
+                return
+            }
+            if let status = (response as? HTTPURLResponse)?.statusCode,
+               !(200 ..< 300).contains(status) {
+                Log.write("polish: HTTP \(status)")
+                completion(nil)
+                return
+            }
             guard let data,
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let choices = obj["choices"] as? [[String: Any]],
@@ -230,7 +254,7 @@ struct LLMPolisher: Polisher {
             case .continueWriting:
                 let joined = trimDuplicatePunctuation(previous: before, addition: out, next: after)
                 guard !joined.isEmpty else { completion(nil); return }
-                completion(PolishSuggestion(mode: .continueWriting, original: payload,
+                completion(PolishSuggestion(mode: .continueWriting, original: before,
                                             replacement: joined, note: "模型续写"))
             }
         }.resume()

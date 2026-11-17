@@ -23,7 +23,9 @@ enum Log {
 
     private static let stamp: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
-        f.formatOptions = [.withTime, .withColonSeparatorInTime]
+        // 日志按 1MB 滚动、通常会跨多天：只有时间戳无法判断是哪一天。
+        f.formatOptions = [.withFullDate, .withTime, .withColonSeparatorInTime,
+                           .withDashSeparatorInDate, .withSpaceBetweenDateAndTime]
         return f
     }()
 
@@ -35,12 +37,28 @@ enum Log {
         rotateIfNeeded()
         let line = "[\(stamp.string(from: Date()))] \(message)\n"
         guard let data = line.data(using: .utf8) else { return }
-        if let h = try? FileHandle(forWritingTo: url) {
-            h.seekToEndOfFile()
-            h.write(data)
+        ensureFile()
+        // 用 throwing 的 write(contentsOf:)：FileHandle.write(_:) 是非 throwing 的
+        // ObjC -writeData: 映射，磁盘满/句柄失效时抛 NSException、try? 捕获不到会崩进程。
+        guard let h = try? FileHandle(forWritingTo: url) else { return }
+        do {
+            try h.seekToEnd()
+            try h.write(contentsOf: data)
+            try h.close()
+        } catch {
             try? h.close()
+        }
+    }
+
+    /// 日志含用户输入的中文，创建即 0600，避免同机其它账户可读；
+    /// 统一保证文件存在后再 append（覆盖写会截断历史日志）。
+    private static func ensureFile() {
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: url.path) {
+            fm.createFile(atPath: url.path, contents: nil,
+                          attributes: [.posixPermissions: 0o600])
         } else {
-            try? data.write(to: url)
+            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         }
     }
 

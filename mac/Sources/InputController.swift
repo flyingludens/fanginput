@@ -24,8 +24,6 @@ final class BestInputController: IMKInputController {
     private var expandedCache: [String] = []
     private var highlight = 0
     private var expanded = false
-    /// 每页各自记住高亮位置，翻回来时回到原处
-    private var pageHighlights: [Int: Int] = [:]
 
     private var client: IMKTextInput? { self.client() }
 
@@ -110,6 +108,11 @@ final class BestInputController: IMKInputController {
             case .pick(let idx):
                 pickCandidate(at: idx)
                 flushCommit()
+                // 选词后必须作废展开缓存并收起：只消费掉部分组合串时，下一轮若继续用
+                // 旧候选列表的全局下标 selectCandidate，会选中屏幕上没画出来的词。
+                expandedCache = []
+                expanded = false
+                highlight = 0
                 refresh()
                 return true
             case .swallow:
@@ -167,7 +170,9 @@ final class BestInputController: IMKInputController {
 
     @discardableResult
     private func send(_ keysym: UInt32) -> Bool {
-        let consumed = RimeBridge.shared().processKey(UInt16(truncatingIfNeeded: keysym), modifiers: 0)
+        // 超过 BMP 的码点（emoji / 扩展区汉字）截成 16 位会变成不相干的键，交还宿主原样插入
+        guard keysym <= 0xFFFF else { return false }
+        let consumed = RimeBridge.shared().processKey(keysym, modifiers: 0)
         flushCommit()
         refresh()
         if Log.verbose {
@@ -214,7 +219,8 @@ final class BestInputController: IMKInputController {
     private func flushCommit() {
         if let text = RimeBridge.shared().takeCommit(), !text.isEmpty {
             let out = Prefs.asciiPunct ? Self.halfWidthPunctuation(text) : text
-            Log.write("commit: \(out)")
+            // 上屏原文含用户隐私：只有 BESTINPUT_DEBUG=1 才记录，且只记长度
+            if Log.verbose { Log.write("commit: n=\((out as NSString).length)") }
             client?.insertText(out, replacementRange: NSRange(location: NSNotFound, length: 0))
         }
     }
@@ -369,7 +375,11 @@ final class BestInputController: IMKInputController {
     /// 替换前把范围里的内容读回来比对——光标被鼠标挪过、或在别处编辑过时，
     /// 同一段偏移已经不再是那段文字。
     private func acceptSuggestion() {
-        guard let s = pendingSuggestion, let range = pendingRange, let client else { return }
+        guard let s = pendingSuggestion, let range = pendingRange, let client else {
+            // 状态不一致时也要收起面板：否则 Tab 会被 forward() 吞掉、面板还挂着
+            dismissSuggestion()
+            return
+        }
         defer { dismissSuggestion() }
 
         switch s.mode {
@@ -381,8 +391,10 @@ final class BestInputController: IMKInputController {
             }
             client.insertText(s.replacement, replacementRange: range)
         case .continueWriting:
-            let insertion = NSRange(location: client.selectedRange().location, length: 0)
-            client.insertText(s.replacement, replacementRange: insertion)
+            // 用请求时记下的 pendingRange（光标处空范围），而不是现取 selectedRange()
+            let loc = range.location != NSNotFound ? range.location : client.selectedRange().location
+            guard loc != NSNotFound else { return }
+            client.insertText(s.replacement, replacementRange: NSRange(location: loc, length: 0))
         }
         Log.write("polish: 采纳 \(s.mode.verb)")
     }
@@ -527,7 +539,9 @@ final class BestInputController: IMKInputController {
     }
 
     private func refresh() {
-        let preedit = RimeBridge.shared().preedit()
+        // 一次 get_context 取齐 preedit / 候选 / 页码，避免刷新时 5~6 次 context 深拷贝
+        let snap = RimeBridge.shared().snapshot()
+        let preedit = (snap["preedit"] as? String) ?? ""
 
         if preedit.isEmpty {
             // 只在真的设过 marked text 时才清。带原文的字段（Finder 重命名）
@@ -552,9 +566,9 @@ final class BestInputController: IMKInputController {
             candidates = expandedCache
         } else {
             expandedCache = []
-            candidates = RimeBridge.shared().candidates()
+            candidates = (snap["candidates"] as? [String]) ?? []
         }
-        updatePanel()
+        updatePanel(snapshot: snap)
         // 按键级明细含用户输入原文，默认关（隐私）；抓现场时 BESTINPUT_DEBUG=1
         if Log.verbose {
             Log.write("query: preedit=\(preedit) n=\(candidates.count) top=\(candidates.prefix(5))")
@@ -568,15 +582,19 @@ final class BestInputController: IMKInputController {
         guard !first.isEmpty else { return [] }
         var all = first
         var advanced = 0
+        var pages = 0
         while !RimeBridge.shared().isLastPage() {
-            guard RimeBridge.shared().processKey(Key.pageDown, modifiers: 0) else { break }
+            // 硬上限 + 页内容去重：引擎翻页状态不推进时，这里会主线程死循环、无界增长
+            guard pages < 32 else { break }
+            guard RimeBridge.shared().processKey(UInt32(Key.pageDown), modifiers: 0) else { break }
             let next = RimeBridge.shared().candidates()
-            guard !next.isEmpty else { break }
+            guard !next.isEmpty, next != Array(all.suffix(next.count)) else { break }
             all += next
             advanced += 1
+            pages += 1
         }
         for _ in 0 ..< advanced {
-            RimeBridge.shared().processKey(Key.pageUp, modifiers: 0)
+            RimeBridge.shared().processKey(UInt32(Key.pageUp), modifiers: 0)
         }
         return all
     }
@@ -585,9 +603,9 @@ final class BestInputController: IMKInputController {
     /// 两者在 librime 里是两个不同的接口，混用会选中没画出来的词。
     private func pickCandidate(at index: Int) {
         if expanded {
-            _ = RimeBridge.shared().selectCandidate(index)
+            _ = RimeBridge.shared().selectCandidate(UInt(max(0, index)))
         } else {
-            _ = RimeBridge.shared().selectCandidate(onCurrentPage: index)
+            _ = RimeBridge.shared().selectCandidate(onCurrentPage: UInt(max(0, index)))
         }
     }
 
@@ -624,14 +642,16 @@ final class BestInputController: IMKInputController {
         return true
     }
 
-    private func updatePanel() {
+    private func updatePanel(snapshot: [String: Any]? = nil) {
         guard !candidates.isEmpty else {
             candidatePanel.hidePanel()
             return
         }
+        let snap = snapshot ?? RimeBridge.shared().snapshot()
         let items = candidates.enumerated().map { (index: $0.offset, word: $0.element) }
-        let page = Int(RimeBridge.shared().pageIndicator()) ?? 1
-        let hasMore = !RimeBridge.shared().isLastPage() || candidates.count > candidatePanel.columns
+        let page = ((snap["pageNo"] as? Int) ?? 0) + 1
+        let isLast = (snap["isLastPage"] as? Bool) ?? true
+        let hasMore = !isLast || candidates.count > candidatePanel.columns
         let hint: String
         if expanded {
             hint = "[ ] 切换行    数字选当前行    到第 4 行继续按 ] 滚动"
@@ -649,7 +669,13 @@ final class BestInputController: IMKInputController {
             self.flushCommit()
             self.refresh()
         }
-        candidatePanel.show(items: items, hint: hint, near: caretRect(),
+        // 拿不到插入点（零矩形）时不要画到主屏左下角
+        let caret = caretRect()
+        guard caret != .zero else {
+            candidatePanel.hidePanel()
+            return
+        }
+        candidatePanel.show(items: items, hint: hint, near: caret,
                             expanded: expanded, hasMore: hasMore)
         candidatePanel.setHighlight(highlight)
     }
@@ -666,9 +692,17 @@ final class BestInputController: IMKInputController {
     override func cancelComposition() {
         RimeBridge.shared().clearComposition()
         candidates = []
+        expandedCache = []
+        expanded = false
+        highlight = 0
         candidatePanel.hidePanel()
-        client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
-                              replacementRange: NSRange(location: NSNotFound, length: 0))
+        // 与 refresh() 同一套语义：只在真的设过 marked text 时才清，并复位标志；
+        // 无条件 setMarkedText("") 会绕过守卫、搅乱 Finder 重命名这类带原文字段的插入点。
+        if markedTextActive {
+            client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
+                                  replacementRange: NSRange(location: NSNotFound, length: 0))
+            markedTextActive = false
+        }
     }
 
     /// 声明输入模式。系统只有认到「输入模式」才会用 tsInputModeMenuIconFileKey 那张图，

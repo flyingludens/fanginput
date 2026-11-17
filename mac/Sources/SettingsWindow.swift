@@ -1,4 +1,6 @@
 import Cocoa
+import Security
+import UniformTypeIdentifiers
 
 /// Rime 配置的读写口。
 ///
@@ -17,8 +19,14 @@ enum RimeConfig {
         (try? String(contentsOf: url, encoding: .utf8)) ?? ""
     }
 
-    static func write(_ text: String, to url: URL) {
-        try? text.write(to: url, atomically: true, encoding: .utf8)
+    @discardableResult
+    static func write(_ text: String, to url: URL) -> Bool {
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// 在一段 yaml 文本里取第一个未注释的 `key: value` 的 value（截到空白为止）。
@@ -38,14 +46,27 @@ enum RimeConfig {
 
     static func setPageSize(_ n: Int) {
         var lines = read(defaults).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        for (i, line) in lines.enumerated() where line.contains("page_size:") {
+        var replaced = false
+        for (i, line) in lines.enumerated() {
+            // 跳过被注释掉的示例（# page_size: 5）：命中注释行会把示例改成生效配置
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("#") { continue }
+            guard let r = line.range(of: "page_size:") else { continue }
             let indent = String(line.prefix { $0 == " " })
-            let rest = line.components(separatedBy: "page_size:").last ?? ""
-            let comment = rest.contains("#") ? "  #" + rest.components(separatedBy: "#").last! : ""
+            let rest = line[r.upperBound...]
+            let comment: String
+            if rest.contains("#") {
+                let tail = rest.components(separatedBy: "#").dropFirst().joined(separator: "#")
+                comment = "  #" + tail
+            } else {
+                comment = ""
+            }
             lines[i] = "\(indent)page_size: \(n)\(comment)"
+            replaced = true
         }
-        write(lines.joined(separator: "\n"), to: defaults)
-        cachedPageSize = n
+        // 真的替换过非注释行才写回并更新缓存
+        if replaced, write(lines.joined(separator: "\n"), to: defaults) {
+            cachedPageSize = n
+        }
     }
 
     /// 每页候选数。`forward()` 每个按键都会问一次，读盘太慢，所以缓一份，写入时同步更新。
@@ -62,6 +83,8 @@ enum RimeConfig {
         // 只取 `page_size:` 后的第一个数字。之前用 filter(\.isNumber) 把整行的数字
         // 全吞了，注释里的「6 个」「7890」也算进去 → page_size: 24 被读成 2467890。
         for line in read(defaults).split(separator: "\n", omittingEmptySubsequences: false) {
+            // 跳过被注释掉的示例行
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("#") { continue }
             guard let r = line.range(of: "page_size:") else { continue }
             let rest = line[r.upperBound...].drop { $0 == " " || $0 == "\t" }
             let digits = rest.prefix { $0.isNumber }
@@ -146,7 +169,7 @@ enum RimeConfig {
         for line in raw.split(separator: "\n") {
             let t = line.trimmingCharacters(in: .whitespaces)
             guard !t.isEmpty, !t.hasPrefix("#") else { continue }
-            let parts = t.split(whereSeparator: { $0 == "\t" || $0 == "," })
+            let parts = t.split(whereSeparator: { $0 == "\t" || $0 == "," || $0 == " " })
                 .map { $0.trimmingCharacters(in: .whitespaces) }
             guard let word = parts.first, !word.isEmpty else { continue }
             let pinyin = parts.count > 1 ? parts[1] : ""
@@ -174,15 +197,25 @@ enum RimeConfig {
         var lines = read(dictURL).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         guard !lines.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("- \(name)") }) else { return true }
         guard let idx = lines.firstIndex(where: { $0.contains("import_tables:") }) else { return false }
-        // 插在 import_tables 段的末尾，保持缩进
+        // 沿用已有子项的缩进（2 空格 / 4 空格 / Tab 都可能），别固定写死两空格把 YAML 层级插错
+        var indent = "  "
+        var probe = idx + 1
+        while probe < lines.count {
+            let t = lines[probe]
+            if t.trimmingCharacters(in: .whitespaces).isEmpty { probe += 1; continue }
+            if t.trimmingCharacters(in: .whitespaces).hasPrefix("- ") {
+                indent = String(t.prefix { $0 == " " || $0 == "\t" })
+            }
+            break
+        }
         var insertAt = idx + 1
         while insertAt < lines.count,
-              lines[insertAt].hasPrefix("  - ") || lines[insertAt].trimmingCharacters(in: .whitespaces).isEmpty {
+              lines[insertAt].hasPrefix(indent + "- ") || lines[insertAt].trimmingCharacters(in: .whitespaces).isEmpty {
             insertAt += 1
         }
-        lines.insert("  - \(name)     # 导入的扩展词库", at: insertAt)
-        write(lines.joined(separator: "\n"), to: dictURL)
-        return true
+        lines.insert("\(indent)- \(name)     # 导入的扩展词库", at: insertAt)
+        // 写失败要如实返回 false，否则用户被告知「导入成功」但实际没挂上
+        return write(lines.joined(separator: "\n"), to: dictURL)
     }
 
     /// 重新部署：编译词典、重载配置。耗时几秒到几十秒。
@@ -206,8 +239,10 @@ enum RimeConfig {
             var message = "部署完成（运行中的会话要等输入法重启才换上新配置）"
             do {
                 try p.run()
-                p.waitUntilExit()
+                // 先读干净管道再等退出：librime 编译日志可能超过 64KB 管道缓冲，
+                // 先 wait 会双向死锁，completion 永不回调。
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
                 let out = String(data: data, encoding: .utf8) ?? ""
                 if p.terminationStatus != 0 {
                     message = "部署失败（\(p.terminationStatus)）：" + out.suffix(200)
@@ -216,6 +251,46 @@ enum RimeConfig {
                 message = "部署启动失败：\(error.localizedDescription)"
             }
             DispatchQueue.main.async { completion(message) }
+        }
+    }
+}
+
+/// 模型密钥存 Keychain，不再明文写 UserDefaults（任何能读容器 plist 的进程都能拿到）。
+private enum Keychain {
+    static let service = "com.yg.inputmethod.BestInput.polish"
+
+    static func get(_ account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data,
+              let s = String(data: data, encoding: .utf8) else { return nil }
+        return s
+    }
+
+    static func set(_ value: String, account: String) {
+        let base: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        if value.isEmpty {
+            SecItemDelete(base as CFDictionary)
+            return
+        }
+        let data = Data(value.utf8)
+        if SecItemCopyMatching(base as CFDictionary, nil) == errSecSuccess {
+            SecItemUpdate(base as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        } else {
+            var add = base
+            add[kSecValueData as String] = data
+            SecItemAdd(add as CFDictionary, nil)
         }
     }
 }
@@ -241,10 +316,18 @@ enum Prefs {
         set { UserDefaults.standard.set(newValue, forKey: endpointKey) }
     }
 
-    /// 模型密钥。明文存 UserDefaults——原型阶段够用，正式版该挪到 Keychain
+    /// 模型密钥。存 Keychain；首次访问时把旧的 UserDefaults 明文值迁移过去。
     static var polishAPIKey: String {
-        get { UserDefaults.standard.string(forKey: apiKeyKey) ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: apiKeyKey) }
+        get {
+            if let k = Keychain.get("apiKey") { return k }
+            if let legacy = UserDefaults.standard.string(forKey: apiKeyKey), !legacy.isEmpty {
+                Keychain.set(legacy, account: "apiKey")
+                UserDefaults.standard.removeObject(forKey: apiKeyKey)
+                return legacy
+            }
+            return ""
+        }
+        set { Keychain.set(newValue, account: "apiKey") }
     }
 
     static var polishModel: String {
@@ -456,7 +539,13 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         actions.alignment = .trailing
         actions.spacing = Fang.space8
 
-        let column = NSStackView(views: [title, inputTitle, card, modelTitle, modelCard, actions])
+        statusLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
+        statusLabel.textColor = Fang.inkTertiary
+        statusLabel.lineBreakMode = .byTruncatingTail
+        statusLabel.alignment = .left
+        statusLabel.isHidden = true
+
+        let column = NSStackView(views: [title, inputTitle, card, modelTitle, modelCard, actions, statusLabel])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = Fang.space16
@@ -464,6 +553,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         column.setCustomSpacing(Fang.space8, after: inputTitle)
         column.setCustomSpacing(Fang.space8, after: card)
         column.setCustomSpacing(Fang.space8, after: modelTitle)
+        column.setCustomSpacing(Fang.space8, after: actions)
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
@@ -474,6 +564,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             card.widthAnchor.constraint(equalTo: column.widthAnchor),
             modelCard.widthAnchor.constraint(equalTo: column.widthAnchor),
             actions.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            statusLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
         ])
         return page
     }
@@ -551,7 +642,6 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
                 line.translatesAutoresizingMaskIntoConstraints = false
                 stack.addArrangedSubview(line)
                 line.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-                line.heightAnchor.constraint(equalToConstant: 1).isActive = true
             }
             stack.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
@@ -585,69 +675,6 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         return row
     }
 
-    /// 勾选行：方框 icon14 + radius xs，选中填 accent 画白勾，文字恒为主墨色。
-/// 不用系统 checkbox——它在深色下画自己的强调色，与 accent 撞成两种颜色。
-final class CheckControl: NSControl {
-    private let label: String
-
-    var isOn = false {
-        didSet { needsDisplay = true }
-    }
-
-    init(title: String, isOn: Bool, target: AnyObject?, action: Selector?) {
-        self.label = title
-        super.init(frame: .zero)
-        self.isOn = isOn
-        self.target = target
-        self.action = action
-        focusRingType = .none
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: Fang.rowHeight)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let box = NSRect(x: 0, y: (bounds.height - Fang.icon14) / 2,
-                         width: Fang.icon14, height: Fang.icon14)
-        let path = NSBezierPath(roundedRect: box, xRadius: Fang.radiusXS, yRadius: Fang.radiusXS)
-        if isOn {
-            Fang.accent.setFill()
-            path.fill()
-            let tick = NSBezierPath()
-            tick.lineWidth = 1.5
-            tick.lineCapStyle = .round
-            tick.move(to: NSPoint(x: box.minX + 3, y: box.midY))
-            tick.line(to: NSPoint(x: box.midX - 0.5, y: box.minY + 4))
-            tick.line(to: NSPoint(x: box.maxX - 3, y: box.maxY - 4))
-            Fang.onAccent.setStroke()
-            tick.stroke()
-        } else {
-            Fang.inkEdge.setStroke()
-            path.lineWidth = 1
-            path.stroke()
-        }
-
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: Fang.font(Fang.Text.md, Fang.Weight.normal),
-            .foregroundColor: Fang.inkPrimary,
-        ]
-        let text = label as NSString
-        let size = text.size(withAttributes: attrs)
-        text.draw(at: NSPoint(x: box.maxX + Fang.space8,
-                              y: (bounds.height - size.height) / 2),
-                  withAttributes: attrs)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        isOn.toggle()
-        sendAction(action, to: target)
-    }
-}
-
-/// 胶囊按钮：透明底 + ink-secondary，hover 用状态填充档；高度走 sm 梯子
     private func pillButton(_ title: String, action: Selector) -> NSButton {
         let b = PillButton(title: title, target: self, action: action)
         b.font = Fang.font(Fang.Text.md, Fang.Weight.medium)
@@ -678,7 +705,9 @@ final class CheckControl: NSControl {
 
     @objc private func importDict() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.init(filenameExtension: "yaml")!, .plainText].compactMap { $0 }
+        // UTType(filenameExtension:) 是可失败初始化器：没有声明 yaml 的应用时返回 nil，
+        // 强解包会让「导入词库…」直接崩。用 .plainText 兜底。
+        panel.allowedContentTypes = [UTType(filenameExtension: "yaml") ?? .plainText, .plainText]
         panel.allowsMultipleSelection = false
         panel.message = "选择要导入的词库文件"
         guard panel.runModal() == .OK, let url = panel.url else { return }

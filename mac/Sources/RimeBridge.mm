@@ -23,6 +23,8 @@ static RimeApi *rime(void) {
     RimeSessionId _session;
     BOOL _ready;
     BOOL _initialized;
+    NSString *_dataDir;
+    NSRecursiveLock *_stateLock;
 }
 
 + (instancetype)shared {
@@ -33,13 +35,18 @@ static RimeApi *rime(void) {
 }
 
 - (instancetype)init {
-    if ((self = [super init])) { _session = 0; _ready = NO; }
+    if ((self = [super init])) {
+        _session = 0;
+        _ready = NO;
+        _stateLock = [[NSRecursiveLock alloc] init];
+    }
     return self;
 }
 
 - (void)setup {
-    if (_initialized) return;
-    _initialized = YES;
+    [_stateLock lock];
+    if (_initialized) { [_stateLock unlock]; return; }
+
     // 必须给绝对路径：user_data_dir 传空串会让 librime 报
     // "Error creating user data dir"，配置加载不出来，候选永远是空。
     static char dataDir[PATH_MAX];
@@ -51,6 +58,7 @@ static RimeApi *rime(void) {
     } else {
         snprintf(dataDir, sizeof(dataDir), "%s/Library/Rime", [NSHomeDirectory() UTF8String]);
     }
+    _dataDir = [NSString stringWithUTF8String:dataDir];
 
     RimeTraits traits = {0};
     traits.data_size = sizeof(RimeTraits);
@@ -63,6 +71,9 @@ static RimeApi *rime(void) {
     traits.min_log_level = 2;
 
     rime()->setup(&traits);
+    // rime()->initialize 返回 void，无法直接判断成败；用 create_session 的结果判定 ready。
+    // 只有真的 ready 才把 _initialized 置 YES——否则实例会永久停在
+    // initialized=YES / ready=NO，后续 setup（含 redeploy 里的 [self setup]）都无法重试。
     rime()->initialize(&traits);
 
     // 首次会编译词典；quick check 只在数据版本变化时动手
@@ -72,6 +83,11 @@ static RimeApi *rime(void) {
     _session = rime()->create_session();
     _ready = _session != 0;
     [self healIfTranslationBroken];
+    _initialized = _ready;
+    if (!_ready) {
+        [ObjCLogBridge write:@"librime not ready after setup; will retry on next setup"];
+    }
+    [_stateLock unlock];
 }
 
 /// 探测：敲两个字母看候选是不是真的翻译结果。测完清空组合串与残留 commit。
@@ -115,7 +131,10 @@ static RimeApi *rime(void) {
     // 外来格式产物的校验和照样能对上，maintenance 的时间戳/校验和检查
     // 会判定「最新」跳过重建——只有文件不在了，编译器才必须重编。
     // 只删 *.prism.bin：table/reverse 的格式两代一致，没必要陪着重编 58MB。
-    NSString *buildDir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Rime/build"];
+    // 必须用 setup 解析出的最终数据目录（含 BESTINPUT_RIME_DIR 覆盖），
+    // 否则删的是真实用户目录的 prism、重建的却是覆盖副本。
+    NSString *baseDir = _dataDir ?: [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Rime"];
+    NSString *buildDir = [baseDir stringByAppendingPathComponent:@"build"];
     NSFileManager *fm = [NSFileManager defaultManager];
     NSUInteger removed = 0;
     for (NSString *f in [fm contentsOfDirectoryAtPath:buildDir error:nil]) {
@@ -139,17 +158,32 @@ static RimeApi *rime(void) {
 }
 
 - (void)redeploy {
+    [_stateLock lock];
     [self setup];  // 幂等：没初始化先初始化（含自愈）
     rime()->start_maintenance(True);
     rime()->join_maintenance_thread();
-    rime()->destroy_session(_session);
+    if (_session) rime()->destroy_session(_session);
     _session = rime()->create_session();
     _ready = _session != 0;
+    [_stateLock unlock];
 }
 
-- (BOOL)isReady { return _ready && rime()->find_session(_session); }
+- (void)shutdown {
+    [_stateLock lock];
+    if (_session) { rime()->destroy_session(_session); _session = 0; }
+    if (_initialized) { rime()->finalize(); _initialized = NO; }
+    _ready = NO;
+    [_stateLock unlock];
+}
 
-- (BOOL)processKey:(uint16_t)keycode modifiers:(uint32_t)modifiers {
+- (BOOL)isReady {
+    [_stateLock lock];
+    BOOL ok = _ready && rime()->find_session(_session);
+    [_stateLock unlock];
+    return ok;
+}
+
+- (BOOL)processKey:(uint32_t)keycode modifiers:(uint32_t)modifiers {
     if (![self isReady]) return NO;
     return rime()->process_key(_session, keycode, modifiers) ? YES : NO;
 }
@@ -162,7 +196,9 @@ static RimeApi *rime(void) {
     NSMutableArray *out = [NSMutableArray array];
     for (int i = 0; i < ctx.menu.num_candidates; ++i) {
         char *t = ctx.menu.candidates[i].text;
-        if (t) [out addObject:[NSString stringWithUTF8String:t]];
+        // stringWithUTF8String: 对非法 UTF-8 返回 nil，addObject:nil 会抛 NSInvalidArgumentException
+        NSString *s = t ? [NSString stringWithUTF8String:t] : nil;
+        [out addObject:s ?: @""];
     }
     rime()->free_context(&ctx);
     return out;
@@ -176,7 +212,9 @@ static RimeApi *rime(void) {
     NSMutableArray *out = [NSMutableArray array];
     for (int i = 0; i < ctx.menu.num_candidates; ++i) {
         char *c = ctx.menu.candidates[i].comment;
-        [out addObject:c ? [NSString stringWithUTF8String:c] : @""];
+        NSString *s = c ? [NSString stringWithUTF8String:c] : nil;
+        // 保留占位空串，保证 comments 与 candidates 索引一一对应
+        [out addObject:s ?: @""];
     }
     rime()->free_context(&ctx);
     return out;
@@ -256,12 +294,51 @@ static RimeApi *rime(void) {
     return page;
 }
 
-- (BOOL)selectCandidate:(NSInteger)index {
+/// 一次 get_context 取齐当前帧的全部状态，避免刷新时多次深拷贝，
+/// 也保证候选与页码来自同一个 context（翻页竞态下不会候选与页码不一致）。
+- (NSDictionary<NSString *, id> *)snapshot {
+    if (![self isReady]) {
+        return @{@"preedit": @"", @"candidates": @[], @"comments": @[],
+                 @"pageNo": @0, @"isLastPage": @YES, @"pageSize": @6,
+                 @"hasComposition": @NO};
+    }
+    RimeContext ctx = {0};
+    ctx.data_size = sizeof(RimeContext);
+    if (!rime()->get_context(_session, &ctx)) {
+        return @{@"preedit": @"", @"candidates": @[], @"comments": @[],
+                 @"pageNo": @0, @"isLastPage": @YES, @"pageSize": @6,
+                 @"hasComposition": @NO};
+    }
+    NSMutableArray<NSString *> *cands = [NSMutableArray array];
+    NSMutableArray<NSString *> *comments = [NSMutableArray array];
+    for (int i = 0; i < ctx.menu.num_candidates; ++i) {
+        char *t = ctx.menu.candidates[i].text;
+        NSString *s = t ? [NSString stringWithUTF8String:t] : nil;
+        [cands addObject:s ?: @""];
+        char *c = ctx.menu.candidates[i].comment;
+        NSString *cs = c ? [NSString stringWithUTF8String:c] : nil;
+        [comments addObject:cs ?: @""];
+    }
+    NSString *pre = ctx.composition.preedit ? [NSString stringWithUTF8String:ctx.composition.preedit] : @"";
+    NSDictionary *result = @{
+        @"preedit": pre ?: @"",
+        @"candidates": cands,
+        @"comments": comments,
+        @"pageNo": @(ctx.menu.page_no),
+        @"isLastPage": @(ctx.menu.is_last_page != 0),
+        @"pageSize": @(ctx.menu.page_size > 0 ? ctx.menu.page_size : 6),
+        @"hasComposition": @(ctx.composition.length > 0),
+    };
+    rime()->free_context(&ctx);
+    return result;
+}
+
+- (BOOL)selectCandidate:(NSUInteger)index {
     if (![self isReady]) return NO;
     return rime()->select_candidate(_session, (size_t)index) ? YES : NO;
 }
 
-- (BOOL)selectCandidateOnCurrentPage:(NSInteger)index {
+- (BOOL)selectCandidateOnCurrentPage:(NSUInteger)index {
     if (![self isReady]) return NO;
     return rime()->select_candidate_on_current_page(_session, (size_t)index) ? YES : NO;
 }

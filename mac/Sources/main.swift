@@ -17,7 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppState.server = server
         Log.write("server created: \(connName) ok=\(server != nil)")
 
-        // 引擎是 librime，配置在 ~/Library/Rime
+        // 引擎是 librime，配置在 ~/Library/Rime。
+        // 这里保持主线程同步初始化：librime 的 session API 非线程安全，且 IMK 要在接受
+        // 按键前就绪，后台初始化会让 processKey 跨线程访问 session。真正的长耗时只在
+        // 首次安装编译词典、或部署产物不同源时自愈重建（日志里有 deployment heal）。
         let t0 = Date()
         RimeBridge.shared().setup()
         Log.write(String(format: "librime setup %.0f ms ready=%@",
@@ -93,17 +96,20 @@ if CommandLine.arguments.contains("--deploy") {
     // 不要用 brew 的 rime_deployer——它是另一份 librime，prism 格式可能是
     // 4.0 而本运行时要 5.0，重建出的产物会被拒收（「只能输入英文」事故）。
     RimeBridge.shared().redeploy()
-    print("redeploy done, ready=\(RimeBridge.shared().isReady())")
+    let ready = RimeBridge.shared().isReady()
+    print("redeploy done, ready=\(ready)")
     fflush(stdout)
     // librime 的全局 Service 在 exit 时析构会崩（Filter 的 shared_ptr 重复释放）
-    _exit(0)
+    // 用 ready 决定退出码：SettingsWindow.redeploy() 靠 terminationStatus 判成败，
+    // 恒返回 0 会让「部署失败」分支永远走不到。
+    _exit(ready ? 0 : 1)
 }
 
 if let i = CommandLine.arguments.firstIndex(of: "--rime-test") {
     let probe = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1] : "bushu"
     RimeBridge.shared().setup()
     for ch in probe {
-        _ = RimeBridge.shared().processKey(UInt16(ch.asciiValue ?? 0), modifiers: 0)
+        _ = RimeBridge.shared().processKey(UInt32(ch.asciiValue ?? 0), modifiers: 0)
 
     }
     print("preedit:", RimeBridge.shared().preedit())
@@ -137,7 +143,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--page-test") {
     let probe = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1] : "shi"
     RimeBridge.shared().setup()
     for ch in probe {
-        _ = RimeBridge.shared().processKey(UInt16(ch.asciiValue ?? 0), modifiers: 0)
+        _ = RimeBridge.shared().processKey(UInt32(ch.asciiValue ?? 0), modifiers: 0)
     }
     print("page_size=\(RimeConfig.pageSize()) 行数=\(RimeConfig.rowsPerPage)")
     let first = RimeBridge.shared().candidates()
@@ -172,9 +178,11 @@ if let i = CommandLine.arguments.firstIndex(of: "--polish-llm-test") {
     let group = DispatchGroup()
     group.enter()
     let started = Date()
+    var produced = false
     llm.suggest(mode: .rewrite, selected: arg, before: arg, after: "") { suggestion in
         let spent = Date().timeIntervalSince(started)
         if let suggestion {
+            produced = true
             print(String(format: "耗时：%.1f 秒", spent))
             print("建议：\(suggestion.replacement)")
         } else {
@@ -182,8 +190,9 @@ if let i = CommandLine.arguments.firstIndex(of: "--polish-llm-test") {
         }
         group.leave()
     }
-    _ = group.wait(timeout: .now() + 15)
-    exit(0)
+    // 留余量：请求超时 15s，等待 25s，避免超时回调来不及执行就被当成成功
+    let finished = group.wait(timeout: .now() + 25)
+    exit(finished == .success && produced ? 0 : 1)
 }
 
 if let i = CommandLine.arguments.firstIndex(of: "--continue-test") {
@@ -200,9 +209,11 @@ if let i = CommandLine.arguments.firstIndex(of: "--continue-test") {
     let group = DispatchGroup()
     group.enter()
     let started = Date()
+    var produced = false
     llm.suggest(mode: .continueWriting, selected: nil, before: arg, after: after) { suggestion in
         let spent = Date().timeIntervalSince(started)
         if let suggestion {
+            produced = true
             print(String(format: "耗时：%.1f 秒", spent))
             print("续写：\(suggestion.replacement)")
         } else {
@@ -210,8 +221,8 @@ if let i = CommandLine.arguments.firstIndex(of: "--continue-test") {
         }
         group.leave()
     }
-    _ = group.wait(timeout: .now() + 15)
-    exit(0)
+    let finished = group.wait(timeout: .now() + 25)
+    exit(finished == .success && produced ? 0 : 1)
 }
 
 if let i = CommandLine.arguments.firstIndex(of: "--polish-test") {
@@ -317,7 +328,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--preview-candidates") {
     let input = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1] : "de"
     RimeBridge.shared().setup()
     for ch in input {
-        _ = RimeBridge.shared().processKey(UInt16(ch.asciiValue ?? 0), modifiers: 0)
+        _ = RimeBridge.shared().processKey(UInt32(ch.asciiValue ?? 0), modifiers: 0)
     }
     var all = RimeBridge.shared().candidates()
     var advanced = 0
@@ -368,10 +379,14 @@ if CommandLine.arguments.contains("--preview-panel") {
 if CommandLine.arguments.contains("--option-test") {
     setvbuf(stdout, nil, _IONBF, 0)   // 崩了也要看到崩之前打到哪一步
     RimeBridge.shared().setup()
+    // 自检会改动运行时选项，结束前必须还原，避免 save_options 时写回用户真实配置
+    let s2tBefore = RimeBridge.shared().getOption("s2t")
+    let emojiBefore = RimeBridge.shared().getOption("emoji")
+    let asciiBefore = RimeBridge.shared().getOption("ascii_punct")
     func type(_ text: String) -> [String] {
         RimeBridge.shared().clearComposition()
         for ch in text {
-            _ = RimeBridge.shared().processKey(UInt16(ch.asciiValue ?? 0), modifiers: 0)
+            _ = RimeBridge.shared().processKey(UInt32(ch.asciiValue ?? 0), modifiers: 0)
         }
         return RimeBridge.shared().candidates()
     }
@@ -394,13 +409,21 @@ if CommandLine.arguments.contains("--option-test") {
     RimeBridge.shared().clearComposition()
     _ = RimeBridge.shared().processKey(0x2C, modifiers: 0)
     print("英标逗号:", RimeBridge.shared().takeCommit() ?? "(未上屏)")
+    // 还原探测前的选项值
+    RimeBridge.shared().setOption("s2t", value: s2tBefore)
+    RimeBridge.shared().setOption("emoji", value: emojiBefore)
+    RimeBridge.shared().setOption("ascii_punct", value: asciiBefore)
     RimeBridge.shared().clearComposition()
     fflush(stdout)
     _exit(0)
 }
 
-if let i = CommandLine.arguments.firstIndex(of: "--import-dict"),
-   i + 1 < CommandLine.arguments.count {
+if CommandLine.arguments.contains("--import-dict") {
+    guard let i = CommandLine.arguments.firstIndex(of: "--import-dict"),
+          i + 1 < CommandLine.arguments.count else {
+        print("用法: --import-dict <词库文件路径>")
+        exit(1)
+    }
     let path = CommandLine.arguments[i + 1]
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)

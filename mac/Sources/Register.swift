@@ -5,14 +5,18 @@ import Foundation
 ///   BestInput --register          把当前 bundle 交给 TIS 注册，并尽量启用
 ///   BestInput --check-source      查注册表里有没有它、是否已启用（退出码 0/1/2）
 enum InputSource {
-    static let id = "com.yg.inputmethod.BestInput"
+    /// 与 Info.plist 的 CFBundleIdentifier 同源；硬编码副本曾在改名后让 --check-source 恒失败。
+    static var id: String { Bundle.main.bundleIdentifier ?? "com.yg.inputmethod.BestInput" }
 
     static func register(bundleURL: URL) -> OSStatus {
         TISRegisterInputSource(bundleURL as CFURL)
     }
 
     static func find() -> TISInputSource? {
-        let list = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
+        // TISCreateInputSourceList 返回 Unmanaged<CFArray>!：创建失败会返回 NULL，
+        // 隐式解包 + as! 会直接崩，而 --check-source 是安装/诊断脚本依赖的入口。
+        guard let cf = TISCreateInputSourceList(nil, true)?.takeRetainedValue(),
+              let list = cf as? [TISInputSource] else { return nil }
         for s in list {
             guard let p = TISGetInputSourceProperty(s, kTISPropertyInputSourceID) else { continue }
             if let v = Unmanaged<AnyObject>.fromOpaque(p).takeUnretainedValue() as? String, v == id {
