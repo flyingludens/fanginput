@@ -44,13 +44,14 @@ struct SettingsView: View {
                     GroupCard {
                         HStack(spacing: Theme.Metric.rowPaddingH) {
                             Text("当前模型").font(Theme.Font.body).foregroundStyle(Theme.onSurface)
-                            Spacer(minLength: 0)
                             SelectTrigger(label: currentModelLabel, open: modelMenuOpen) {
                                 modelMenuOpen.toggle()
                             }
                             .frame(width: Theme.Metric.dropdownWidth)
-                            // 把控件的位置 anchor 上报，菜单据此定位在它正下方
                             .anchorPreference(key: SelectAnchorKey.self, value: .bounds) { $0 }
+                            Spacer(minLength: 8)
+                            MiniButton(title: "配置模型") { ModelConfigWindow.shared.present() }
+                                .fixedSize()
                         }
                         .padding(.horizontal, Theme.Metric.rowPaddingH)
                         .padding(.vertical, Theme.Metric.rowPaddingV)
@@ -58,9 +59,6 @@ struct SettingsView: View {
                     }
                 }
 
-                GroupCard {
-                    NavRow(title: "配置模型…") { ModelConfigWindow.shared.present() }
-                }
 
                 DictionarySection(status: $status)
 
@@ -362,5 +360,28 @@ struct DictToggleRow: View {
         .padding(.horizontal, Theme.Metric.rowPaddingH)
         .padding(.vertical, Theme.Metric.rowPaddingV)
         .frame(minHeight: Theme.Metric.rowHeight)
+    }
+}
+
+/// 小按钮（用于行内，如「配置模型」）
+struct MiniButton: View {
+    let title: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.accent)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(Theme.surfaceContainerHigh)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(Theme.outline.opacity(0.5), lineWidth: 1))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
     }
 }
