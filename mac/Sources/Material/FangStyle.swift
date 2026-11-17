@@ -40,12 +40,13 @@ enum FangStyle {
         /// 触达目标最小（macOS 指针 44；密度只缩视觉高，不动点击区）
         static let touchTarget: CGFloat = 44
 
-        // 开关：图形尺寸，直接引用官方基准（不随密度缩放）
-        static var switchTrackWidth: CGFloat { M3.Component.switchTrackWidth }
-        static var switchTrackHeight: CGFloat { M3.Component.switchTrackHeight }
-        static var switchHandle: CGFloat { M3.Component.switchHandle }
-        static var switchHandleSelected: CGFloat { M3.Component.switchHandleSelected }
-        static var switchInset: CGFloat { M3.Component.switchInset }
+        // 开关：按 macOS 原生 NSSwitch 标准（54×24，滑块 18）——不是 M3 的 52×32。
+        // macOS 系统开关高 24，比 M3 的 32 矮，才能在 13pt 设置行里比例正常。
+        static let switchTrackWidth: CGFloat = 54
+        static let switchTrackHeight: CGFloat = 24
+        static let switchHandle: CGFloat = 18
+        static let switchHandleSelected: CGFloat = 18
+        static let switchInset: CGFloat = 3
 
         // 内边距 / 图标 / 描边：引用官方基准
         static var fieldPaddingH: CGFloat { M3.Component.fieldPaddingH }

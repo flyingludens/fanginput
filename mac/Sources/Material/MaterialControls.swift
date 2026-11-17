@@ -138,6 +138,7 @@ final class M3Switch: NSControl {
         let trackH = FangStyle.Metric.switchTrackHeight, trackW = FangStyle.Metric.switchTrackWidth
         let track = NSRect(x: 0, y: (bounds.height - trackH) / 2, width: trackW, height: trackH)
         let trackPath = NSBezierPath(roundedRect: track, xRadius: trackH / 2, yRadius: trackH / 2)
+        // macOS 标准：on 轨道填强调色、off 轨道浅灰；滑块恒为白色（带轻微投影感的边）
         (isOn ? M3.Color.primary : M3.Color.surfaceContainerHighest).setFill()
         trackPath.fill()
         if !isOn {
@@ -146,8 +147,11 @@ final class M3Switch: NSControl {
         let d: CGFloat = isOn ? FangStyle.Metric.switchHandleSelected : FangStyle.Metric.switchHandle
         let knobX = isOn ? track.maxX - d - FangStyle.Metric.switchInset : track.minX + FangStyle.Metric.switchInset
         let knob = NSRect(x: knobX, y: track.midY - d / 2, width: d, height: d)
-        (isOn ? M3.Color.onPrimary : M3.Color.outline).setFill()
-        NSBezierPath(ovalIn: knob).fill()
+        NSColor.white.setFill()
+        let kp = NSBezierPath(ovalIn: knob); kp.fill()
+        if !isOn {
+            M3.Color.outline.withAlphaComponent(0.4).setStroke(); kp.lineWidth = 1; kp.stroke()
+        }
     }
 
     override func mouseDown(with event: NSEvent) { isOn.toggle(); sendAction(action, to: target) }
