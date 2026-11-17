@@ -232,19 +232,128 @@ enum Prefs {
     }
 }
 
-/// 分组卡片的底：不画边框，用一块比窗口背景略亮的圆角面把一组行包起来
-/// （边框线条在深色下很脏，系统设置也不用）。
-private final class Card: NSView {
-    override var wantsUpdateLayer: Bool { true }
+/// 勾选行：方框 icon14 + radius xs，选中填 accent 画白勾，文字恒为主墨色。
+/// 不用系统 checkbox——它在深色下画自己的强调色，与 accent 撞成两种颜色。
+final class CheckControl: NSControl {
+    private let label: String
 
-    override func updateLayer() {
-        layer?.backgroundColor = NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                ? NSColor(white: 0.19, alpha: 1)
-                : NSColor.white
-        }.cgColor
-        layer?.cornerRadius = 10
+    var isOn = false {
+        didSet { needsDisplay = true }
+    }
+
+    init(title: String, isOn: Bool, target: AnyObject?, action: Selector?) {
+        self.label = title
+        super.init(frame: .zero)
+        self.isOn = isOn
+        self.target = target
+        self.action = action
+        focusRingType = .none
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: Fang.rowHeight)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let box = NSRect(x: 0, y: (bounds.height - Fang.icon14) / 2,
+                         width: Fang.icon14, height: Fang.icon14)
+        let path = NSBezierPath(roundedRect: box, xRadius: Fang.radiusXS, yRadius: Fang.radiusXS)
+        if isOn {
+            Fang.accent.setFill()
+            path.fill()
+            let tick = NSBezierPath()
+            tick.lineWidth = 1.5
+            tick.lineCapStyle = .round
+            tick.move(to: NSPoint(x: box.minX + 3, y: box.midY))
+            tick.line(to: NSPoint(x: box.midX - 0.5, y: box.minY + 4))
+            tick.line(to: NSPoint(x: box.maxX - 3, y: box.maxY - 4))
+            Fang.onAccent.setStroke()
+            tick.stroke()
+        } else {
+            Fang.inkEdge.setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
+
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: Fang.font(Fang.Text.md, Fang.Weight.normal),
+            .foregroundColor: Fang.inkPrimary,
+        ]
+        let text = label as NSString
+        let size = text.size(withAttributes: attrs)
+        text.draw(at: NSPoint(x: box.maxX + Fang.space8,
+                              y: (bounds.height - size.height) / 2),
+                  withAttributes: attrs)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        isOn.toggle()
+        sendAction(action, to: target)
+    }
+}
+
+/// 胶囊按钮：透明底 + ink-secondary 文字，hover 走状态填充档，焦点用环而不是描边。
+/// 高度由使用方按 `--fang-btn-height` 的某一档约束。
+final class PillButton: NSButton {
+    private var trackingAreaRef: NSTrackingArea?
+
+    init(title: String, target: AnyObject?, action: Selector?) {
+        super.init(frame: .zero)
+        self.title = title
+        self.target = target
+        self.action = action
+        isBordered = false
+        focusRingType = .none
+        wantsLayer = true
         layer?.cornerCurve = .continuous
+        layer?.backgroundColor = NSColor.clear.cgColor
+        applyTitle(Fang.inkSecondary)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// 文字色随状态变，字体固定 md
+    private func applyTitle(_ color: NSColor) {
+        attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: Fang.font(Fang.Text.md, Fang.Weight.medium),
+            .foregroundColor: color,
+        ])
+    }
+
+    override var intrinsicContentSize: NSSize {
+        let base = super.intrinsicContentSize
+        return NSSize(width: base.width + Fang.space24, height: Fang.btnHeightSM)
+    }
+
+    override func layout() {
+        super.layout()
+        layer?.cornerRadius = bounds.height / 2
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingAreaRef { removeTrackingArea(trackingAreaRef) }
+        let area = NSTrackingArea(rect: bounds,
+                                  options: [.mouseEnteredAndExited, .activeInKeyWindow],
+                                  owner: self)
+        addTrackingArea(area)
+        trackingAreaRef = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        layer?.backgroundColor = Fang.hoverFill.cgColor
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        layer?.backgroundColor = NSColor.clear.cgColor
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        layer?.backgroundColor = Fang.activeFill.cgColor
+        super.mouseDown(with: event)
+        layer?.backgroundColor = Fang.hoverFill.cgColor
     }
 }
 
@@ -261,184 +370,207 @@ final class SettingsWindow: NSObject {
             w.makeKeyAndOrderFront(nil)
             return
         }
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 460),
+        // 宽度取 compact 档（440），高度固定：框的尺寸不随内容变化
+        let height = Fang.frameGutter + Fang.Text.xlLine + Fang.space24
+            + (Fang.space4 + Fang.rowHeight + Fang.space4) + Fang.space16
+            + Fang.btnHeightSM + Fang.frameGutter
+        let size = NSSize(width: Fang.widthCompact, height: height)
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable],
                          backing: .buffered, defer: false)
-        w.title = "小方输入法 设置"
+        w.title = "小方输入法"
+        // fang-style 是深色固定色板：地色纯黑是决定，不跟系统主题走
+        w.appearance = NSAppearance(named: .darkAqua)
+        w.backgroundColor = Fang.bg
         w.contentView = build()
-        // 高度跟着内容走，别在下面留一大片空白
-        w.setContentSize(w.contentView?.fittingSize ?? NSSize(width: 440, height: 460))
         w.center()
         w.makeKeyAndOrderFront(nil)
         window = w
     }
 
-    /// 内容宽度：卡片一行到底，窗口两侧各留 20
-    private let contentWidth: CGFloat = 400
-
     private func build() -> NSView {
-        let outer = NSStackView()
-        outer.orientation = .vertical
-        outer.alignment = .leading
-        outer.spacing = 14
+        let page = NSView()
+        page.wantsLayer = true
+        page.layer?.backgroundColor = Fang.bg.cgColor
 
-        let title = withLabel("小方输入法", size: 20, weight: .semibold, color: .labelColor)
-        let subtitle = withLabel("librime 1.17 · 万象词库", size: 12, weight: .regular,
-                                 color: .secondaryLabelColor)
-        let head = NSStackView(views: [title, subtitle])
-        head.orientation = .vertical
-        head.alignment = .leading
-        head.spacing = 2
-        outer.addArrangedSubview(head)
-        outer.setCustomSpacing(18, after: head)
+        // 标题（xl 档）
+        let title = withLabel("小方输入法", size: Fang.Text.xl, line: Fang.Text.xlLine,
+                              weight: Fang.Weight.strong, color: Fang.inkPrimary)
 
-        outer.addArrangedSubview(section("输入", rows: [
-            switchRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:))),
-        ], note: "关闭：全角 ，。 开启：半角 ,."))
-
-        outer.addArrangedSubview(section("词库", rows: [
-            actionRow("导入词库…", action: #selector(importDict)),
-        ], note: "支持 .dict.yaml 与纯文本：词 Tab 拼音 Tab 权重（拼音可留空）"))
-
-        statusLabel.font = .systemFont(ofSize: 11)
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.lineBreakMode = .byTruncatingTail
-        statusLabel.isHidden = true
-        outer.addArrangedSubview(statusLabel)
-        statusLabel.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
-
-        let box = NSView()
-        outer.translatesAutoresizingMaskIntoConstraints = false
-        box.addSubview(outer)
-        NSLayoutConstraint.activate([
-            outer.topAnchor.constraint(equalTo: box.topAnchor, constant: 22),
-            outer.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 20),
-            outer.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -20),
-            outer.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -18),
+        // 列表卡片：一项一行
+        let card = cardView(rows: [
+            checkRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:)),
+                     tooltip: "上屏的句读用 , . 而不是 ，。"),
         ])
-        return box
+
+        // 动作行放内容流末尾，右对齐（动作按钮只放标题行行尾或内容流末尾）
+        let actions = NSStackView(views: [
+            pillButton("导入词库…", action: #selector(importDict)),
+        ])
+        actions.orientation = .horizontal
+        actions.alignment = .trailing
+        actions.spacing = Fang.space8
+
+        let column = NSStackView(views: [title, card, actions])
+        column.orientation = .vertical
+        column.alignment = .leading
+        column.spacing = Fang.space16
+        column.setCustomSpacing(Fang.space24, after: title)
+        column.translatesAutoresizingMaskIntoConstraints = false
+        page.addSubview(column)
+
+        NSLayoutConstraint.activate([
+            column.topAnchor.constraint(equalTo: page.topAnchor, constant: Fang.frameGutter),
+            column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: Fang.frameGutter),
+            column.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -Fang.frameGutter),
+            card.widthAnchor.constraint(equalTo: column.widthAnchor),
+            actions.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+        ])
+        return page
     }
 
-    /// 一组设置：小标题在外，内容在一块圆角卡片里，行之间用细线分隔
-    private func section(_ title: String, rows: [NSView], note: String? = nil) -> NSView {
+    /// 列表卡片：surface 填充 + 发丝描边 + radius md
+    private func cardView(rows: [NSView]) -> NSView {
+        let card = NSView()
+        card.wantsLayer = true
+        card.layer?.backgroundColor = Fang.surface.cgColor
+        card.layer?.borderColor = Fang.inkHair.cgColor
+        card.layer?.borderWidth = 1
+        card.layer?.cornerRadius = Fang.radiusMD
+        card.layer?.cornerCurve = .continuous
+        card.translatesAutoresizingMaskIntoConstraints = false
+
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 5
-
-        let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 11, weight: .semibold)
-        label.textColor = .secondaryLabelColor
-        label.alignment = .left
-        stack.addArrangedSubview(label)
-
-        let card = Card()
-        card.translatesAutoresizingMaskIntoConstraints = false
-        let inner = NSStackView()
-        inner.orientation = .vertical
-        inner.alignment = .leading
-        inner.spacing = 0
-        inner.translatesAutoresizingMaskIntoConstraints = false
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
         for (i, row) in rows.enumerated() {
             if i > 0 {
-                let sep = separator()
-                inner.addArrangedSubview(sep)
-                sep.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
+                let line = NSBox()
+                line.boxType = .separator
+                line.translatesAutoresizingMaskIntoConstraints = false
+                stack.addArrangedSubview(line)
+                line.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
             }
-            inner.addArrangedSubview(row)
-            row.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
+            stack.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
-        card.addSubview(inner)
+        card.addSubview(stack)
         NSLayoutConstraint.activate([
-            card.widthAnchor.constraint(equalToConstant: contentWidth),
-            inner.topAnchor.constraint(equalTo: card.topAnchor, constant: 8),
-            inner.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -8),
-            inner.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            inner.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: Fang.space4),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -Fang.space4),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor),
         ])
-        stack.addArrangedSubview(card)
-
-        if let note {
-            let n = NSTextField(wrappingLabelWithString: note)
-            n.font = .systemFont(ofSize: 11)
-            n.textColor = .secondaryLabelColor
-            n.alignment = .left
-            n.preferredMaxLayoutWidth = contentWidth
-            stack.setCustomSpacing(6, after: card)
-            stack.addArrangedSubview(n)
-            n.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
-        }
-        return stack
+        return card
     }
 
-    private func separator() -> NSView {
-        let holder = NSView()
-        holder.translatesAutoresizingMaskIntoConstraints = false
-        let line = NSBox()
-        line.boxType = .separator
-        line.translatesAutoresizingMaskIntoConstraints = false
-        holder.addSubview(line)
-        NSLayoutConstraint.activate([
-            holder.heightAnchor.constraint(equalToConstant: 1),
-            line.heightAnchor.constraint(equalToConstant: 1),
-            line.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 14),
-            line.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -14),
-            line.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
-        ])
-        return holder
-    }
-
-    /// 开关行：左边名字，右边 NSSwitch
-    private func switchRow(_ title: String, isOn: Bool, action: Selector) -> NSView {
+    /// 勾选行：行高走 rowHeight 梯子，左右内边距 12
+    private func checkRow(_ title: String, isOn: Bool, action: Selector,
+                          tooltip: String) -> NSView {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
-        let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 13)
-        label.translatesAutoresizingMaskIntoConstraints = false
-        let toggle = NSSwitch()
-        toggle.state = isOn ? .on : .off
-        toggle.target = self
-        toggle.action = action
-        toggle.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(label)
-        row.addSubview(toggle)
+        let control = CheckControl(title: title, isOn: isOn, target: self, action: action)
+        control.toolTip = tooltip
+        control.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(control)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: 42),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 14),
-            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -14),
-            toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
+            control.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: Fang.space12),
+            control.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -Fang.space12),
+            control.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            control.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
         ])
         return row
     }
 
-    /// 可点的行：整行都能点，不用一堆小按钮
-    private func actionRow(_ title: String, action: Selector) -> NSView {
-        let row = NSView()
-        row.translatesAutoresizingMaskIntoConstraints = false
-        let button = NSButton(title: title, target: self, action: action)
-        button.isBordered = false
-        button.alignment = .left
-        button.font = .systemFont(ofSize: 13)
-        button.contentTintColor = .labelColor
-        // 整行宽的按钮会画出键盘焦点环，看着像个输入框
-        button.focusRingType = .none
-        button.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(button)
-        NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: 36),
-            button.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 12),
-            button.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -10),
-            button.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-        ])
-        return row
+    /// 勾选行：方框 icon14 + radius xs，选中填 accent 画白勾，文字恒为主墨色。
+/// 不用系统 checkbox——它在深色下画自己的强调色，与 accent 撞成两种颜色。
+final class CheckControl: NSControl {
+    private let label: String
+
+    var isOn = false {
+        didSet { needsDisplay = true }
     }
 
-    private func withLabel(_ text: String, size: CGFloat, weight: NSFont.Weight,
-                           color: NSColor) -> NSTextField {
-        let l = NSTextField(labelWithString: text)
-        l.font = .systemFont(ofSize: size, weight: weight)
-        l.textColor = color
+    init(title: String, isOn: Bool, target: AnyObject?, action: Selector?) {
+        self.label = title
+        super.init(frame: .zero)
+        self.isOn = isOn
+        self.target = target
+        self.action = action
+        focusRingType = .none
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: Fang.rowHeight)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let box = NSRect(x: 0, y: (bounds.height - Fang.icon14) / 2,
+                         width: Fang.icon14, height: Fang.icon14)
+        let path = NSBezierPath(roundedRect: box, xRadius: Fang.radiusXS, yRadius: Fang.radiusXS)
+        if isOn {
+            Fang.accent.setFill()
+            path.fill()
+            let tick = NSBezierPath()
+            tick.lineWidth = 1.5
+            tick.lineCapStyle = .round
+            tick.move(to: NSPoint(x: box.minX + 3, y: box.midY))
+            tick.line(to: NSPoint(x: box.midX - 0.5, y: box.minY + 4))
+            tick.line(to: NSPoint(x: box.maxX - 3, y: box.maxY - 4))
+            Fang.onAccent.setStroke()
+            tick.stroke()
+        } else {
+            Fang.inkEdge.setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
+
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: Fang.font(Fang.Text.md, Fang.Weight.normal),
+            .foregroundColor: Fang.inkPrimary,
+        ]
+        let text = label as NSString
+        let size = text.size(withAttributes: attrs)
+        text.draw(at: NSPoint(x: box.maxX + Fang.space8,
+                              y: (bounds.height - size.height) / 2),
+                  withAttributes: attrs)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        isOn.toggle()
+        sendAction(action, to: target)
+    }
+}
+
+/// 胶囊按钮：透明底 + ink-secondary，hover 用状态填充档；高度走 sm 梯子
+    private func pillButton(_ title: String, action: Selector) -> NSButton {
+        let b = PillButton(title: title, target: self, action: action)
+        b.font = Fang.font(Fang.Text.md, Fang.Weight.medium)
+        b.translatesAutoresizingMaskIntoConstraints = false
+        b.widthAnchor.constraint(greaterThanOrEqualToConstant: Fang.space24 * 2 + Fang.btnHeightSM).isActive = true
+        b.heightAnchor.constraint(equalToConstant: Fang.btnHeightSM).isActive = true
+        return b
+    }
+
+    private func withLabel(_ text: String, size: CGFloat, line: CGFloat,
+                           weight: NSFont.Weight, color: NSColor) -> NSTextField {
+        let l = NSTextField(labelWithAttributedString: NSAttributedString(
+            string: text,
+            attributes: [
+                .font: Fang.font(size, weight),
+                .foregroundColor: color,
+                .paragraphStyle: {
+                    let s = NSMutableParagraphStyle()
+                    s.minimumLineHeight = line
+                    s.maximumLineHeight = line
+                    return s
+                }(),
+            ]))
         l.alignment = .left
         return l
     }
@@ -459,8 +591,8 @@ final class SettingsWindow: NSObject {
         }
     }
 
-    @objc private func togglePunct(_ sender: NSSwitch) {
-        Prefs.asciiPunct = sender.state == .on
+    @objc private func togglePunct(_ sender: CheckControl) {
+        Prefs.asciiPunct = sender.isOn
     }
 
     /// 只有导入词库会用到：换词库之后必须重新部署

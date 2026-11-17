@@ -359,12 +359,16 @@ final class BestInputController: IMKInputController {
         openSettings()
     }
 
+    /// 设置窗口开在**独立进程**里，不在输入法进程里建 UI。
+    /// 在输入法进程里直接 present（MainActor.assumeIsolated + NSApp 切策略）会
+    /// EXC_BAD_ACCESS（指针认证失败），代价是整台机器的输入法当场失效——
+    /// 2026-11-17 的事故：点设置 → 输入法进程崩溃。
     @objc func openSettings() {
-        DispatchQueue.main.async {
-            NSApp.setActivationPolicy(.accessory)
-            NSApp.activate(ignoringOtherApps: true)
-            MainActor.assumeIsolated { SettingsWindow.shared.present() }
-        }
+        guard let exe = Bundle.main.executableURL else { return }
+        let p = Process()
+        p.executableURL = exe
+        p.arguments = ["--settings"]
+        try? p.run()
     }
 
     override func activateServer(_ sender: Any!) {
