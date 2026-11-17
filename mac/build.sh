@@ -21,7 +21,7 @@ swiftc -O -module-name BestInput \
   -target "$TARGET" \
   -import-objc-header Sources/BestInput-Bridging-Header.h \
   -framework Cocoa -framework InputMethodKit \
-  Sources/*.swift build/RimeBridge.o \
+  Sources/*.swift Sources/Material/*.swift build/RimeBridge.o \
   "$RIMELIB/librime.dylib" -lc++ \
   -Xlinker -rpath -Xlinker "@executable_path/../Frameworks" \
   -Xlinker -rpath -Xlinker "$BREW/lib" \

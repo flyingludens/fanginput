@@ -11,11 +11,11 @@ final class ModelConfigWindow: NSObject {
     private var statusLabel: NSTextField!
     /// 编辑弹窗及其控件（弹窗打开期间持有）
     private var editPanel: NSPanel?
-    private var editName: FangField?
-    private var editEndpoint: FangField?
-    private var editKey: FangField?
-    private var editModel: FangField?
-    private var editProvider: FangDropdown?
+    private var editName: M3TextField?
+    private var editEndpoint: M3TextField?
+    private var editKey: M3TextField?
+    private var editModel: M3TextField?
+    private var editProvider: M3Dropdown?
     private var editError: NSTextField?
     private var editingID: String?
     private var isNew = false
@@ -35,7 +35,7 @@ final class ModelConfigWindow: NSObject {
                          backing: .buffered, defer: false)
         w.title = "模型配置"
         w.appearance = NSAppearance(named: .darkAqua)
-        w.backgroundColor = Fang.bg
+        w.backgroundColor = M3.Color.surface
         w.contentView = content
         w.minSize = NSSize(width: 440, height: 480)
         w.center()
@@ -49,31 +49,31 @@ final class ModelConfigWindow: NSObject {
     private func build() -> NSView {
         let page = NSView()
         page.wantsLayer = true
-        page.layer?.backgroundColor = Fang.bg.cgColor
+        page.layer?.backgroundColor = M3.Color.surface.cgColor
 
         listStack = NSStackView()
         listStack.orientation = .vertical
         listStack.alignment = .leading
         listStack.spacing = 0
         listStack.translatesAutoresizingMaskIntoConstraints = false
-        let listCard = FangUI.groupCardContaining(listStack)
+        let listCard = M3UI.groupCardContaining(listStack)
 
         statusLabel = NSTextField(labelWithString: "")
-        statusLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
-        statusLabel.textColor = Fang.inkTertiary
+        statusLabel.font = M3.Typescale.bodySmall.font
+        statusLabel.textColor = M3.Color.onSurfaceVariant
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.isHidden = true
 
-        let listHeader = FangUI.sectionTitle("已配置的模型")
+        let listHeader = M3UI.sectionTitle("已配置的模型")
         let column = NSStackView(views: [listHeader, listCard, statusLabel])
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = Fang.space24
-        column.setCustomSpacing(Fang.space8, after: listHeader)
+        column.spacing = M3.Metric.spacing24
+        column.setCustomSpacing(M3.Metric.spacing8, after: listHeader)
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
-        let gutter = Fang.frameGutter
+        let gutter = M3.Metric.spacing24
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: page.topAnchor, constant: gutter),
             column.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: gutter),
@@ -93,15 +93,15 @@ final class ModelConfigWindow: NSObject {
         var rows: [NSView] = []
         for (index, profile) in list.enumerated() {
             let tag = profile.id == Prefs.selectedProfileID ? "默认" : ""
-            let row = FangUI.selectRow(profile.name, tag: tag, selected: false,
+            let row = M3UI.selectRow(profile.name, tag: tag, selected: false,
                                        target: self, action: #selector(pickRow(_:)))
             row.tag = index
             rows.append(row)
         }
-        rows.append(FangUI.navRow("＋ 添加模型", target: self, action: #selector(addProfile)))
+        rows.append(M3UI.listRow("＋ 添加模型", chevron: true, target: self, action: #selector(addProfile)))
         for (i, row) in rows.enumerated() {
             if i > 0 {
-                let line = Fang.hairline()
+                let line = M3UI.hairline()
                 listStack.addArrangedSubview(line)
                 line.widthAnchor.constraint(equalTo: listStack.widthAnchor).isActive = true
             }
@@ -142,11 +142,11 @@ final class ModelConfigWindow: NSObject {
         editingID = profileID
         isNew = profileID == nil
 
-        editName = FangField(secure: false)
-        editEndpoint = FangField(secure: false)
-        editKey = FangField(secure: true)
-        editModel = FangField(secure: false)
-        editProvider = FangDropdown(frame: .zero)
+        editName = M3TextField(placeholder: "名称")
+        editEndpoint = M3TextField(placeholder: "https://…/chat/completions")
+        editKey = M3TextField(placeholder: "API Key", secure: true)
+        editModel = M3TextField(placeholder: "gpt-4o-mini")
+        editProvider = M3Dropdown(frame: .zero)
         editProvider?.items = ["OpenAI 兼容", "自定义"]
         editProvider?.selectedIndex = 0
         editProvider?.onSelect = { [weak self] idx in self?.applyPreset(idx) }
@@ -160,25 +160,25 @@ final class ModelConfigWindow: NSObject {
             applyPreset(0)
         }
 
-        let cancelButton = PillButton(title: "取消", target: self, action: #selector(cancelEdit))
-        let saveButton = PillButton(title: "保存", target: self, action: #selector(saveProfile), primary: true)
-        let testButton = PillButton(title: "测试连接", target: self, action: #selector(testConnection))
-        let fetchButton = PillButton(title: "拉取模型", target: self, action: #selector(fetchModels))
-        let actions = FangUI.actionsRow([fetchButton, testButton, cancelButton, saveButton])
+        let cancelButton = M3Button(title: "取消", variant: .text, target: self, action: #selector(cancelEdit))
+        let saveButton = M3Button(title: "保存", variant: .filled, target: self, action: #selector(saveProfile))
+        let testButton = M3Button(title: "测试连接", variant: .outlined, target: self, action: #selector(testConnection))
+        let fetchButton = M3Button(title: "拉取模型", variant: .outlined, target: self, action: #selector(fetchModels))
+        let actions = M3UI.actionsRow([fetchButton, testButton, cancelButton, saveButton])
 
         // 成熟表单规范：单列表单所有字段统一宽度（PatternFly/Apple 一致性原则）。
         // 统一取 wide(320)：端点 URL 完整显示，其余字段同宽对齐。
-        let form = FangUI.groupCard([
-            FangUI.fieldRow("提供商", control: editProvider!, width: Fang.fieldWidthWide),
-            FangUI.fieldRow("端点", control: editEndpoint!, width: Fang.fieldWidthWide),
-            FangUI.fieldRow("密钥", control: editKey!, width: Fang.fieldWidthWide),
-            FangUI.fieldRow("模型", control: editModel!, width: Fang.fieldWidthWide),
+        let form = M3UI.groupCard([
+            M3UI.fieldRow("提供商", control: editProvider!),
+            M3UI.fieldRow("端点", control: editEndpoint!),
+            M3UI.fieldRow("密钥", control: editKey!),
+            M3UI.fieldRow("模型", control: editModel!),
         ])
 
         // 内联错误：固定占位（用 visibility 而非隐藏），出现时不把按钮往下挤，避免鼠标点空
         let error = NSTextField(labelWithString: "")
-        error.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
-        error.textColor = Fang.danger
+        error.font = M3.Typescale.bodySmall.font
+        error.textColor = M3.Color.error
         error.lineBreakMode = .byTruncatingTail
         error.translatesAutoresizingMaskIntoConstraints = false
         error.isHidden = true
@@ -189,9 +189,9 @@ final class ModelConfigWindow: NSObject {
         let column = NSStackView(views: [form, error, actions])
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = Fang.space12
-        column.setCustomSpacing(Fang.space12, after: form)
-        column.setCustomSpacing(Fang.space12, after: error)
+        column.spacing = M3.Metric.spacing12
+        column.setCustomSpacing(M3.Metric.spacing12, after: form)
+        column.setCustomSpacing(M3.Metric.spacing12, after: error)
         column.translatesAutoresizingMaskIntoConstraints = false
         error.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
 
@@ -200,7 +200,7 @@ final class ModelConfigWindow: NSObject {
                             backing: .buffered, defer: false)
         panel.title = isNew ? "添加模型" : "编辑模型"
         panel.appearance = NSAppearance(named: .darkAqua)
-        panel.backgroundColor = Fang.bg
+        panel.backgroundColor = M3.Color.surface
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -213,19 +213,19 @@ final class ModelConfigWindow: NSObject {
         let container = EscClosingView()
         container.onCancel = { [weak self] in self?.cancelEdit() }
         container.wantsLayer = true
-        container.layer?.backgroundColor = Fang.bg.cgColor
+        container.layer?.backgroundColor = M3.Color.surface.cgColor
         container.translatesAutoresizingMaskIntoConstraints = true
         container.frame = NSRect(origin: .zero, size: NSSize(width: 470, height: 400))
         container.autoresizingMask = [.width, .height]
         container.addSubview(column)
         NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: container.topAnchor, constant: Fang.space24),
-            column.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Fang.space24),
-            column.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Fang.space24),
+            column.topAnchor.constraint(equalTo: container.topAnchor, constant: M3.Metric.spacing24),
+            column.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: M3.Metric.spacing24),
+            column.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -M3.Metric.spacing24),
         ])
 
         panel.contentView = container
-        panel.setContentSize(NSSize(width: 470, height: column.fittingSize.height + Fang.space24 * 2))
+        panel.setContentSize(NSSize(width: 470, height: column.fittingSize.height + M3.Metric.spacing24 * 2))
         editPanel = panel
 
         // 居中于主窗口
@@ -267,7 +267,7 @@ final class ModelConfigWindow: NSObject {
     @objc private func cancelEdit() { closeEditor() }
 
     /// 弹窗内错误：显示一行红字并把焦点移到出错字段（若给了就是它）
-    private func showEditorError(_ text: String, focus: FangField?) {
+    private func showEditorError(_ text: String, focus: M3TextField?) {
         editError?.stringValue = text
         editError?.isHidden = false
         if let focus, let panel = editPanel {
@@ -281,7 +281,7 @@ final class ModelConfigWindow: NSObject {
     }
 
     @objc private func saveProfile() {
-        func trimmed(_ box: FangField?) -> String {
+        func trimmed(_ box: M3TextField?) -> String {
             (box?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         }
         let name = trimmed(editName)

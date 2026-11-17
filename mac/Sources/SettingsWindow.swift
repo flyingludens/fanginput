@@ -497,22 +497,22 @@ final class SettingsWindow: NSObject {
         page.wantsLayer = true
         page.layer?.backgroundColor = Fang.bg.cgColor
 
-        let inputHeader = FangUI.sectionTitle("输入")
-        let inputCard = FangUI.groupCard([
+        let inputHeader = M3UI.sectionTitle("输入")
+        let inputCard = M3UI.groupCard([
             switchRow("半角标点", isOn: Prefs.asciiPunct, action: #selector(togglePunct(_:))),
             switchRow("润色建议", isOn: Prefs.polishEnabled, action: #selector(togglePolish(_:))),
         ])
 
-        let modelHeader = FangUI.sectionTitle("模型")
-        let modelCard = FangUI.groupCard([modelSelectRow()])
+        let modelHeader = M3UI.sectionTitle("模型")
+        let modelCard = M3UI.groupCard([modelSelectRow()])
 
-        let actionsCard = FangUI.groupCard([
-            FangUI.navRow("配置模型…", target: self, action: #selector(openModelConfig)),
-            FangUI.navRow("导入词库…", target: self, action: #selector(importDict)),
+        let actionsCard = M3UI.groupCard([
+            M3UI.listRow("配置模型…", chevron: true, target: self, action: #selector(openModelConfig)),
+            M3UI.listRow("导入词库…", chevron: true, target: self, action: #selector(importDict)),
         ])
 
-        statusLabel.font = Fang.font(Fang.Text.sm, Fang.Weight.normal)
-        statusLabel.textColor = Fang.inkTertiary
+        statusLabel.font = M3.Typescale.bodySmall.font
+        statusLabel.textColor = M3.Color.onSurfaceVariant
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.alignment = .left
         statusLabel.isHidden = true
@@ -522,13 +522,13 @@ final class SettingsWindow: NSObject {
                                          actionsCard, statusLabel])
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = Fang.space24
-        column.setCustomSpacing(Fang.space8, after: inputHeader)
-        column.setCustomSpacing(Fang.space8, after: modelHeader)
+        column.spacing = M3.Metric.spacing24
+        column.setCustomSpacing(M3.Metric.spacing8, after: inputHeader)
+        column.setCustomSpacing(M3.Metric.spacing8, after: modelHeader)
         column.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(column)
 
-        let gutter = Fang.frameGutter
+        let gutter = M3.Metric.spacing24
         let fill = column.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -gutter * 2)
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: page.topAnchor, constant: gutter),
@@ -547,10 +547,10 @@ final class SettingsWindow: NSObject {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
         let label = NSTextField(labelWithString: title)
-        label.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
-        label.textColor = Fang.inkSecondary
+        label.font = M3.Typescale.bodyLarge.font
+        label.textColor = M3.Color.onSurface
         label.translatesAutoresizingMaskIntoConstraints = false
-        let toggle = FangSwitch()
+        let toggle = M3Switch()
         toggle.isOn = isOn
         toggle.target = self
         toggle.action = action
@@ -558,10 +558,10 @@ final class SettingsWindow: NSObject {
         row.addSubview(label)
         row.addSubview(toggle)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: Fang.space12),
+            row.heightAnchor.constraint(equalToConstant: M3.Metric.rowHeight),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: M3.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -Fang.space12),
+            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -M3.Metric.spacing16),
             toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
         ])
         return row
@@ -572,11 +572,11 @@ final class SettingsWindow: NSObject {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
         let label = NSTextField(labelWithString: "当前模型")
-        label.font = Fang.font(Fang.Text.md, Fang.Weight.normal)
-        label.textColor = Fang.inkSecondary
+        label.font = M3.Typescale.bodyLarge.font
+        label.textColor = M3.Color.onSurface
         label.translatesAutoresizingMaskIntoConstraints = false
 
-        let dropdown = FangDropdown(frame: .zero)
+        let dropdown = M3Dropdown(frame: .zero)
         dropdown.translatesAutoresizingMaskIntoConstraints = false
         let profiles = Prefs.modelProfiles
         dropdown.items = profiles.map { $0.name }
@@ -592,11 +592,12 @@ final class SettingsWindow: NSObject {
         row.addSubview(label)
         row.addSubview(dropdown)
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: Fang.rowHeight),
-            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: Fang.space12),
+            row.heightAnchor.constraint(equalToConstant: M3.Metric.rowHeight),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: M3.Metric.spacing16),
             label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -Fang.space12),
+            dropdown.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -M3.Metric.spacing16),
             dropdown.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            dropdown.widthAnchor.constraint(equalToConstant: 240),
         ])
         return row
     }
