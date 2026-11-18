@@ -189,7 +189,7 @@ final class CandidatePanel: NSPanel {
         }
 
         setHighlight(0)
-        layout(above: caret)
+        layout(near: caret)
         // 内容超出视口才给滚动条；卡在 4 行以内就别摆个滚不动的条。
         // 必须在 setContentSize 之后强制跑一遍 layout，否则 contentSize 还是旧值（首显为 0）。
         backdrop.layoutSubtreeIfNeeded()
@@ -264,7 +264,7 @@ final class CandidatePanel: NSPanel {
         })
     }
 
-    private func layout(above caret: NSRect) {
+    private func layout(near caret: NSRect) {
         let size = stack.fittingSize
         let rowHeight = FangStyle.Metric.candidateRowHeight + FangStyle.Metric.spacing4   // 行高 + 行距
         let rowsShown: CGFloat = expanded ? visibleRows : 1
@@ -283,8 +283,10 @@ final class CandidatePanel: NSPanel {
         }
 
         var x = caret.minX
-        var y = caret.minY - padded.height - 4
-        if y < screen.visibleFrame.minY { y = caret.maxY + 4 }
+        // 默认落在光标下方（从上往下展开）；下方空间不够才翻到上方。
+        let y = CandidatePanelPlacement.y(caret: caret, panelHeight: padded.height,
+                                          screenMinY: screen.visibleFrame.minY)
+        let placedBelow = y < caret.minY
         let maxX = screen.visibleFrame.maxX - padded.width
         if x > maxX { x = maxX }
         if x < screen.visibleFrame.minX { x = screen.visibleFrame.minX }
@@ -298,9 +300,11 @@ final class CandidatePanel: NSPanel {
             hintLabel.sizeToFit()
             let size = hintLabel.fittingSize
             hintPanel.setContentSize(size)
-            // 贴右上角：左上角会压住第一个候选的字
+            // 贴右侧、远离光标的那一侧：候选窗在光标下方时贴底边，翻到上方时贴顶边——
+            // 贴靠近光标的一侧会压住正在输入的位置。
             let hintX = x + padded.width - size.width
-            hintPanel.setFrameOrigin(NSPoint(x: hintX, y: y + padded.height + 3))
+            let hintY = placedBelow ? (y - size.height - 3) : (y + padded.height + 3)
+            hintPanel.setFrameOrigin(NSPoint(x: hintX, y: hintY))
             hintPanel.orderFrontRegardless()
         }
     }
