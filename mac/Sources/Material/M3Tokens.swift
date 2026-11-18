@@ -1,32 +1,54 @@
 import Cocoa
 
-/// ⚠️ 本文件由 tools/gen-m3-tokens.mjs 从 Google 官方 @material/web 的 scss 源自动生成。
+/// ⚠️ 本文件由 tools/gen-swift-tokens.mjs 从 Google 官方 @material/web 的 scss 源自动生成。
 /// 不要手改——改官方值请升级 npm 后重跑脚本。手改会在下次生成时被覆盖，也会破坏"单向来源"。
 ///
 /// 这是 M3 官方基准令牌（AppKit 移植层 · 只读基准）。我的桌面定制放 FangStyle.swift。
 /// 生成时间基准版本：@material/web tokens v0_192（见 fang-material-style node_modules）。
 enum M3 {
 
-    // MARK: - 色彩角色（--md-sys-color-*，官方算法从种子 #c3272b 生成）
+    // MARK: - 色彩角色（--md-sys-color-*，单一真源 tokens.json，含全部主题覆盖）
     enum Color {
-        static let primary = hex(0xffb3ad)
-        static let onPrimary = hex(0x68000a)
+        static let primary = hex(0xc3272b)   // = 用户朱红本体
+        static let onPrimary = hex(0xf2f2f3)
         static let primaryContainer = hex(0xc3272b)   // = 用户朱红本体
-        static let onPrimaryContainer = hex(0xffddda)
+        static let onPrimaryContainer = hex(0xf2f2f3)
+        static let primaryFixed = hex(0xffdad7)
+        static let primaryFixedDim = hex(0xffb3ad)
+        static let onPrimaryFixed = hex(0x410004)
+        static let onPrimaryFixedVariant = hex(0x930012)
+        static let secondary = hex(0xffb3ad)
+        static let onSecondary = hex(0x601313)
         static let secondaryContainer = hex(0x812c29)
         static let onSecondaryContainer = hex(0xff9e97)
+        static let tertiary = hex(0x82d0f8)
+        static let onTertiary = hex(0x003548)
+        static let tertiaryContainer = hex(0x006e92)
+        static let onTertiaryContainer = hex(0xc6eaff)
+        static let error = hex(0xec1313)
+        static let onError = hex(0xffffff)
+        static let errorContainer = hex(0x93000a)
+        static let onErrorContainer = hex(0xffdad6)
+        static let background = hex(0x000000)
+        static let onBackground = hex(0xf2f2f3)
         static let surface = hex(0x000000)
         static let onSurface = hex(0xf2f2f3)
+        static let surfaceVariant = hex(0x5b403e)
+        static let onSurfaceVariant = hex(0xb8b8bd)
+        static let surfaceDim = hex(0x000000)
+        static let surfaceBright = hex(0x2c2c2e)
         static let surfaceContainerLowest = hex(0x000000)
         static let surfaceContainerLow = hex(0x1c1c1e)
         static let surfaceContainer = hex(0x1c1c1e)
         static let surfaceContainerHigh = hex(0x2c2c2e)
         static let surfaceContainerHighest = hex(0x2c2c2e)
-        static let onSurfaceVariant = hex(0xb8b8bd)
         static let outline = hex(0xaa8986)
         static let outlineVariant = hex(0x5b403e)
-        static let error = hex(0xec1313)
-        static let onError = hex(0xffffff)
+        static let inverseSurface = hex(0xf9dcd9)
+        static let inverseOnSurface = hex(0x1c1c1e)
+        static let inversePrimary = hex(0xb81e24)
+        static let shadow = hex(0x000000)
+        static let scrim = hex(0x000000)
         private static func hex(_ v: UInt32) -> NSColor {
             NSColor(srgbRed: CGFloat((v >> 16) & 0xff) / 255.0,
                     green: CGFloat((v >> 8) & 0xff) / 255.0,

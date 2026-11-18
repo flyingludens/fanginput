@@ -44,19 +44,19 @@ enum Theme {
     // 字号（macOS 系统字号体系）
     enum Font {
         /// 正文：macOS 系统正文字号（等价 FangStyle.pt 对 body-large/body-medium 的映射）
-        static let body = SwiftUI.Font.system(size: 13)
+        static let body = ThemeFonts.body
         /// 正文加粗：用于强调标签
-        static let bodyMedium = SwiftUI.Font.system(size: 13, weight: .medium)
+        static let bodyMedium = ThemeFonts.bodyMedium
         /// 辅助小字：macOS 系统小字号（等价 FangStyle.pt 对 body-small 的映射）
-        static let small = SwiftUI.Font.system(size: 11)
+        static let small = ThemeFonts.small
         /// 辅助小字加粗
-        static let smallStrong = SwiftUI.Font.system(size: 11, weight: .semibold)
+        static let smallStrong = ThemeFonts.smallStrong
         /// 候选词大字号
-        static let candidate = SwiftUI.Font.system(size: 18)
+        static let candidate = ThemeFonts.candidate
         /// 候选序号：比候选正文小一档，形成层级
-        static let candidateNumber = SwiftUI.Font.system(size: 11)
+        static let candidateNumber = ThemeFonts.candidateNumber
         /// 页头标题：详情页分区名（M3 title-large 的角色，桌面取 15 配正文 13）
-        static let title = SwiftUI.Font.system(size: 15, weight: .semibold)
+        static let title = ThemeFonts.title
         /// 按钮标签：M3 label-large 角色（14px/500），经 FangStyle.pt 映射到 macOS 13pt。
         /// 不直接用 M3.Component.buttonLabelSize(14)——那会让按钮比同屏其它文字大一号。
         static let buttonLabel = SwiftUI.Font.system(size: FangStyle.pt(for: M3.Component.buttonLabelSize),
