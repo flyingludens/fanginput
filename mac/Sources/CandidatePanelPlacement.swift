@@ -13,4 +13,14 @@ enum CandidatePanelPlacement {
         let below = caret.minY - panelHeight - gap
         return below >= screenMinY ? below : caret.maxY + gap
     }
+
+    /// 从上边缘往下展开的变换：scaleY(s) 后把内容下移 (1-s)·h/2，
+    /// 顶边始终固定在原位，底边从顶边往下长出来。
+    /// 用 transform 组合实现，不动 CALayer 的 anchorPoint（layer-backed view 改锚点会与布局打架）。
+    static func topAnchoredTransform(scaleY s: CGFloat, height h: CGFloat) -> CATransform3D {
+        var t = CATransform3DIdentity
+        t.m22 = s
+        t.m42 = (1 - s) * h / 2
+        return t
+    }
 }

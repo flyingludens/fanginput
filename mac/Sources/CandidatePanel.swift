@@ -206,20 +206,25 @@ final class CandidatePanel: NSPanel {
         } else {
             isHiding = false
             alphaValue = 0
+            let h = contentView?.frame.height ?? stack.fittingSize.height
+            let from = CandidatePanelPlacement.topAnchoredTransform(scaleY: 0.01, height: h)
+            let to = CandidatePanelPlacement.topAnchoredTransform(scaleY: 1, height: h)
             contentView?.layer?.removeAllAnimations()
-            contentView?.layer?.transform = CATransform3DMakeScale(0.9, 0.9, 1)
+            contentView?.layer?.transform = from
             orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.2
                 ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
                 animator().alphaValue = 1
             }
-            let spring = CASpringAnimation(keyPath: "transform.scale")
-            spring.fromValue = 0.9; spring.toValue = 1.0
+            // 整体 transform 弹簧：从顶边展开（scaleY 0.01→1 + 位移补偿），不是中心缩放。
+            let spring = CASpringAnimation(keyPath: "transform")
+            spring.fromValue = NSValue(caTransform3D: from)
+            spring.toValue = NSValue(caTransform3D: to)
             spring.mass = 1.0; spring.stiffness = 260; spring.damping = 12
             spring.duration = spring.settlingDuration
             contentView?.layer?.add(spring, forKey: "m3-in")
-            contentView?.layer?.transform = CATransform3DIdentity
+            contentView?.layer?.transform = to
         }
     }
 

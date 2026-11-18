@@ -21,3 +21,17 @@ check(CandidatePanelPlacement.y(caret: edge, panelHeight: h, screenMinY: 0) > ed
       "空间差1px：候选窗应翻到上方")
 
 print("candidate placement: 3/3 pass")
+
+// --- 动画：从上边缘展开的变换 ---
+// 顶边（本地 y = +h/2）在任意 scale 下变换后必须不动：s·h/2 + ty == h/2
+let panelH: CGFloat = 60
+for s in [CGFloat(0), 0.3, 0.9, 1.0] {
+    let t = CandidatePanelPlacement.topAnchoredTransform(scaleY: s, height: panelH)
+    let topAfter = s * (panelH / 2) + t.m42
+    check(abs(topAfter - panelH / 2) < 0.001, "s=\(s)：顶边应固定不动")
+}
+check(CandidatePanelPlacement.topAnchoredTransform(scaleY: 0, height: panelH).m22 == 0,
+      "s=0：Y 缩放到 0（压到顶边一条线）")
+check(CandidatePanelPlacement.topAnchoredTransform(scaleY: 1, height: panelH).m42 == 0,
+      "s=1：位移归零（identity）")
+print("top-anchored transform: 6/6 pass")
