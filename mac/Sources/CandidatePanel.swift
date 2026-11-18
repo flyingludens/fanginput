@@ -216,8 +216,9 @@ final class CandidatePanel: NSPanel {
             setFrame(start, display: false)
             orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.22
-                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
+                ctx.duration = 0.3
+                // easeOutBack：高度先冲过目标一点再回落，形成弹跳；顶边固定所以是往下弹。
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 1.5, 0.4, 1.0)
                 animator().setFrame(target, display: true)
                 animator().alphaValue = 1
             }
