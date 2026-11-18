@@ -218,12 +218,20 @@ final class CandidatePanel: NSPanel {
                 animator().alphaValue = 1
             }
             // 整体 transform 弹簧：从顶边展开（scaleY 0.01→1 + 位移补偿），不是中心缩放。
-            let spring = CASpringAnimation(keyPath: "transform")
-            spring.fromValue = NSValue(caTransform3D: from)
-            spring.toValue = NSValue(caTransform3D: to)
+            // 用两条独立弹簧分别驱动 scale.y 与 translation.y——
+            // 单用 "transform" 整体动画时 CoreAnimation 会做矩阵分解，m42 的补偿被吸收、
+            // 退化成中心缩放（看起来像从矩形中间向上下两边展开）。标量的两条 keyPath 不分解。
+            let spring = CASpringAnimation(keyPath: "transform.scale.y")
+            spring.fromValue = 0.01; spring.toValue = 1.0
             spring.mass = 1.0; spring.stiffness = 260; spring.damping = 12
             spring.duration = spring.settlingDuration
-            contentView?.layer?.add(spring, forKey: "m3-in")
+            contentView?.layer?.add(spring, forKey: "m3-in-scale")
+
+            let shift = CASpringAnimation(keyPath: "transform.translation.y")
+            shift.fromValue = from.m42; shift.toValue = 0.0
+            shift.mass = 1.0; shift.stiffness = 260; shift.damping = 12
+            shift.duration = shift.settlingDuration
+            contentView?.layer?.add(shift, forKey: "m3-in-shift")
             contentView?.layer?.transform = to
         }
     }
