@@ -477,7 +477,7 @@ if CommandLine.arguments.contains("--model-config") {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
     app.activate(ignoringOtherApps: true)
-    DispatchQueue.main.async { MainActor.assumeIsolated { ModelConfigWindow.shared.present() } }
+    DispatchQueue.main.async { MainActor.assumeIsolated { ModelEditorWindow.shared.present(profile: nil) } }
     app.run()
     exit(0)
 }
@@ -486,7 +486,7 @@ if CommandLine.arguments.contains("--model-config-edit") {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
     app.activate(ignoringOtherApps: true)
-    DispatchQueue.main.async { MainActor.assumeIsolated { ModelConfigWindow.shared.presentEditorForDebug() } }
+    DispatchQueue.main.async { MainActor.assumeIsolated { ModelEditorWindow.shared.present(profile: nil) } }
     app.run()
     exit(0)
 }

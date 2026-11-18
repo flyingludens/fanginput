@@ -1,0 +1,246 @@
+import Cocoa
+import WebKit
+
+/// 独立的模型配置窗口（Web 版）。
+///
+/// 为什么独立窗口而不是设置页内弹窗：
+/// 模型配置要填端点/密钥/模型、要跑连接测试与拉取列表，是一个完整的编辑任务，
+/// 不是一次确认动作。M3 的 md-dialog 是给「简短确认/快速选择」用的，
+/// 塞一个五字段表单 + 四个动作进去会撑爆弹窗，也会让设置页的列表被遮住。
+///
+/// 与 SettingsWebView 共用同一份 Web 资源（dist/），只是页面进入 `editor-window`
+/// 模式——整页只有表单与动作行，没有侧栏和列表。
+///
+/// 进程：跑在 `--model-config` 的独立进程里（与 --settings 分开），
+/// 互不干扰；输入法本体仍是原生 AppKit，不在此列。
+@MainActor
+final class ModelEditorWindow: NSObject {
+    static let shared = ModelEditorWindow()
+
+    private var window: NSWindow?
+    private var webView: WKWebView?
+    private var ready = false
+    private var pendingProfile: ModelProfile??
+    private var onDone: (() -> Void)?
+
+    /// 打开窗口。profile 为 nil 表示新建。
+    func present(profile: ModelProfile?, onDone: (() -> Void)? = nil) {
+        self.onDone = onDone
+        self.pendingProfile = .some(profile)
+        if window == nil { buildWindow() }
+        window?.makeKeyAndOrderFront(nil)
+        if ready { pushEditor() }
+    }
+
+    private func buildWindow() {
+        let cfg = WKWebViewConfiguration()
+        cfg.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
+        cfg.setValue(true, forKey: "allowUniversalAccessFromFileURLs")
+
+        let bridge = ModelEditorBridge()
+        bridge.owner = self
+        cfg.userContentController.add(bridge, name: "dsh")
+        objc_setAssociatedObject(cfg.userContentController, "bridge", bridge, .OBJC_ASSOCIATION_RETAIN)
+
+        let web = WKWebView(frame: .zero, configuration: cfg)
+        web.setValue(false, forKey: "drawsBackground")
+        web.navigationDelegate = self
+        webView = web
+
+        let size = NSSize(width: FangStyle.Metric.configWindowInit.width,
+                          height: FangStyle.Metric.configWindowInit.height)
+        // 无标题栏窗口：不要系统标题栏与红绿灯，标题由内容区顶部自己画。
+        // 关窗靠内容区的「取消」按钮（无系统关闭按钮）。
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                         styleMask: [.borderless, .resizable],
+                         backing: .buffered, defer: false)
+        w.title = "配置模型"
+        w.appearance = NSAppearance(named: .darkAqua)
+        // 无边框窗口默认是直角，圆角要自己画：
+        // 背景透明 + 内容视图裁圆角，窗口才有 M3 的圆角观感。
+        w.backgroundColor = .clear
+        w.isOpaque = false
+        w.hasShadow = true
+        w.isMovableByWindowBackground = true
+        web.wantsLayer = true
+        web.layer?.cornerRadius = FangStyle.Metric.windowCorner
+        web.layer?.masksToBounds = true
+        w.minSize = FangStyle.Metric.configWindowMin
+        w.contentView = web
+        w.center()
+        window = w
+
+        load()
+    }
+
+    private func load() {
+        guard let web = webView else { return }
+        guard let dir = Bundle.main.resourceURL?.appendingPathComponent("web"),
+              let index = URL(string: "index.html", relativeTo: dir) else {
+            NSLog("BestInput: 找不到 web 资源目录")
+            return
+        }
+        web.loadFileURL(index, allowingReadAccessTo: dir)
+    }
+
+    /// 页面就绪后推编辑状态
+    fileprivate func pushEditor() {
+        guard let some = pendingProfile else { return }
+        let p = some
+        let st: [String: Any] = [
+            "mode": "editor-window",
+            "editor": [
+                "id": p?.id ?? UUID().uuidString,
+                "isNew": p == nil,
+                "provider": "openai",
+                "name": p?.name ?? "",
+                "endpoint": p?.endpoint ?? "https://api.openai.com/v1/chat/completions",
+                "key": p.map { Prefs.apiKey(for: $0.id) } ?? "",
+                "model": p?.model ?? "gpt-4o-mini",
+            ],
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: st),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView?.evaluateJavaScript("window.__setState(\(jsStringLiteral(json)))")
+    }
+
+    fileprivate func reportEditorError(_ json: String) {
+        webView?.evaluateJavaScript("window.__setFieldError(\(jsStringLiteral(json)))")
+    }
+
+    fileprivate func setModelValue(_ v: String) {
+        webView?.evaluateJavaScript("window.__setModelValue(\(jsStringLiteral(v)))")
+    }
+
+    fileprivate func close() {
+        window?.close()
+        window = nil
+        webView = nil
+        ready = false
+        onDone?()
+        onDone = nil
+    }
+
+    // MARK: - 命令处理
+
+    fileprivate func handle(_ body: [String: Any]) {
+        guard let cmd = body["cmd"] as? String else { return }
+        switch cmd {
+        case "closeEditor":
+            close()
+
+        case "saveModel":
+            guard let p = body["profile"] as? [String: Any],
+                  let id = p["id"] as? String,
+                  let name = p["name"] as? String,
+                  let endpoint = p["endpoint"] as? String,
+                  let model = p["model"] as? String else { return }
+
+            var errors: [String: String] = [:]
+            if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                errors["name"] = "请填写名称"
+            }
+            let ep = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+            if ep.isEmpty {
+                errors["endpoint"] = "请填写端点"
+            } else if !(ep.hasPrefix("https://") && URL(string: ep)?.host != nil) {
+                errors["endpoint"] = "端点需是合法的 https 地址"
+            }
+            if model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                errors["model"] = "请填写模型"
+            }
+            if !errors.isEmpty {
+                if let d = try? JSONSerialization.data(withJSONObject: errors),
+                   let j = String(data: d, encoding: .utf8) {
+                    reportEditorError(j)
+                }
+                return
+            }
+
+            var list = Prefs.modelProfiles
+            let profile = ModelProfile(id: id, name: name, endpoint: ep, model: model)
+            if let i = list.firstIndex(where: { $0.id == id }) { list[i] = profile } else { list.append(profile) }
+            Prefs.modelProfiles = list
+            if let key = body["key"] as? String { Prefs.setAPIKey(key, for: id) }
+            if Prefs.selectedProfileID == nil { Prefs.selectedProfileID = id }
+            Prefs.setProfileEnabled(id, true)
+            close()
+
+        case "deleteModel":
+            guard let id = body["id"] as? String else { return }
+            var list = Prefs.modelProfiles
+            list.removeAll { $0.id == id }
+            Prefs.modelProfiles = list
+            Prefs.setAPIKey("", for: id)
+            Prefs.setProfileEnabled(id, false)
+            if Prefs.selectedProfileID == id { Prefs.selectedProfileID = list.first?.id }
+            close()
+
+        case "testConnection":
+            guard let ep = body["endpoint"] as? String,
+                  let key = body["key"] as? String,
+                  let model = body["model"] as? String else { return }
+            testConnection(endpoint: ep, key: key, model: model)
+
+        case "fetchModels":
+            guard let ep = body["endpoint"] as? String,
+                  let key = body["key"] as? String else { return }
+            fetchModels(endpoint: ep, key: key)
+
+        default:
+            NSLog("BestInput: 模型窗口收到未知命令 \(cmd)")
+        }
+    }
+
+    private func testConnection(endpoint: String, key: String, model: String) {
+        guard let url = URL(string: endpoint), url.scheme == "https", url.host != nil else {
+            reportEditorError("{\"endpoint\":\"端点需是合法的 https 地址\"}")
+            return
+        }
+        guard !key.trimmingCharacters(in: .whitespaces).isEmpty else {
+            reportEditorError("{\"key\":\"密钥为空\"}")
+            return
+        }
+        ModelNet.testConnection(url: url, key: key, model: model) { result in
+            if result.hasPrefix("连接成功") {
+                self.reportEditorError("{}")
+            } else {
+                self.reportEditorError("{\"endpoint\":\(jsStringLiteral(result))}")
+            }
+        }
+    }
+
+    private func fetchModels(endpoint: String, key: String) {
+        guard let url = URL(string: endpoint), url.scheme == "https", url.host != nil else {
+            reportEditorError("{\"endpoint\":\"端点需是合法的 https 地址\"}")
+            return
+        }
+        ModelNet.fetchModels(url: url, key: key) { result in
+            switch result {
+            case .success(let first):
+                self.setModelValue(first)
+            case .failure(let err):
+                self.reportEditorError("{\"endpoint\":\(jsStringLiteral(err.localizedDescription))}")
+            }
+        }
+    }
+}
+
+extension ModelEditorWindow: WKNavigationDelegate {
+    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Task { @MainActor in
+            self.ready = true
+            self.pushEditor()
+        }
+    }
+}
+
+private final class ModelEditorBridge: NSObject, WKScriptMessageHandler {
+    weak var owner: ModelEditorWindow?
+
+    nonisolated func userContentController(_ controller: WKUserContentController,
+                                          didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any] else { return }
+        Task { @MainActor in owner?.handle(body) }
+    }
+}

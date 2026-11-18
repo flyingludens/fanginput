@@ -95,25 +95,49 @@ enum FangStyle {
 
         // ---- 表单几何（我的定制，M3 无规定值）----
         /// 表单字段标准宽
-        static let fieldWidth: CGFloat = 300
+        static let fieldWidth: CGFloat = 320   // 表单字段统一宽：按最长预期输入（端点 URL）定
         /// 表单标签列宽（控件左对齐到其后）
         static let labelColumnWidth: CGFloat = 72
         /// 独立下拉/短字段宽
         static let controlWidth: CGFloat = 220
 
-        // ---- 窗口初始几何（我的定制，可调整窗口的默认/最小尺寸）----
-        /// 设置窗口初始尺寸：侧边栏 200 + 详情 400 + 边距，M3 是设计系统不含窗口几何
-        static let settingsWindowInit = CGSize(width: 640, height: 460)
-        /// 设置窗口最小尺寸：侧边栏 + 详情最小可读宽
-        static let settingsWindowMin = CGSize(width: 560, height: 360)
-        /// 配置窗口初始尺寸：与设置窗口同宽，高一些容纳模型列表
-        static let configWindowInit = CGSize(width: 440, height: 480)
-        /// 配置窗口最小尺寸：与初始一致（内容不可再压缩）
-        static let configWindowMin = CGSize(width: 440, height: 480)
-        /// 模型编辑面板宽：比配置窗口略宽，容纳"提供商/端点/密钥/模型"四行字段
-        static let editorPanelWidth: CGFloat = 470
-        /// 模型编辑面板最小高：四行字段 + 按钮行 + 留白
-        static let editorPanelMinHeight: CGFloat = 320
+        // MARK: 窗口几何（M3 无此类别，属桌面定制）
+        //
+        // M3 的 token 只有六类：color / elevation / motion / shape / state / typescale，
+        // 没有窗口尺寸——它的目标平台是自适应屏幕，窗口由宿主 OS 管理。
+        // 所以窗口几何必须自己定，但定法要有推导关系，不能四个数字各写各的。
+
+        /// 窗口内容区页边距：所有窗口统一（M3 spacing 24）
+        static let windowPadding: CGFloat = M3.Spacing.s24
+
+        /// 窗口圆角：无边框窗口要自己裁圆角（系统标题栏窗口自带）。
+        /// 取 M3 shape large（16）——比 extra-large 28 收敛，符合桌面窗口观感。
+        static let windowCorner: CGFloat = M3.Shape.large
+
+        /// 设置窗口：侧栏宽 + 详情最小宽 + 页边距×2
+        static var settingsWindowInit: CGSize {
+            CGSize(width: sidebarWidth + detailMinWidth + windowPadding * 2, height: 460)
+        }
+        static var settingsWindowMin: CGSize {
+            CGSize(width: sidebarWidth + detailMinWidth + windowPadding * 2, height: 360)
+        }
+        /// 详情区最小宽：设置页卡片宽度基准
+        static let detailMinWidth: CGFloat = 400
+
+        /// 模型配置窗口：标签列 + 字段列 + 列间距 + 页边距×2
+        static var configWindowInit: CGSize {
+            let formWidth = fieldLabelColumnWidth + fieldWidth + M3.Spacing.s16
+            return CGSize(width: formWidth + windowPadding * 2, height: 400)
+        }
+        static var configWindowMin: CGSize {
+            CGSize(width: configWindowInit.width, height: 360)
+        }
+        /// 表单标签列宽（"提供商"/"端点"这类短标签）
+        static let fieldLabelColumnWidth: CGFloat = 56
+
+        /// 模型编辑面板（旧 SwiftUI sheet 用，保留兼容）
+        static var editorPanelWidth: CGFloat { configWindowInit.width }
+        static var editorPanelMinHeight: CGFloat { 320 }
 
         // 状态层透明度：引用官方基准
         static var hoverOpacity: CGFloat { M3.State.hover }

@@ -126,28 +126,11 @@ final class SettingsWebView: NSObject {
     }
 
     /// 打开模型编辑页（Web 版，全部用官方组件）
+    /// 打开独立的模型配置窗口（不是设置页内弹窗）
     fileprivate func openEditor(profile: ModelProfile?) {
-        let st: [String: Any] = [
-            "mode": "editor",
-            "editor": [
-                "id": profile?.id ?? UUID().uuidString,
-                "isNew": profile == nil,
-                "provider": "openai",
-                "name": profile?.name ?? "",
-                "endpoint": profile?.endpoint ?? "https://api.openai.com/v1/chat/completions",
-                "key": profile.map { Prefs.apiKey(for: $0.id) } ?? "",
-                "model": profile?.model ?? "gpt-4o-mini",
-            ],
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: st),
-              let json = String(data: data, encoding: .utf8) else { return }
-        webView?.evaluateJavaScript("window.__patchState(\(jsStringLiteral(json)))")
-    }
-
-    /// 关掉编辑页，回到列表
-    fileprivate func closeEditor() {
-        webView?.evaluateJavaScript("window.__patchState(\"{\\\"mode\\\":\\\"list\\\"}\")")
-        refresh()
+        ModelEditorWindow.shared.present(profile: profile) { [weak self] in
+            self?.refresh()
+        }
     }
 
     /// 校验失败时把错误写回字段（不插额外行）
@@ -189,7 +172,7 @@ final class SettingsWebView: NSObject {
                   let p = Prefs.modelProfiles.first(where: { $0.id == id }) else { return }
             openEditor(profile: p)
         case "closeEditor":
-            closeEditor()
+            refresh()
         case "testConnection":
             guard let ep = body["endpoint"] as? String,
                   let key = body["key"] as? String,
@@ -241,7 +224,7 @@ final class SettingsWebView: NSObject {
             if let key = body["key"] as? String { Prefs.setAPIKey(key, for: id) }
             if Prefs.selectedProfileID == nil { Prefs.selectedProfileID = id }
             Prefs.setProfileEnabled(id, true)
-            closeEditor()
+            refresh()
         case "deleteModel":
             guard let id = body["id"] as? String else { return }
             var list = Prefs.modelProfiles
@@ -250,7 +233,7 @@ final class SettingsWebView: NSObject {
             Prefs.setAPIKey("", for: id)
             Prefs.setProfileEnabled(id, false)
             if Prefs.selectedProfileID == id { Prefs.selectedProfileID = list.first?.id }
-            closeEditor()
+            refresh()
         default:
             NSLog("BestInput: 未知命令 \(cmd)")
         }
@@ -316,7 +299,7 @@ private final class Bridge: NSObject, WKScriptMessageHandler {
 }
 
 /// 把 JSON 字符串安全嵌进 JS 调用
-private func jsStringLiteral(_ s: String) -> String {
+func jsStringLiteral(_ s: String) -> String {
     guard let data = try? JSONSerialization.data(withJSONObject: [s]),
           let arr = String(data: data, encoding: .utf8) else { return "\"\"" }
     // arr 形如 ["..."], 取中间那段
