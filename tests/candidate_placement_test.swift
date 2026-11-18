@@ -22,16 +22,14 @@ check(CandidatePanelPlacement.y(caret: edge, panelHeight: h, screenMinY: 0) > ed
 
 print("candidate placement: 3/3 pass")
 
-// --- 动画：从上边缘展开的变换 ---
-// 顶边（本地 y = +h/2）在任意 scale 下变换后必须不动：s·h/2 + ty == h/2
-let panelH: CGFloat = 60
-for s in [CGFloat(0), 0.3, 0.9, 1.0] {
-    let t = CandidatePanelPlacement.topAnchoredTransform(scaleY: s, height: panelH)
-    let topAfter = s * (panelH / 2) + t.m42
-    check(abs(topAfter - panelH / 2) < 0.001, "s=\(s)：顶边应固定不动")
+// --- 动画：从上边缘展开的窗口 frame ---
+// 顶边 y+height 在任意 scale 下必须恒定。
+let target = CGRect(x: 100, y: 300, width: 300, height: 60)
+for s in [CGFloat(0.01), 0.3, 0.9, 1.0] {
+    let f = CandidatePanelPlacement.topAnchoredFrame(target: target, scale: s)
+    check(abs(f.maxY - target.maxY) < 0.001, "s=\(s)：顶边应固定")
+    check(abs(f.height - target.height * s) < 0.001, "s=\(s)：高度应为 h·s")
 }
-check(CandidatePanelPlacement.topAnchoredTransform(scaleY: 0, height: panelH).m22 == 0,
-      "s=0：Y 缩放到 0（压到顶边一条线）")
-check(CandidatePanelPlacement.topAnchoredTransform(scaleY: 1, height: panelH).m42 == 0,
-      "s=1：位移归零（identity）")
-print("top-anchored transform: 6/6 pass")
+check(CandidatePanelPlacement.topAnchoredFrame(target: target, scale: 1).equalTo(target),
+      "s=1：frame 等于目标")
+print("top-anchored frame: 9/9 pass")

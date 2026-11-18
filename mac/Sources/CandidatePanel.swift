@@ -206,33 +206,21 @@ final class CandidatePanel: NSPanel {
         } else {
             isHiding = false
             alphaValue = 0
-            let h = contentView?.frame.height ?? stack.fittingSize.height
-            let from = CandidatePanelPlacement.topAnchoredTransform(scaleY: 0.01, height: h)
-            let to = CandidatePanelPlacement.topAnchoredTransform(scaleY: 1, height: h)
             contentView?.layer?.removeAllAnimations()
-            contentView?.layer?.transform = from
+            contentView?.layer?.transform = CATransform3DIdentity
+            // 用窗口 frame 动画，不用 layer.transform——layer-backed NSView 的 transform
+            // 会被 AppKit 布局重置，三次尝试都"代码对、现象不变"（退化成中心缩放）。
+            // 顶边固定、高度从 1% 长到目标：视觉上从上边缘往下展开。
+            let target = self.frame
+            let start = CandidatePanelPlacement.topAnchoredFrame(target: target, scale: 0.01)
+            setFrame(start, display: false)
             orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.2
+                ctx.duration = 0.22
                 ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1.0)
+                animator().setFrame(target, display: true)
                 animator().alphaValue = 1
             }
-            // 整体 transform 弹簧：从顶边展开（scaleY 0.01→1 + 位移补偿），不是中心缩放。
-            // 用两条独立弹簧分别驱动 scale.y 与 translation.y——
-            // 单用 "transform" 整体动画时 CoreAnimation 会做矩阵分解，m42 的补偿被吸收、
-            // 退化成中心缩放（看起来像从矩形中间向上下两边展开）。标量的两条 keyPath 不分解。
-            let spring = CASpringAnimation(keyPath: "transform.scale.y")
-            spring.fromValue = 0.01; spring.toValue = 1.0
-            spring.mass = 1.0; spring.stiffness = 260; spring.damping = 12
-            spring.duration = spring.settlingDuration
-            contentView?.layer?.add(spring, forKey: "m3-in-scale")
-
-            let shift = CASpringAnimation(keyPath: "transform.translation.y")
-            shift.fromValue = from.m42; shift.toValue = 0.0
-            shift.mass = 1.0; shift.stiffness = 260; shift.damping = 12
-            shift.duration = shift.settlingDuration
-            contentView?.layer?.add(shift, forKey: "m3-in-shift")
-            contentView?.layer?.transform = to
         }
     }
 

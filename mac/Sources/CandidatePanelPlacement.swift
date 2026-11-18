@@ -14,13 +14,11 @@ enum CandidatePanelPlacement {
         return below >= screenMinY ? below : caret.maxY + gap
     }
 
-    /// 从上边缘往下展开的变换：scaleY(s) 后把内容下移 (1-s)·h/2，
-    /// 顶边始终固定在原位，底边从顶边往下长出来。
-    /// 用 transform 组合实现，不动 CALayer 的 anchorPoint（layer-backed view 改锚点会与布局打架）。
-    static func topAnchoredTransform(scaleY s: CGFloat, height h: CGFloat) -> CATransform3D {
-        var t = CATransform3DIdentity
-        t.m22 = s
-        t.m42 = (1 - s) * h / 2
-        return t
+    /// 从上边缘往下展开的窗口 frame：顶边 (y+h) 固定，高度压到 s·h，
+    /// 于是 y' = y + h·(1-s)。动画作用在 NSWindow.frame 上（AppKit 管理），
+    /// 不动 layer.transform——layer-backed view 的 transform 会被布局重置。
+    static func topAnchoredFrame(target: CGRect, scale s: CGFloat) -> CGRect {
+        let h = target.height * s
+        return CGRect(x: target.minX, y: target.maxY - h, width: target.width, height: h)
     }
 }
