@@ -51,6 +51,12 @@ enum M3 {
         let weight: NSFont.Weight
     }
     enum Typescale {
+        static let displayLarge = TypeStyle(px: 57, linePx: 64, weight: .regular)
+        static let displayMedium = TypeStyle(px: 45, linePx: 52, weight: .regular)
+        static let displaySmall = TypeStyle(px: 36, linePx: 44, weight: .regular)
+        static let headlineLarge = TypeStyle(px: 32, linePx: 40, weight: .regular)
+        static let headlineMedium = TypeStyle(px: 28, linePx: 36, weight: .regular)
+        static let headlineSmall = TypeStyle(px: 24, linePx: 32, weight: .regular)
         static let titleLarge = TypeStyle(px: 22, linePx: 28, weight: .regular)
         static let titleMedium = TypeStyle(px: 16, linePx: 24, weight: .medium)
         static let titleSmall = TypeStyle(px: 14, linePx: 20, weight: .medium)
