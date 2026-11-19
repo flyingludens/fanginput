@@ -410,6 +410,14 @@ enum Prefs {
         set { UserDefaults.standard.set(newValue, forKey: asciiPunctKey) }
     }
 
+    private static let themeColorKey = "themeColor"
+
+    /// 主题色（#RRGGBB）。默认纯黑。用于候选条选中高亮、开关等强调处；设置里可改。
+    static var themeColor: String {
+        get { UserDefaults.standard.string(forKey: themeColorKey) ?? "#000000" }
+        set { UserDefaults.standard.set(newValue, forKey: themeColorKey) }
+    }
+
     private static let polishKey = "polishEnabled"
 
     /// 润色建议：一句结束上屏后，在输入行上方给建议表达
@@ -432,6 +440,29 @@ enum Prefs {
     static var fuzzyPinyin: Bool {
         get { UserDefaults.standard.bool(forKey: fuzzyKey) }
         set { UserDefaults.standard.set(newValue, forKey: fuzzyKey) }
+    }
+
+    private static let englishKeyKey = "englishSwitchKey"
+
+    /// 中英切换键：轻点它就在「中文输入」和「英文直通」之间切换，不用切输入法。
+    /// 取值 "shift"（默认）/ "control" / "none"（关闭，只能从输入法菜单切）。
+    static var englishSwitchKey: String {
+        get {
+            let v = UserDefaults.standard.string(forKey: englishKeyKey) ?? "shift"
+            return ["shift", "control", "none"].contains(v) ? v : "shift"
+        }
+        set { UserDefaults.standard.set(newValue, forKey: englishKeyKey) }
+    }
+
+    private static let contextLengthKey = "contextLength"
+
+    /// 润色/续写时从光标前读取的最大字数（读太多既慢又贵）。非法值回落 400。
+    static var contextLength: Int {
+        get {
+            let v = UserDefaults.standard.integer(forKey: contextLengthKey)
+            return v > 0 ? min(4000, max(100, v)) : 400
+        }
+        set { UserDefaults.standard.set(min(4000, max(100, newValue)), forKey: contextLengthKey) }
     }
 
     // MARK: - 模型配置（可多套；主页只选当前模型，端点/密钥只在「配置模型」页出现）

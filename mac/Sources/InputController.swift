@@ -8,6 +8,9 @@ enum AppState {
     static let hotKey = HotKey()
     /// 建议是异步回来的，全局递增以作废过期请求
     static var polishGeneration = 0
+    /// 英文直通模式：开启后按键不经 rime，直接上屏原字符（不切输入法就能打英文）。
+    /// 放在 AppState 上是为了跨输入框/跨应用保持，直到再按一次切换键。
+    static var englishMode = false
 }
 
 /// IMKit 胶水层。
@@ -24,6 +27,10 @@ final class BestInputController: IMKInputController {
     private var expandedCache: [String] = []
     private var highlight = 0
     private var expanded = false
+
+    // 中英切换键的“轻点”检测：记录切换键按下时刻，期间若按了别的键就不算轻点。
+    private var switchPressAt: TimeInterval?
+    private var switchBusy = false
 
     private var client: IMKTextInput? { self.client() }
 
@@ -69,6 +76,57 @@ final class BestInputController: IMKInputController {
         return forward(string)
     }
 
+    /// 拦截所有按键事件，只做一件事：识别「中英切换键被单独轻点」。
+    /// 返回 false 交给 IMKit 继续走正常上屏；不改任何字符处理路径。
+    /// - Shift/Control 按下记时刻；期间按了别的键（keyDown）就不算轻点；抬起时 0.4s 内则切换。
+    override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
+        guard let event else { return false }
+        if event.type == .keyDown {
+            switchBusy = true
+            return super.handle(event, client: sender)
+        }
+        guard event.type == .flagsChanged else { return super.handle(event, client: sender) }
+        // 只在切换键的 flagsChanged 上做“轻点”判定；其余一律交回默认处理，
+        // 绝不吞事件——默认路由负责把按键送到 inputText/上屏路径。
+        let mod: NSEvent.ModifierFlags
+        let codes: Set<UInt16>
+        switch Prefs.englishSwitchKey {
+        case "control": mod = .control; codes = [59, 62]
+        case "none": return super.handle(event, client: sender)
+        default: mod = .shift; codes = [56, 60]   // 默认 Shift
+        }
+        if codes.contains(event.keyCode) {
+            if event.modifierFlags.contains(mod) {
+                switchPressAt = ProcessInfo.processInfo.systemUptime
+                switchBusy = false
+            } else {
+                let quick = switchPressAt.map { ProcessInfo.processInfo.systemUptime - $0 < 0.4 } ?? false
+                if !switchBusy && quick { toggleEnglishMode() }
+                switchPressAt = nil
+            }
+        }
+        return super.handle(event, client: sender)
+    }
+
+    /// 切换中/英直通模式。打开时清空当前组合串，避免半截拼音残留在英文输入里。
+    private func toggleEnglishMode() {
+        AppState.englishMode.toggle()
+        if AppState.englishMode {
+            RimeBridge.shared().clearComposition()
+            candidates = []
+            expandedCache = []
+            expanded = false
+            highlight = 0
+            candidatePanel.hidePanel()
+        }
+        refresh()
+        Log.write("english mode = \(AppState.englishMode)")
+    }
+
+    @objc private func toggleEnglishFromMenu(_ sender: Any!) {
+        toggleEnglishMode()
+    }
+
     // MARK: - 数字键策略
 
     /// 数字键该怎么处理。抽成纯函数是为了能列表自检（见 `--check-keys`）：
@@ -97,6 +155,15 @@ final class BestInputController: IMKInputController {
 
     private func forward(_ raw: String?) -> Bool {
         guard let string = raw, let scalar = string.unicodeScalars.first else { return false }
+
+        // 英文直通：不经 rime，把键入的字符原样上屏（大写/符号也由系统给的 string 决定）。
+        // 控制键/功能键（退格、回车、Esc、方向键）交还宿主自己处理——英文模式没有组合串。
+        if AppState.englishMode {
+            let v = scalar.value
+            if v < 0x20 || v == 0x7F || (0xF700 ... 0xF8FF).contains(v) { return false }
+            client?.insertText(string, replacementRange: NSRange(location: NSNotFound, length: 0))
+            return true
+        }
 
         // 数字选「当前行」的第 n 个。必须在前端算好再调引擎：
         // 直接把 1-9 丢给 librime，它按**整页**序号选（一页 24 时按 7 就是第二行第一个），
@@ -286,7 +353,7 @@ final class BestInputController: IMKInputController {
             anchor = cap.startRect
             modelBefore = cap.text
         } else {
-            guard let ctx = Self.contextBeforeCaret(in: client) else {
+            guard let ctx = Self.contextBeforeCaret(in: client, limit: Prefs.contextLength) else {
                 PolishPanel.shared.show(title: "这里读不到文字",
                                         body: plain("把光标放进一个输入框再按一次"),
                                         hint: "Esc 关闭", suggestion: nil, near: caretRect())
@@ -799,6 +866,11 @@ final class BestInputController: IMKInputController {
         let item = NSMenuItem(title: "小方输入法 设置…", action: #selector(showPreferences(_:)), keyEquivalent: ",")
         item.target = self
         menu.addItem(item)
+        // 中英切换的菜单兜底：切换键没设好/禁用了也能手动切
+        let toggle = NSMenuItem(title: AppState.englishMode ? "切换到中文（当前：英文）" : "切换到英文（当前：中文）",
+                                action: #selector(toggleEnglishFromMenu(_:)), keyEquivalent: "")
+        toggle.target = self
+        menu.addItem(toggle)
         return menu
     }
 
@@ -810,7 +882,14 @@ final class BestInputController: IMKInputController {
     /// 在输入法进程里直接 present（MainActor.assumeIsolated + NSApp 切策略）会
     /// EXC_BAD_ACCESS（指针认证失败），代价是整台机器的输入法当场失效——
     /// 2026-11-17 的事故：点设置 → 输入法进程崩溃。
+    ///
+    /// 但不必每次都新起进程：设置进程是常驻的（`--settings` 预热好 网页视图）。
+    /// 有存活实例就发通知让它显示窗口（秒开），没有才真正起一个进程。
     @objc func openSettings() {
+        if SettingsInstance.runningPID() != nil {
+            SettingsInstance.showExisting()
+            return
+        }
         guard let exe = Bundle.main.executableURL else { return }
         let p = Process()
         p.executableURL = exe

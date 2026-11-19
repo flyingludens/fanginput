@@ -14,10 +14,10 @@ enum Theme {
     static let onSurfaceVariant = Color(nsColor: M3.Color.onSurfaceVariant)
     static let outline = Color(nsColor: M3.Color.outline)
     static let outlineVariant = Color(nsColor: M3.Color.outlineVariant)
-    /// 主题强调色 = 朱红本体（primaryContainer 是 #c3272b，深色方案里 primary 是浅粉，不用于此）
-    static let accent = Color(nsColor: M3.Color.primaryContainer)
-    /// 朱红容器上的墨色（官方 on-primary-container = #ffddda）——实心按钮/图标按钮的标签用它
-    static let onAccent = Color(nsColor: M3.Color.onPrimaryContainer)
+    /// 主题强调色 = 当前主题色本体（设置里可改，默认纯黑）。运行时从 ThemeAccent 现算。
+    static var accent: Color { Color(nsColor: ThemeAccent.fill) }
+    /// 主题色填充上的墨色（按亮度取深/浅墨）——实心按钮/图标按钮的标签用它
+    static var onAccent: Color { Color(nsColor: ThemeAccent.onFill) }
     /// 官方 primary（outlined 按钮标签、状态层用它，M3 的 outlined 文字不是纯白）
     static let primary = Color(nsColor: M3.Color.primary)
     /// tonal 按钮容器/墨色（官方 secondary-container 角色）
@@ -65,18 +65,18 @@ enum Theme {
 
     // 几何（尺寸读 M3 间距刻度，不写裸值）
     enum Metric {
-        /// 设置页行高 32：M3 列表项官方 56 是触屏尺度，macOS 设置行约 32
-        static let rowHeight: CGFloat = 32
+        /// 设置页行高 32：M3 列表项官方 56 是触屏尺度，macOS 设置行约 32（读布局令牌）
+        static let rowHeight: CGFloat = FD.Layout.settingsRowHeight
         /// 行水平内边距：M3 spacing s16（比原 s12 更宽松）
         static let rowPaddingH: CGFloat = M3.Spacing.s16
         /// 行竖直内边距：M3 spacing s8，行高作最小高，内容上下留白
         static let rowPaddingV: CGFloat = M3.Spacing.s8
-        /// 卡片圆角 12：M3 shape medium（官方卡片用 large=16，桌面视觉偏大）
-        static let cornerRadius: CGFloat = 12
-        /// 分区间距 20：M3 spacing scale 无 20，取 16 与 24 之间的观感值
-        static let sectionGap: CGFloat = 20
+        /// 卡片圆角：M3 shape medium（官方卡片用 large=16，桌面视觉偏大）
+        static let cornerRadius: CGFloat = M3.Shape.medium
+        /// 分区间距 20：M3 spacing scale 无 20，取 16 与 24 之间的观感值（读布局令牌）
+        static let sectionGap: CGFloat = FD.Layout.sectionGap
         /// 设置页内容固定宽度（窗口 440 − 两侧 gutter 20×2）。卡片按此固定，不随展开/滚动条变化。
-        static let settingsContentWidth: CGFloat = 400
+        static let settingsContentWidth: CGFloat = FD.Layout.settingsContentWidth
 
         // 间距：直接引用官方 spacing scale，供 SwiftUI 视图写 spacing/padding
         static let spacing2: CGFloat = M3.Spacing.s2

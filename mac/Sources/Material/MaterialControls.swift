@@ -42,8 +42,8 @@ final class M3Switch: NSControl {
         let (tw, th) = (FangStyle.Metric.switchTrackW, FangStyle.Metric.switchTrackH)
         let track = NSRect(x: (bounds.width - tw) / 2, y: (bounds.height - th) / 2, width: tw, height: th)
         let trackPath = NSBezierPath(roundedRect: track, xRadius: th / 2, yRadius: th / 2)
-        // 朱红填充（on）/ 浅灰（off）；主题色是朱红，不用系统蓝
-        (isOn ? M3.Color.primaryContainer : M3.Color.surfaceContainerHighest).setFill()
+        // 开：主题色（primary）；关：浅灰。默认黑主题下 primary 取浅色调（#c6c6c6）保证可见。
+        (isOn ? M3.Color.primary : M3.Color.surfaceContainerHighest).setFill()
         trackPath.fill()
         if !isOn { M3.Color.outlineVariant.setStroke()
             trackPath.lineWidth = M3.Component.outlineWidth

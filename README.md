@@ -177,3 +177,10 @@ cd ios && ./install.sh        # 生成工程 → 真机构建 → 安装到已�
 
 已知折扣：语法模型（407MB gram）未随包，整句语法降级、词组不受影响；模糊音开关在
 librime 下需要 schema 级切换，当前是空操作。
+
+## 许可证
+
+MIT License，见 [LICENSE](LICENSE)。
+
+本项目基于 [librime](https://github.com/rime/librime)（BSD-3-Clause）等开源组件构建；
+各第三方组件的许可证以各自仓库为准。

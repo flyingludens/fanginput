@@ -19,10 +19,41 @@ final class SettingsWebView: NSObject {
     private var window: NSWindow?
     private var webView: WKWebView?
     private var ready = false
+    /// 页面 didFinish（资源加载完）发生的标记：决定 present 时是立刻显示还是等加载完。
+    private var pageLoaded = false
+    /// 已请求显示、但页面还没就绪：didFinish/pushState 完成后补显示，避免空白窗。
+    private var pendingShow = false
+    /// 跨进程“唤起设置”通知的观察者。
+    private var showObserver: NSObjectProtocol?
 
-    func present() {
-        if let w = window { w.makeKeyAndOrderFront(nil); return }
+    /// 预热：进程一启动就建好隐藏窗口并开始加载（不显示），登记单实例并监听唤起通知。
+    /// 之后每次“打开设置”只是让它把窗口显示出来，不再重复冷启动与加载。
+    func prewarm() {
+        registerShowObserver()
+        SettingsInstance.registerCurrent()
         buildWindow()
+    }
+
+    /// 请求显示设置窗口：页面没好就记下 pendingShow，等 pushState 完成再显示。
+    func present() {
+        if window == nil { buildWindow() }
+        pendingShow = true
+        if pageLoaded { pushState { [weak self] in self?.showWindow() } }
+    }
+
+    private func showWindow() {
+        pendingShow = false
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func registerShowObserver() {
+        guard showObserver == nil else { return }
+        showObserver = DistributedNotificationCenter.default.addObserver(
+            forName: SettingsInstance.showNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.present() }
+        }
     }
 
     private func buildWindow() {
@@ -57,7 +88,8 @@ final class SettingsWebView: NSObject {
         w.minSize = FangStyle.Metric.settingsWindowMin
         w.contentView = web
         w.center()
-        w.makeKeyAndOrderFront(nil)
+        // 不在这里 makeKeyAndOrderFront：先建好隐藏窗口把页面加载起来，
+        // 等 present()/didFinish 后再显示，避免“窗口先出来、内容后到”的空白期。
         window = w
 
         load()
@@ -75,23 +107,46 @@ final class SettingsWebView: NSObject {
     }
 
     /// 页面脚本就绪后推初始状态
-    fileprivate func pushState() {
+    fileprivate func pushState(_ completion: (() -> Void)? = nil) {
         ready = true
-        let payload: [String: Any] = [
-            "prefs": [
-                "asciiPunct": Prefs.asciiPunct,
-                "polishEnabled": Prefs.polishEnabled,
-                "fuzzyPinyin": Prefs.fuzzyPinyin,
-                "animations": Prefs.animationsEnabled,
-            ],
-            "profiles": Prefs.modelProfiles.map { ["id": $0.id, "name": $0.name, "model": $0.model] },
-            "selectedProfileID": Prefs.selectedProfileID as Any,
-            "disabledProfileIDs": Array(Prefs.disabledProfileIDs),
-            "dicts": dictionaryRows(),
+        // Prefs 在主线程一次性读好（与 UI 写同一线程，避免竞态）；词典行是文件 IO，挪到后台，
+        // 不阻塞首帧；注入完成后再回调（用于“页面就绪后再显示窗口”）。
+        let themeColor = Prefs.themeColor
+        let prefs: [String: Any] = [
+            "asciiPunct": Prefs.asciiPunct,
+            "polishEnabled": Prefs.polishEnabled,
+            "fuzzyPinyin": Prefs.fuzzyPinyin,
+            "animations": Prefs.animationsEnabled,
         ]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload),
-              let json = String(data: data, encoding: .utf8) else { return }
-        webView?.evaluateJavaScript("window.__setState(\(jsStringLiteral(json)))")
+        let profiles = Prefs.modelProfiles.map { ["id": $0.id, "name": $0.name, "model": $0.model] }
+        let selectedID = Prefs.selectedProfileID as Any
+        let disabledIDs = Array(Prefs.disabledProfileIDs)
+        let englishSwitchKey = Prefs.englishSwitchKey
+        let contextLength = Prefs.contextLength
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let dicts = self.dictionaryRows()
+            let payload: [String: Any] = [
+                "themeColor": themeColor,
+                "prefs": prefs,
+                "profiles": profiles,
+                "selectedProfileID": selectedID,
+                "disabledProfileIDs": disabledIDs,
+                "englishSwitchKey": englishSwitchKey,
+                "contextLength": contextLength,
+                "dicts": dicts,
+            ]
+            guard let data = try? JSONSerialization.data(withJSONObject: payload),
+                  let json = String(data: data, encoding: .utf8) else {
+                DispatchQueue.main.async { completion?() }
+                return
+            }
+            DispatchQueue.main.async {
+                self.webView?.evaluateJavaScript("window.__setState(\(jsStringLiteral(json)))") { _, _ in
+                    completion?()
+                }
+            }
+        }
     }
 
     /// 重新推状态（改完配置后刷新列表）
@@ -143,10 +198,9 @@ final class SettingsWebView: NSObject {
         guard let cmd = body["cmd"] as? String else { return }
         switch cmd {
         case "close":
-            window?.close()
-            window = nil
-            webView = nil
-            ready = false
+            // 只隐藏、不销毁：进程与 WKWebView 留着，下次打开直接复用（不再冷启动/重新加载）。
+            window?.orderOut(nil)
+            pendingShow = false
         case "setPref":
             guard let key = body["key"] as? String, let value = body["value"] as? Bool else { return }
             switch key {
@@ -159,6 +213,13 @@ final class SettingsWebView: NSObject {
                 RimeConfig.redeploy { _ in }
             default: break
             }
+        case "setSwitchKey":
+            if let value = body["value"] as? String { Prefs.englishSwitchKey = value }
+        case "setContextLength":
+            if let n = body["value"] as? Int { Prefs.contextLength = n }
+        case "setThemeColor":
+            // 主题色只在设置进程里持久化；输入法本体（候选条）在下次读取时按新值取强调色。
+            if let hex = body["hex"] as? String { Prefs.themeColor = hex }
         case "selectModel":
             if let id = body["id"] as? String { Prefs.selectedProfileID = id }
         case "toggleModel":
@@ -283,7 +344,13 @@ final class SettingsWebView: NSObject {
 
 extension SettingsWebView: WKNavigationDelegate {
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        Task { @MainActor in self.pushState() }
+        Task { @MainActor in
+            self.pageLoaded = true
+            // 先把状态推进页面，注入完成后再显示窗口——这样窗口出现时已经是填好的内容。
+            self.pushState {
+                if self.pendingShow { self.showWindow() }
+            }
+        }
     }
 }
 

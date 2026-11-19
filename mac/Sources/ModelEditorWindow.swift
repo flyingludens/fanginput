@@ -51,9 +51,17 @@ final class ModelEditorWindow: NSObject {
                           height: FangStyle.Metric.configWindowInit.height)
         // 无标题栏窗口：不要系统标题栏与红绿灯，标题由内容区顶部自己画。
         // 关窗靠内容区的「取消」按钮（无系统关闭按钮）。
+        // .borderless 窗口默认不成为 key window，而 WKWebView 在非 key 窗口里
+        // 不更新 CSS :hover —— 表现为"整个页面的悬停反馈全部失效"。
+        // 用 .titled + 隐藏标题栏（视觉上是无标题栏），窗口才能正常 key。
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                         styleMask: [.borderless, .resizable],
+                         styleMask: [.titled, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        w.standardWindowButton(.closeButton)?.isHidden = true
+        w.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        w.standardWindowButton(.zoomButton)?.isHidden = true
         w.title = "配置模型"
         w.appearance = NSAppearance(named: .darkAqua)
         // 无边框窗口默认是直角，圆角要自己画：
@@ -62,9 +70,6 @@ final class ModelEditorWindow: NSObject {
         w.isOpaque = false
         w.hasShadow = true
         w.isMovableByWindowBackground = true
-        web.wantsLayer = true
-        web.layer?.cornerRadius = FangStyle.Metric.windowCorner
-        web.layer?.masksToBounds = true
         w.minSize = FangStyle.Metric.configWindowMin
         w.contentView = web
         w.center()
@@ -89,6 +94,7 @@ final class ModelEditorWindow: NSObject {
         let p = some
         let st: [String: Any] = [
             "mode": "editor-window",
+            "themeColor": Prefs.themeColor,
             "editor": [
                 "id": p?.id ?? UUID().uuidString,
                 "isNew": p == nil,

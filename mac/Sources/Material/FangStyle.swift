@@ -30,17 +30,12 @@ enum FangStyle {
     // MARK: - 控件高度（官方基准 + 我的密度偏移）
 
     enum Metric {
-        static var buttonHeight: CGFloat {
-            M3.Component.buttonHeight + M3.densityInterval * Density.buttonStep
-        }
-        static var fieldHeight: CGFloat {
-            M3.Component.fieldHeight + M3.densityInterval * Density.fieldStep
-        }
-        static var listItemHeight: CGFloat {
-            M3.Component.listItemHeight + M3.densityInterval * Density.listStep
-        }
-        /// 触达目标最小（macOS 指针 44；密度只缩视觉高，不动点击区）
-        static let touchTarget: CGFloat = 44
+        // 控件高度：读布局令牌（= M3 基准 + 官方 density 偏移，Web/Swift 同源，不再各算一遍）
+        static var buttonHeight: CGFloat { FD.Layout.buttonH }
+        static var fieldHeight: CGFloat { FD.Layout.fieldH }
+        static var listItemHeight: CGFloat { FD.Layout.listItemH }
+        /// 触达目标最小（macOS 指针 44，读布局令牌；密度只缩视觉高，不动点击区）
+        static let touchTarget: CGFloat = FD.Layout.hitTarget
 
         // 开关：自绘小号（原生 NSSwitch 54×24 尺寸/颜色不可定制，且偏大）。
         // 轨道 32×18、滑块 14、内缩 2——比系统开关明显小，主题朱红。
@@ -70,20 +65,18 @@ enum FangStyle {
         static var spacing24: CGFloat { M3.Spacing.s24 }
 
         // ---- 侧边栏导航（M3 navigation drawer + 桌面密度档）----
-        /// 导航项高：官方 active-indicator-height 56 按密度 −4 降到 40
-        static var navItemHeight: CGFloat {
-            M3.Navigation.activeIndicatorHeight + M3.densityInterval * Density.navStep
-        }
-        /// 侧边栏宽：官方抽屉 360px 是触屏尺度，macOS 设置侧栏按文字宽度定 200
-        static let sidebarWidth: CGFloat = 200
-        /// 导航项左右内缩：官方指示器相对抽屉两侧各缩 12，桌面按 8
-        static let navItemInset: CGFloat = 8
-        /// 导航图标：官方 24 配 40 行高偏大，桌面取 18
-        static let navIconSize: CGFloat = 18
+        /// 导航项高：官方 active-indicator-height 56 按 density −4 降到 40（读布局令牌）
+        static var navItemHeight: CGFloat { FD.Layout.navItemHeight }
+        /// 侧边栏宽：M3 无桌面侧栏，读布局令牌（macOS 按文字宽度定 200）
+        static let sidebarWidth: CGFloat = FD.Layout.sidebarWidth
+        /// 导航项左右内缩（=space-8，读布局令牌）
+        static let navItemInset: CGFloat = FD.Layout.space8
+        /// 导航图标：桌面取 18（读布局令牌 icon-lg）
+        static let navIconSize: CGFloat = FD.Layout.iconLg
 
         // ---- 设置页几何（我的定制：macOS 设置界面行高比 M3 Web 列表紧凑）----
-        /// 设置页行高：macOS 设置行（字号 13 配 32 行高）
-        static let settingsRowHeight: CGFloat = 32
+        /// 设置页行高：macOS 设置行（字号 13 配 32 行高，读布局令牌）
+        static let settingsRowHeight: CGFloat = FD.Layout.settingsRowHeight
         /// 设置页/导航行尾部箭头图标（比 M3 的 24 小，配 13pt 正文）
         static let settingsIconSize: CGFloat = 16
 
@@ -94,8 +87,8 @@ enum FangStyle {
         static let candidatePadding: CGFloat = 8
 
         // ---- 表单几何（我的定制，M3 无规定值）----
-        /// 表单字段标准宽
-        static let fieldWidth: CGFloat = 320   // 表单字段统一宽：按最长预期输入（端点 URL）定
+        /// 表单字段标准宽（读布局令牌）
+        static let fieldWidth: CGFloat = FD.Layout.fieldWidth   // 同表单统一，按最长预期输入（端点 URL）定
         /// 表单标签列宽（控件左对齐到其后）
         static let labelColumnWidth: CGFloat = 72
         /// 独立下拉/短字段宽
@@ -121,8 +114,8 @@ enum FangStyle {
         static var settingsWindowMin: CGSize {
             CGSize(width: sidebarWidth + detailMinWidth + windowPadding * 2, height: 360)
         }
-        /// 详情区最小宽：设置页卡片宽度基准
-        static let detailMinWidth: CGFloat = 400
+        /// 详情区最小宽：设置页卡片宽度基准（读布局令牌）
+        static let detailMinWidth: CGFloat = FD.Layout.settingsContentWidth
 
         /// 模型配置窗口：标签列 + 字段列 + 列间距 + 页边距×2
         static var configWindowInit: CGSize {
@@ -183,9 +176,9 @@ enum FangStyle {
     enum Semantic {
         static var background: NSColor { M3.Color.surface }
         static var surfaceHigh: NSColor { M3.Color.surfaceContainerHigh }
-        /// 强调色 = 朱红本体（primaryContainer #c3272b）。此前误映射成 primary(浅粉) 是错的。
-        static var accent: NSColor { M3.Color.primaryContainer }
-        static var onAccent: NSColor { M3.Color.onPrimaryContainer }
+        /// 强调色 = 当前主题色本体（设置里可改，默认纯黑）。不再钉死 primaryContainer。
+        static var accent: NSColor { ThemeAccent.fill }
+        static var onAccent: NSColor { ThemeAccent.onFill }
         static var danger: NSColor { M3.Color.error }
         /// 暗红：diff 删除项用（比 error 的亮红更沉，近黑底上不刺眼）
         static var dangerDim: NSColor { NSColor(srgbRed: 0.65, green: 0.12, blue: 0.12, alpha: 1) }
@@ -193,5 +186,36 @@ enum FangStyle {
         static var positive: NSColor { NSColor(srgbRed: 0.1804, green: 0.6275, blue: 0.2627, alpha: 1) }
         static var inkFaint: NSColor { M3.Color.onSurfaceVariant.withAlphaComponent(0.45) }
         static var hairline: NSColor { M3.Color.outlineVariant.withAlphaComponent(0.6) }
+    }
+}
+
+/// 运行时主题强调色：从持久化的主题色（`Prefs.themeColor`，默认纯黑）现算，
+/// 供候选条选中高亮、开关等强调处使用。M3 令牌是构建期按默认种子烘死的静态值，
+/// 无法在运行时改；这里按所选主题色实时算出「填充色 + 该填充上的墨色」。
+/// 选色只管强调色，地色/墨色/危险色仍走 M3 固定角色。
+enum ThemeAccent {
+    /// 主题色 hex（#RRGGBB），默认纯黑；设置里可改。
+    static var hex: String { Prefs.themeColor }
+    /// 强调填充色 = 主题色本体（黑就是黑，不做提亮——选中候选条是深色面板上的暗条，可读）。
+    static var fill: NSColor { NSColor(fangHex: hex) ?? NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1) }
+    /// 强调色上的文字/图标色：按填充相对亮度取深墨或浅墨，保证可读。
+    static var onFill: NSColor {
+        guard let c = NSColor(fangHex: hex)?.usingColorSpace(.sRGB) else { return M3.Color.onSurface }
+        func lin(_ v: CGFloat) -> CGFloat { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let l = 0.2126 * lin(c.redComponent) + 0.7152 * lin(c.greenComponent) + 0.0722 * lin(c.blueComponent)
+        // 亮填充配近黑墨；暗填充配浅墨（onSurface = #f2f2f3，纯黑底上可读）。
+        return l > 0.5 ? NSColor(srgbRed: 0.1, green: 0.1, blue: 0.1, alpha: 1) : M3.Color.onSurface
+    }
+}
+
+extension NSColor {
+    /// 从 `#RRGGBB` / `RRGGBB` 构造 sRGB 颜色；格式不对返回 nil。
+    convenience init?(fangHex: String) {
+        var s = fangHex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasPrefix("#") { s.removeFirst() }
+        guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
+        self.init(srgbRed: CGFloat((v >> 16) & 0xff) / 255.0,
+                  green: CGFloat((v >> 8) & 0xff) / 255.0,
+                  blue: CGFloat(v & 0xff) / 255.0, alpha: 1)
     }
 }

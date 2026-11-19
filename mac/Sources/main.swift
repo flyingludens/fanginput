@@ -493,9 +493,13 @@ if CommandLine.arguments.contains("--model-config-edit") {
 
 if CommandLine.arguments.contains("--settings") {
     let app = NSApplication.shared
+    // 常驻的设置进程：先预热（建好隐藏窗口并开始加载），真正显示时再抢焦点。
+    // 不再一进来就 activate——避免“进程刚起、页面还没画”就弹一个空窗口到前台。
     app.setActivationPolicy(.regular)
-    app.activate(ignoringOtherApps: true)
-    DispatchQueue.main.async { MainActor.assumeIsolated { SettingsWebView.shared.present() } }
+    DispatchQueue.main.async { MainActor.assumeIsolated {
+        SettingsWebView.shared.prewarm()
+        SettingsWebView.shared.present()
+    } }
     app.run()
     exit(0)
 }
