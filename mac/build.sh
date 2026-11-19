@@ -39,7 +39,7 @@ fi
 
 # 设置页的 Web 资源：官方 @material/web 组件 bundle + 布局/逻辑。
 # 由 fang-material-style 的 tools/build-web-bundle.mjs 生成，构建前必须已存在。
-WEB_SRC="$HOME/Projects/fang-material-style/dist"
+WEB_SRC="$PWD/web"
 if [ -f "$WEB_SRC/fang-m3.js" ]; then
   mkdir -p "$APP/Contents/Resources/web"
   cp "$WEB_SRC/fang-m3.js" "$WEB_SRC/app.js" "$WEB_SRC/m3.css" "$APP/Contents/Resources/web/"
