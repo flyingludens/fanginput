@@ -51,10 +51,6 @@ enum SwiftUITheme {
         static let small = SwiftUIThemeFonts.small
         /// 辅助小字加粗
         static let smallStrong = SwiftUIThemeFonts.smallStrong
-        /// 候选词大字号
-        static let candidate = SwiftUIThemeFonts.candidate
-        /// 候选序号：比候选正文小一档，形成层级
-        static let candidateNumber = SwiftUIThemeFonts.candidateNumber
         /// 页头标题：详情页分区名（MD title-large 的角色，桌面取 15 配正文 13）
         static let title = SwiftUIThemeFonts.title
         /// 按钮标签：MD label-large 角色（14px/500），经 AppKitTheme.pt 映射到 macOS 13pt。
@@ -126,11 +122,11 @@ enum SwiftUITheme {
         /// 菜单最小宽（比触发字段窄时不再收缩，避免文字挤断）
         static let menuMinWidth: CGFloat = 200
         /// 箭头图标尺寸
-        static let selectChevron: CGFloat = 10
+        static let selectChevronSize: CGFloat = 10
         /// 选中勾图标尺寸
-        static let selectCheck: CGFloat = 11
+        static let selectCheckSize: CGFloat = 11
         /// 尾部 chevron（导航行）
-        static let navChevron: CGFloat = 12
+        static let navChevronSize: CGFloat = 12
 
         // 原生开关缩放（系统 NSSwitch 54×24，缩到与本页行高协调）
         static let nativeSwitchScale: CGFloat = 0.75

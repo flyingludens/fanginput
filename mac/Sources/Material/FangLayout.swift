@@ -1,7 +1,7 @@
 import Cocoa
 
-/// ⚠️ 本文件由 tools/gen-layout.mjs 从 tools/layout.json 自动生成，勿手改。
-/// 布局令牌（桌面骨架/密度）——与 Web 侧 src/theme/layout.generated.js 同源。
+/// ⚠️ 本文件由 tools/gen-layout.mjs 从 tokens/fang/layout-tokens.json 自动生成，勿手改。
+/// 布局令牌（桌面骨架/密度）——与 Web 侧 src/layout/layout.generated.js 同源。
 /// 三类来源：scale 刻度 / derived 由 MD 真源按 density 派生 / custom MD 无对应角色。
 enum Fang {
     enum Layout {
@@ -28,9 +28,9 @@ enum Fang {
         /// MD 无桌面侧栏；macOS 设置侧栏按文字宽度定 200
         static let sidebarWidth: CGFloat = 200
         /// 侧栏竖向内边距（=space-16）
-        static let sidebarPadY: CGFloat = 16
+        static let sidebarPaddingVertical: CGFloat = 16
         /// 侧栏横向内边距（=space-8）
-        static let sidebarPadX: CGFloat = 8
+        static let sidebarPaddingHorizontal: CGFloat = 8
         /// MD 导航指示器 56 按 density −4 降到 40
         static let navItemHeight: CGFloat = 40
         /// MD 无桌面页面留白；macOS 设置取 20

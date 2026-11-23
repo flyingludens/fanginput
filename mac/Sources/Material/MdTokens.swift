@@ -1,13 +1,12 @@
 import Cocoa
 
-/// ⚠️ 本文件由 tools/gen-swift-tokens.mjs 从 Google 官方 @material/web 的 scss 源自动生成。
-/// 不要手改——改官方值请升级 npm 后重跑脚本。手改会在下次生成时被覆盖，也会破坏"单向来源"。
-///
+/// ⚠️ 本文件由 tools/gen-swift-tokens.mjs 从 tokens/generated/tokens.resolved.json 自动生成。
+/// 不要手改——官方值升级走 npm + npm run gen:tokens。手改会被下次生成覆盖。
+/// 官方值的唯一抽取入口是 extract-tokens；本脚本只读派生快照、拼 Swift 常量。
 /// 这是 MD 官方基准令牌（AppKit 移植层 · 只读基准）。我的桌面定制放 AppKitTheme.swift。
-/// 生成时间基准版本：@material/web tokens v0_192（见 fang-material-style node_modules）。
 enum Md {
 
-    // MARK: - 色彩角色（--md-sys-color-*，单一真源 tokens.json，含全部主题覆盖）
+    // MARK: - 色彩角色（--md-sys-color-*，快照 tokens.resolved.json）
     enum Color {
         static let primary = hex(0xc6c6c6)   // = 主题色（primary 极暗时取浅色调保证可见）
         static let onPrimary = hex(0x1a1a1a)
@@ -56,7 +55,7 @@ enum Md {
         }
     }
 
-    // MARK: - 形状（--md-sys-shape-corner-*，自动抽取）
+    // MARK: - 形状（--md-sys-shape-corner-*）
     enum Shape {
         static let extraSmall: CGFloat = 4
         static let small: CGFloat = 8
@@ -66,7 +65,7 @@ enum Md {
         static let full: CGFloat = 9999
     }
 
-    // MARK: - 字阶（--md-sys-typescale-*，自动抽取；px 为 Web 值）
+    // MARK: - 字阶（--md-sys-typescale-*）
     struct TypeStyle {
         let px: CGFloat
         let linePx: CGFloat
@@ -90,7 +89,7 @@ enum Md {
         static let labelSmall = TypeStyle(px: 11, linePx: 16, weight: .medium)
     }
 
-    // MARK: - 间距（MD spacing scale，4 基准）
+    // MARK: - 间距（布局真源 layout-tokens.json 的 space-* 刻度）
     enum Spacing {
         static let space2: CGFloat = 2
         static let space4: CGFloat = 4
@@ -102,91 +101,64 @@ enum Md {
 
     // MARK: - 组件默认尺寸（@material/web 默认值，官方 0 密度档）
     enum Component {
-        /// 按钮容器高：官方 --md-*-button-container-height = 40px
         static let buttonHeight: CGFloat = 40
-        /// 文本字段：官方默认 56px（outlined 上下 padding 16 + 正文行高 24）
         static let fieldHeight: CGFloat = 56
-        /// 列表项单行：官方 56px
         static let listItemHeight: CGFloat = 56
-        /// 文本字段左右内边距：官方 16px
         static let fieldPaddingHorizontal: CGFloat = 16
-        /// 按钮左右内边距：官方 24px
         static let buttonPaddingHorizontal: CGFloat = 24
-        /// 图标尺寸：官方 24px
         static let iconSize: CGFloat = 24
-        /// 描边宽：官方 1px，聚焦 3px
         static let outlineWidth: CGFloat = 1
         static let outlineWidthFocused: CGFloat = 3
-        /// 开关轨道：官方 52×32，handle 16 / 选中 24
         static let switchTrackWidth: CGFloat = 52
         static let switchTrackHeight: CGFloat = 32
         static let switchHandle: CGFloat = 16
         static let switchHandleSelected: CGFloat = 24
         static let switchInset: CGFloat = 4
 
-        // MARK: 按钮体系（官方 md-comp-*-button；spacing 见 tokens/_md-comp-*-button.scss）
-        /// filled / tonal / outlined 按钮左右内边距：官方 leading/trailing-space = 24px
+        // MARK: 按钮体系（官方 md-comp-*-button spacing）
         static let buttonPaddingHorizontalFilled: CGFloat = 24
-        /// text 按钮左右内边距：官方 leading/trailing-space = 12px
         static let buttonPaddingHorizontalText: CGFloat = 12
-        /// 带前置图标时左侧内边距：官方 with-leading-icon-leading-space = 16px
         static let buttonWithIconPaddingHorizontal: CGFloat = 16
-        /// 带前置图标时右侧内边距：官方 with-leading-icon-trailing-space = 24px
         static let buttonWithIconTrailingHorizontal: CGFloat = 24
-        /// 按钮内图标尺寸：官方 with-icon-icon-size = 18px
         static let buttonIconSize: CGFloat = 18
-        /// 图标按钮容器：官方 container-width/height = 40px
         static let iconButtonWidth: CGFloat = 40
         static let iconButtonHeight: CGFloat = 40
-        /// 图标按钮内图标：官方 icon-size = 24px
         static let iconButtonIconSize: CGFloat = 24
-        /// 按钮标签字阶：官方 label-large-size / line-height
         static let buttonLabelSize: CGFloat = 14
-        static let buttonLabelLine: CGFloat = 20
+        static let buttonLabelLineHeight: CGFloat = 20
     }
 
-    // MARK: - 导航（官方 md-comp-navigation-drawer / -rail，自动抽取）
+    // MARK: - 导航（官方 md-comp-navigation-drawer / -rail）
     enum Navigation {
-        /// 抽屉宽：官方 container-width = 360px
         static let drawerWidth: CGFloat = 360
-        /// 选中指示器高：官方 active-indicator-height = 56px
         static let activeIndicatorHeight: CGFloat = 56
-        /// 选中指示器宽：官方 active-indicator-width = 336px
         static let activeIndicatorWidth: CGFloat = 336
-        /// 导航图标：官方 icon-size = 24px
         static let iconSize: CGFloat = 24
-        /// 导航栏（rail）宽：官方 container-width = 80px
         static let railWidth: CGFloat = 80
-        /// 导航栏选中指示器：官方 56×32px
         static let railIndicatorWidth: CGFloat = 56
         static let railIndicatorHeight: CGFloat = 32
     }
 
     // MARK: - 分隔线（官方 md-comp-divider + md-comp-list 缩进）
     enum Divider {
-        /// 线宽：官方 md-comp-divider.thickness = 1px
         static let thickness: CGFloat = 1
-        /// 列表内分隔线左缩进：官方 divider-leading-space = 16px
         static let inset: CGFloat = 16
     }
 
     // MARK: - 密度档（MD density scale：height = 默认 + 4×档位）
     static let densityInterval: CGFloat = 4
 
-    // MARK: - 状态层透明度（MD state layer，自动抽取）
+    // MARK: - 状态层透明度（MD state layer）
     enum State {
         static let hover: CGFloat = 0.08
         static let focus: CGFloat = 0.12
         static let pressed: CGFloat = 0.12
     }
 
-    // MARK: - 禁用态透明度（官方 md-comp-*-button 的 disabled-*-opacity）
+    // MARK: - 禁用态透明度（官方 md-comp-*-button disabled-*-opacity）
     enum Disabled {
-        /// 容器：on-surface @ 12%（官方 disabled-container-opacity）
         static let containerOpacity: CGFloat = 0.12
-        /// 标签：on-surface @ 38%（官方 disabled-label-text-opacity）
         static let labelOpacity: CGFloat = 0.38
-        /// 描边：on-surface @ 12%（官方 disabled-outline-opacity）
         static let outlineOpacity: CGFloat = 0.12
     }
 
