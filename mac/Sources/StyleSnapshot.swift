@@ -1,6 +1,6 @@
 import Cocoa
 
-/// 运行时样式快照:把 NSView 树 dump 成与 style-audit-mcp 引擎同构的 JSON。
+/// 运行时样式快照:把 NSView 树 dump 成与 standards-audit-mcp 引擎同构的 JSON。
 ///
 /// 只取运行期能拿到的真值:字号、字重、文字色、layer 背景色、圆角、frame 尺寸。
 /// 局限(诚实标注):SwiftUI 渲染进 NSHostingView 的内部视图不逐元素暴露字体/颜色,

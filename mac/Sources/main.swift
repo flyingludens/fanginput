@@ -378,7 +378,7 @@ if CommandLine.arguments.contains("--preview-panel") {
 
 if let i = CommandLine.arguments.firstIndex(of: "--dump-native") {
     // 运行期样式快照:把真实原生组件(候选窗 + 润色浮层)建起来,布局后 dump 成 JSON,
-    // 供 style-audit-mcp 的 audit_snapshot 审查。写完即退,不进入常驻。
+    // 供 standards-audit-mcp 的 audit_snapshot 审查。写完即退,不进入常驻。
     setvbuf(stdout, nil, _IONBF, 0)
     let out = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1] : "/tmp/fang-native-snapshot.json"
     let app = NSApplication.shared
