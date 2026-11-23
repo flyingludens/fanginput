@@ -1,6 +1,6 @@
 import Cocoa
 
-/// 我的样式层（fang 桌面端定制）。
+/// 我的样式层（fd 桌面端定制）。
 ///
 /// 【这一层才是"我的样式"】——所有在 MD 官方基准之上的定制都放这里，包括：
 ///  - 桌面密度档（compact）：把官方默认高度按 MD density scale 降档
@@ -31,11 +31,11 @@ enum AppKitTheme {
 
     enum Metrics {
         // 控件高度：读布局令牌（= MD 基准 + 官方 density 偏移，Web/Swift 同源，不再各算一遍）
-        static var buttonHeight: CGFloat { Fang.Layout.buttonHeight }
-        static var fieldHeight: CGFloat { Fang.Layout.fieldHeight }
-        static var listItemHeight: CGFloat { Fang.Layout.listItemHeight }
+        static var buttonHeight: CGFloat { Fd.Layout.buttonHeight }
+        static var fieldHeight: CGFloat { Fd.Layout.fieldHeight }
+        static var listItemHeight: CGFloat { Fd.Layout.listItemHeight }
         /// 触达目标最小（macOS 指针 44，读布局令牌；密度只缩视觉高，不动点击区）
-        static let touchTarget: CGFloat = Fang.Layout.hitTarget
+        static let touchTarget: CGFloat = Fd.Layout.hitTarget
 
         // 开关：自绘小号（原生 NSSwitch 54×24 尺寸/颜色不可定制，且偏大）。
         // 轨道 32×18、滑块 14、内缩 2——比系统开关明显小，主题朱红。
@@ -66,17 +66,17 @@ enum AppKitTheme {
 
         // ---- 侧边栏导航（MD navigation drawer + 桌面密度档）----
         /// 导航项高：官方 active-indicator-height 56 按 density −4 降到 40（读布局令牌）
-        static var navItemHeight: CGFloat { Fang.Layout.navItemHeight }
+        static var navItemHeight: CGFloat { Fd.Layout.navItemHeight }
         /// 侧边栏宽：MD 无桌面侧栏，读布局令牌（macOS 按文字宽度定 200）
-        static let sidebarWidth: CGFloat = Fang.Layout.sidebarWidth
+        static let sidebarWidth: CGFloat = Fd.Layout.sidebarWidth
         /// 导航项左右内缩（=space-8，读布局令牌）
-        static let navItemInset: CGFloat = Fang.Layout.space8
+        static let navItemInset: CGFloat = Fd.Layout.space8
         /// 导航图标：桌面取 18（读布局令牌 icon-lg）
-        static let navIconSize: CGFloat = Fang.Layout.iconLarge
+        static let navIconSize: CGFloat = Fd.Layout.iconLarge
 
         // ---- 设置页几何（我的定制：macOS 设置界面行高比 MD Web 列表紧凑）----
         /// 设置页行高：macOS 设置行（字号 13 配 32 行高，读布局令牌）
-        static let settingsRowHeight: CGFloat = Fang.Layout.settingsRowHeight
+        static let settingsRowHeight: CGFloat = Fd.Layout.settingsRowHeight
         /// 设置页/导航行尾部箭头图标（比 MD 的 24 小，配 13pt 正文）
         static let settingsIconSize: CGFloat = 16
 
@@ -88,7 +88,7 @@ enum AppKitTheme {
 
         // ---- 表单几何（我的定制，MD 无规定值）----
         /// 表单字段标准宽（读布局令牌）
-        static let fieldWidth: CGFloat = Fang.Layout.fieldWidth   // 同表单统一，按最长预期输入（端点 URL）定
+        static let fieldWidth: CGFloat = Fd.Layout.fieldWidth   // 同表单统一，按最长预期输入（端点 URL）定
         /// 表单标签列宽（控件左对齐到其后）
         static let labelColumnWidth: CGFloat = 72
         /// 独立下拉/短字段宽
@@ -115,7 +115,7 @@ enum AppKitTheme {
             CGSize(width: sidebarWidth + detailMinWidth + windowPadding * 2, height: 360)
         }
         /// 详情区最小宽：设置页卡片宽度基准（读布局令牌）
-        static let detailMinWidth: CGFloat = Fang.Layout.settingsContentWidth
+        static let detailMinWidth: CGFloat = Fd.Layout.settingsContentWidth
 
         /// 模型配置窗口：标签列 + 字段列 + 列间距 + 页边距×2
         static var configWindowInit: CGSize {
@@ -197,10 +197,10 @@ enum ThemeAccent {
     /// 主题色 hex（#RRGGBB），默认纯黑；设置里可改。
     static var hex: String { Prefs.themeColor }
     /// 强调填充色 = 主题色本体（黑就是黑，不做提亮——选中候选条是深色面板上的暗条，可读）。
-    static var fill: NSColor { NSColor(fangHex: hex) ?? NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1) }
+    static var fill: NSColor { NSColor(fdHex: hex) ?? NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1) }
     /// 强调色上的文字/图标色：按填充相对亮度取深墨或浅墨，保证可读。
     static var onFill: NSColor {
-        guard let c = NSColor(fangHex: hex)?.usingColorSpace(.sRGB) else { return Md.Color.onSurface }
+        guard let c = NSColor(fdHex: hex)?.usingColorSpace(.sRGB) else { return Md.Color.onSurface }
         func lin(_ v: CGFloat) -> CGFloat { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
         let l = 0.2126 * lin(c.redComponent) + 0.7152 * lin(c.greenComponent) + 0.0722 * lin(c.blueComponent)
         // 亮填充配近黑墨；暗填充配浅墨（onSurface = #f2f2f3，纯黑底上可读）。
@@ -210,8 +210,8 @@ enum ThemeAccent {
 
 extension NSColor {
     /// 从 `#RRGGBB` / `RRGGBB` 构造 sRGB 颜色；格式不对返回 nil。
-    convenience init?(fangHex: String) {
-        var s = fangHex.trimmingCharacters(in: .whitespacesAndNewlines)
+    convenience init?(fdHex: String) {
+        var s = fdHex.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.hasPrefix("#") { s.removeFirst() }
         guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
         self.init(srgbRed: CGFloat((v >> 16) & 0xff) / 255.0,

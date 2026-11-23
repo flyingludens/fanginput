@@ -65,7 +65,7 @@ function createGrow() { return el('span', 'fd-grow') }
 /**
  * 自定义输入框（细边框圆角矩形，非 MD 外观）：标签 + 输入框 + 校验反馈。
  * validate(raw) 返回 {ok:true,value} 或 {ok:false,msg}；有效时回调 onValid(value)。
- * 结构对应 fang-styles.css 的 .fd-input / .fd-input-box / .fd-input-el；类名 fd-* 前缀、几何读令牌。
+ * 结构对应 fd-styles.css 的 .fd-input / .fd-input-box / .fd-input-el；类名 fd-* 前缀、几何读令牌。
  */
 function createInput({ label, value, suffix, placeholder, validate, onValid }) {
   // 标准设置行：标签在左、控件在右（与 inputPane / appearancePane 的 row 一致），
@@ -184,7 +184,7 @@ const THEME_PRESETS = [
 
 /** 把主题色应用到当前页面（改 --md-sys-color-*），失败静默（测试环境无此全局）。 */
 function applyTheme(hex) {
-  if (typeof window.__fangApplyTheme === 'function') window.__fangApplyTheme(hex)
+  if (typeof window.__fdApplyTheme === 'function') window.__fdApplyTheme(hex)
 }
 
 let state = {
@@ -608,7 +608,7 @@ function aboutPane() {
 
   const head = el('div', 'fd-about-head')
   const img = el('img', 'fd-about-icon')
-  img.src = 'fang-icon.png'
+  img.src = 'fd-icon.png'
   img.alt = '小方输入法'
   head.appendChild(img)
   const titles = el('div', 'fd-about-titles')

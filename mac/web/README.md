@@ -3,11 +3,11 @@
 本目录只保留 **app 自有**的 Web 源：
 
 - `index.html`：页面骨架
-- `fang-app.js`：设置页逻辑（面板、行、下拉、自创输入框、与 Swift 的消息桥）
-- `fang-icon.png`：图标
+- `fd-app.js`：设置页逻辑（面板、行、下拉、自创输入框、与 Swift 的消息桥）
+- `fd-icon.png`：图标
 
-样式库产物（`md-runtime.js`、`fang-runtime.js`、`fang-theme.css`、`fang-layout.css`、`md-styles.css`、`fang-styles.css`）**不在本仓存放**，
-由 `mac/build.sh` 在构建时从样式库单一真源 `fang-material-style/dist/` 拉取（环境变量 `FANG_DIST` 可覆盖）。
+样式库产物（`md-runtime.js`、`fd-runtime.js`、`fd-theme.css`、`fd-layout.css`、`md-styles.css`、`fd-styles.css`）**不在本仓存放**，
+由 `mac/build.sh` 在构建时从样式库单一真源 `fang-material-style/dist/` 拉取（环境变量 `FD_DIST` 可覆盖）。
 
 ## 单一真源
 样式/运行时真源 = `fang-material-style/dist/`（`node tools/build-web-bundle.mjs` 生成）。改样式去样式库改，app 侧不复制、不手改。

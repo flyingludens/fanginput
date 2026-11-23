@@ -62,7 +62,7 @@ enum SwiftUITheme {
     // 几何（尺寸读 MD 间距刻度，不写裸值）
     enum Layout {
         /// 设置页行高 32：MD 列表项官方 56 是触屏尺度，macOS 设置行约 32（读布局令牌）
-        static let rowHeight: CGFloat = Fang.Layout.settingsRowHeight
+        static let rowHeight: CGFloat = Fd.Layout.settingsRowHeight
         /// 行水平内边距：MD spacing s16（比原 s12 更宽松）
         static let rowPaddingHorizontal: CGFloat = Md.Spacing.space16
         /// 行竖直内边距：MD spacing s8，行高作最小高，内容上下留白
@@ -70,9 +70,9 @@ enum SwiftUITheme {
         /// 卡片圆角：MD shape medium（官方卡片用 large=16，桌面视觉偏大）
         static let cornerRadius: CGFloat = Md.Shape.medium
         /// 分区间距 20：MD spacing scale 无 20，取 16 与 24 之间的观感值（读布局令牌）
-        static let sectionGap: CGFloat = Fang.Layout.sectionGap
+        static let sectionGap: CGFloat = Fd.Layout.sectionGap
         /// 设置页内容固定宽度（窗口 440 − 两侧 gutter 20×2）。卡片按此固定，不随展开/滚动条变化。
-        static let settingsContentWidth: CGFloat = Fang.Layout.settingsContentWidth
+        static let settingsContentWidth: CGFloat = Fd.Layout.settingsContentWidth
 
         // 间距：直接引用官方 spacing scale，供 SwiftUI 视图写 spacing/padding
         static let spacing2: CGFloat = Md.Spacing.space2

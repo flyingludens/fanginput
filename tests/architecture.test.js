@@ -66,7 +66,7 @@ test('活跃代码不引用 _legacy_fang 归档类型（AGENTS.md 边界）', ()
 // 出处：AGENTS.md「Web 内容由样式库 dist 构建拷贝而来，不在本仓直接改 dist 产物」
 // 架构决定：构建产物里的 web 资源必须与样式库 dist 逐字节一致。
 test('web 产物与 fang-material-style/dist 一致（AGENTS.md 样式来源）', () => {
-  const files = ['md-runtime.js', 'fang-runtime.js', 'fang-theme.css', 'fang-layout.css', 'md-styles.css', 'fang-styles.css']
+  const files = ['md-runtime.js', 'fd-runtime.js', 'fd-theme.css', 'fd-layout.css', 'md-styles.css', 'fd-styles.css']
   for (const f of files) {
     const a = join(WEB, f)
     const b = join(STYLE_DIST, f)
@@ -79,10 +79,10 @@ test('web 产物与 fang-material-style/dist 一致（AGENTS.md 样式来源）'
   }
 })
 
-// 出处：生成 Swift（MdTokens/FangLayout/SwiftUIThemeFonts）单一真源在库 dist/swift，app 构建期拉取。
+// 出处：生成 Swift（MdTokens/FdLayout/SwiftUIThemeFonts）单一真源在库 dist/swift，app 构建期拉取。
 // 架构决定：本仓的生成 Swift 是构建产物，必须与库 dist/swift 逐字节一致——防止影子副本静默漂移。
 test('生成 Swift 与 fang-material-style/dist/swift 一致（防影子副本漂移）', () => {
-  const files = ['MdTokens.swift', 'FangLayout.swift', 'SwiftUIThemeFonts.swift']
+  const files = ['MdTokens.swift', 'FdLayout.swift', 'SwiftUIThemeFonts.swift']
   for (const f of files) {
     const a = join(SRC, 'Material', f)
     const b = join(STYLE_DIST, 'swift', f)

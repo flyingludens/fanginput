@@ -1,9 +1,9 @@
 import Cocoa
 
-/// ⚠️ 本文件由 tools/gen-layout.mjs 从 tokens/fang/layout-tokens.json 自动生成，勿手改。
+/// ⚠️ 本文件由 tools/gen-layout.mjs 从 tokens/fd/layout-tokens.json 自动生成，勿手改。
 /// 布局令牌（桌面骨架/密度）——与 Web 侧 src/layout/layout.generated.js 同源。
 /// 三类来源：scale 刻度 / derived 由 MD 真源按 density 派生 / custom MD 无对应角色。
-enum Fang {
+enum Fd {
     enum Layout {
         /// 间距刻度 4px 基准的最细一步
         static let space2: CGFloat = 2
