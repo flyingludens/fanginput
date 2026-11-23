@@ -3,9 +3,9 @@ import Cocoa
 /// ⚠️ 本文件由 tools/gen-swift-tokens.mjs 从 Google 官方 @material/web 的 scss 源自动生成。
 /// 不要手改——改官方值请升级 npm 后重跑脚本。手改会在下次生成时被覆盖，也会破坏"单向来源"。
 ///
-/// 这是 M3 官方基准令牌（AppKit 移植层 · 只读基准）。我的桌面定制放 FangStyle.swift。
+/// 这是 MD 官方基准令牌（AppKit 移植层 · 只读基准）。我的桌面定制放 AppKitTheme.swift。
 /// 生成时间基准版本：@material/web tokens v0_192（见 fang-material-style node_modules）。
-enum M3 {
+enum Md {
 
     // MARK: - 色彩角色（--md-sys-color-*，单一真源 tokens.json，含全部主题覆盖）
     enum Color {
@@ -42,8 +42,8 @@ enum M3 {
         static let surfaceContainer = hex(0x1c1c1e)
         static let surfaceContainerHigh = hex(0x2c2c2e)
         static let surfaceContainerHighest = hex(0x2c2c2e)
-        static let outline = hex(0x988e90)
-        static let outlineVariant = hex(0x4c4546)
+        static let outline = hex(0x8a8a8a)
+        static let outlineVariant = hex(0x4a4a4a)
         static let inverseSurface = hex(0xe2e2e2)
         static let inverseOnSurface = hex(0x1c1c1e)
         static let inversePrimary = hex(0x5e5e5e)
@@ -90,14 +90,14 @@ enum M3 {
         static let labelSmall = TypeStyle(px: 11, linePx: 16, weight: .medium)
     }
 
-    // MARK: - 间距（M3 spacing scale，4 基准）
+    // MARK: - 间距（MD spacing scale，4 基准）
     enum Spacing {
-        static let s2: CGFloat = 2
-        static let s4: CGFloat = 4
-        static let s8: CGFloat = 8
-        static let s12: CGFloat = 12
-        static let s16: CGFloat = 16
-        static let s24: CGFloat = 24
+        static let space2: CGFloat = 2
+        static let space4: CGFloat = 4
+        static let space8: CGFloat = 8
+        static let space12: CGFloat = 12
+        static let space16: CGFloat = 16
+        static let space24: CGFloat = 24
     }
 
     // MARK: - 组件默认尺寸（@material/web 默认值，官方 0 密度档）
@@ -109,9 +109,9 @@ enum M3 {
         /// 列表项单行：官方 56px
         static let listItemHeight: CGFloat = 56
         /// 文本字段左右内边距：官方 16px
-        static let fieldPaddingH: CGFloat = 16
+        static let fieldPaddingHorizontal: CGFloat = 16
         /// 按钮左右内边距：官方 24px
-        static let buttonPaddingH: CGFloat = 24
+        static let buttonPaddingHorizontal: CGFloat = 24
         /// 图标尺寸：官方 24px
         static let iconSize: CGFloat = 24
         /// 描边宽：官方 1px，聚焦 3px
@@ -126,13 +126,13 @@ enum M3 {
 
         // MARK: 按钮体系（官方 md-comp-*-button；spacing 见 tokens/_md-comp-*-button.scss）
         /// filled / tonal / outlined 按钮左右内边距：官方 leading/trailing-space = 24px
-        static let buttonPaddingHFilled: CGFloat = 24
+        static let buttonPaddingHorizontalFilled: CGFloat = 24
         /// text 按钮左右内边距：官方 leading/trailing-space = 12px
-        static let buttonPaddingHText: CGFloat = 12
+        static let buttonPaddingHorizontalText: CGFloat = 12
         /// 带前置图标时左侧内边距：官方 with-leading-icon-leading-space = 16px
-        static let buttonWithIconPaddingH: CGFloat = 16
+        static let buttonWithIconPaddingHorizontal: CGFloat = 16
         /// 带前置图标时右侧内边距：官方 with-leading-icon-trailing-space = 24px
-        static let buttonWithIconTrailingH: CGFloat = 24
+        static let buttonWithIconTrailingHorizontal: CGFloat = 24
         /// 按钮内图标尺寸：官方 with-icon-icon-size = 18px
         static let buttonIconSize: CGFloat = 18
         /// 图标按钮容器：官方 container-width/height = 40px
@@ -170,10 +170,10 @@ enum M3 {
         static let inset: CGFloat = 16
     }
 
-    // MARK: - 密度档（M3 density scale：height = 默认 + 4×档位）
+    // MARK: - 密度档（MD density scale：height = 默认 + 4×档位）
     static let densityInterval: CGFloat = 4
 
-    // MARK: - 状态层透明度（M3 state layer，自动抽取）
+    // MARK: - 状态层透明度（MD state layer，自动抽取）
     enum State {
         static let hover: CGFloat = 0.08
         static let focus: CGFloat = 0.12

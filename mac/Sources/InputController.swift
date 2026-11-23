@@ -543,14 +543,14 @@ final class BestInputController: IMKInputController {
 
     private func plain(_ text: String) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [
-            .font: FangStyle.fontRaw(M3.Typescale.bodyLarge),
-            .foregroundColor: M3.Color.onSurface,
+            .font: AppKitTheme.fontRaw(Md.Typescale.bodyLarge),
+            .foregroundColor: Md.Color.onSurface,
         ])
     }
 
     /// 润色出 diff（删的带走删除线，加的高亮）；续写把上下文压成半透明
     private func render(_ suggestion: PolishSuggestion) -> NSAttributedString {
-        let font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
+        let font = AppKitTheme.fontRaw(Md.Typescale.bodyLarge)
         let out = NSMutableAttributedString()
 
         switch suggestion.mode {
@@ -558,21 +558,21 @@ final class BestInputController: IMKInputController {
             // 中文逐字 diff 交错起来读不成句，改成两行对照：
             // 上行原文（删掉的标红划线），下行新文（加上的标朱红）
             let steps = Self.diff(suggestion.original, suggestion.replacement)
-            let oldFont = FangStyle.fontRaw(M3.Typescale.bodyMedium)
+            let oldFont = AppKitTheme.fontRaw(Md.Typescale.bodyMedium)
             // 两行之间要拉开：段后间距给第一行，换行符上的 before 不生效
             let oldStyle = NSMutableParagraphStyle()
-            oldStyle.paragraphSpacing = FangStyle.Metric.spacing4
+            oldStyle.paragraphSpacing = AppKitTheme.Metrics.spacing4
             for step in steps {
                 switch step {
                 case .same(let text):
                     out.append(NSAttributedString(string: text, attributes: [
-                        .font: oldFont, .foregroundColor: M3.Color.onSurfaceVariant,
+                        .font: oldFont, .foregroundColor: Md.Color.onSurfaceVariant,
                         .paragraphStyle: oldStyle,
                     ]))
                 case .removed(let text):
                     out.append(NSAttributedString(string: text, attributes: [
                         .font: oldFont,
-                        .foregroundColor: FangStyle.Semantic.dangerDim,
+                        .foregroundColor: AppKitTheme.Semantic.dangerDim,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                         .paragraphStyle: oldStyle,
                     ]))
@@ -586,13 +586,13 @@ final class BestInputController: IMKInputController {
                 case .same(let text):
                     // 与原文相同的内容 → 灰色（subdue），只有新增部分才是正常色以突出 diff
                     out.append(NSAttributedString(string: text, attributes: [
-                        .font: font, .foregroundColor: M3.Color.onSurfaceVariant,
+                        .font: font, .foregroundColor: Md.Color.onSurfaceVariant,
                     ]))
                 case .removed:
                     break
                 case .inserted(let text):
                     out.append(NSAttributedString(string: text, attributes: [
-                        .font: font, .foregroundColor: M3.Color.onSurface,
+                        .font: font, .foregroundColor: Md.Color.onSurface,
                     ]))
                 }
             }
@@ -602,15 +602,15 @@ final class BestInputController: IMKInputController {
             let head = String(pendingAfter.prefix(6))
             if !tail.isEmpty {
                 out.append(NSAttributedString(string: "…\(tail)", attributes: [
-                    .font: font, .foregroundColor: FangStyle.Semantic.inkFaint,
+                    .font: font, .foregroundColor: AppKitTheme.Semantic.inkFaint,
                 ]))
             }
             out.append(NSAttributedString(string: suggestion.replacement, attributes: [
-                .font: font, .foregroundColor: M3.Color.onSurface,
+                .font: font, .foregroundColor: Md.Color.onSurface,
             ]))
             if !head.isEmpty {
                 out.append(NSAttributedString(string: "\(head)…", attributes: [
-                    .font: font, .foregroundColor: FangStyle.Semantic.inkFaint,
+                    .font: font, .foregroundColor: AppKitTheme.Semantic.inkFaint,
                 ]))
             }
         }

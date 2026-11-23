@@ -2,7 +2,7 @@ import Cocoa
 import QuartzCore
 
 /// 润色 / 续写建议 tooltip：气泡与箭头一次性绘制成一个整体（无接缝），
-/// M3 emphasized 动效进场/退场，箭头始终指向触发处（续写=光标位）。
+/// MD emphasized 动效进场/退场，箭头始终指向触发处（续写=光标位）。
 final class PolishPanel: NSPanel {
     static let shared = PolishPanel()
 
@@ -16,7 +16,7 @@ final class PolishPanel: NSPanel {
     private var stackTop: NSLayoutConstraint!
     private var stackBottom: NSLayoutConstraint!
 
-    private let pad = FangStyle.Metric.spacing12
+    private let pad = AppKitTheme.Metrics.spacing12
     private let arrowW: CGFloat = 16
     private let arrowH: CGFloat = 8
     /// 箭头中心距气泡左缘的距离（定位窗口 x 时用，使箭头对准光标）
@@ -37,13 +37,13 @@ final class PolishPanel: NSPanel {
         }
 
         override func draw(_ dirtyRect: NSRect) {
-            let fill = FangStyle.Semantic.surfaceHigh
-            let stroke = M3.Color.outlineVariant
+            let fill = AppKitTheme.Semantic.surfaceHigh
+            let stroke = Md.Color.outlineVariant
             // 气泡矩形（把箭头占的那条边让出来）
             let b: NSRect = arrowDown
                 ? NSRect(x: 0, y: arrowH, width: bounds.width, height: bounds.height - arrowH)
                 : NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - arrowH)
-            let radius = M3.Shape.medium
+            let radius = Md.Shape.medium
             let bubble = NSBezierPath(roundedRect: b, xRadius: radius, yRadius: radius)
 
             // 1) 气泡底
@@ -101,23 +101,23 @@ final class PolishPanel: NSPanel {
         card.arrowH = arrowH
         card.arrowCenterX = arrowCenterX
 
-        titleLabel.font = FangStyle.fontRaw(M3.Typescale.bodySmall)
-        titleLabel.textColor = M3.Color.onSurfaceVariant
+        titleLabel.font = AppKitTheme.fontRaw(Md.Typescale.bodySmall)
+        titleLabel.textColor = Md.Color.onSurfaceVariant
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.maximumNumberOfLines = 1
 
-        bodyLabel.font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
-        bodyLabel.textColor = M3.Color.onSurface
+        bodyLabel.font = AppKitTheme.fontRaw(Md.Typescale.bodyLarge)
+        bodyLabel.textColor = Md.Color.onSurface
         bodyLabel.preferredMaxLayoutWidth = 460   // 放宽容器宽度，能不跨行就不跨行
 
-        hintLabel.font = FangStyle.fontRaw(M3.Typescale.labelSmall)
-        hintLabel.textColor = M3.Color.onSurfaceVariant.withAlphaComponent(0.75)  // 灰色提示（弱化一档）
+        hintLabel.font = AppKitTheme.fontRaw(Md.Typescale.labelSmall)
+        hintLabel.textColor = Md.Color.onSurfaceVariant.withAlphaComponent(0.75)  // 灰色提示（弱化一档）
 
         let stack = NSStackView(views: [titleLabel, bodyLabel, hintLabel])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = FangStyle.Metric.spacing4
-        stack.setCustomSpacing(FangStyle.Metric.spacing2, after: titleLabel)
+        stack.spacing = AppKitTheme.Metrics.spacing4
+        stack.setCustomSpacing(AppKitTheme.Metrics.spacing2, after: titleLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
         stackTop = stack.topAnchor.constraint(equalTo: card.topAnchor, constant: pad)
@@ -175,7 +175,7 @@ final class PolishPanel: NSPanel {
         spring.damping = 11
         spring.initialVelocity = 0
         spring.duration = spring.settlingDuration
-        card.layer?.add(spring, forKey: "m3-spring")
+        card.layer?.add(spring, forKey: "md-spring")
         card.layer?.transform = CATransform3DIdentity
         scheduleAutoHide()
     }
@@ -194,7 +194,7 @@ final class PolishPanel: NSPanel {
         guard isVisible, !isHiding else { if !isVisible { orderOut(nil) }; return }
         if !Prefs.animationsEnabled { orderOut(nil); alphaValue = 0; isHiding = false; return }
         isHiding = true
-        // M3 emphasized-accelerate 退场
+        // MD emphasized-accelerate 退场
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.15
             ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0.0, 0.8, 0.15)
@@ -215,24 +215,24 @@ final class PolishPanel: NSPanel {
 
         let vf = screen.visibleFrame
         var size = content.fittingSize
-        size.width = max(size.width, FangStyle.Metric.controlWidth)
-        size.height = max(size.height, FangStyle.Metric.spacing24 * 3)
-        size.width = min(size.width, vf.width - FangStyle.Metric.spacing16)
-        size.height = min(size.height, vf.height - FangStyle.Metric.spacing16)
+        size.width = max(size.width, AppKitTheme.Metrics.controlWidth)
+        size.height = max(size.height, AppKitTheme.Metrics.spacing24 * 3)
+        size.width = min(size.width, vf.width - AppKitTheme.Metrics.spacing16)
+        size.height = min(size.height, vf.height - AppKitTheme.Metrics.spacing16)
         setContentSize(size)
 
         // 先按「箭头朝下、气泡在光标上方」算位置
-        var y = caret.maxY + FangStyle.Metric.spacing16
+        var y = caret.maxY + AppKitTheme.Metrics.spacing16
         var below = false
         if y + size.height > vf.maxY {
-            y = caret.minY - size.height - FangStyle.Metric.spacing16
+            y = caret.minY - size.height - AppKitTheme.Metrics.spacing16
             below = true
         }
         setArrow(down: !below)
-        y = min(max(y, vf.minY + FangStyle.Metric.spacing4), vf.maxY - size.height - FangStyle.Metric.spacing4)
+        y = min(max(y, vf.minY + AppKitTheme.Metrics.spacing4), vf.maxY - size.height - AppKitTheme.Metrics.spacing4)
         // 窗口 x 让箭头中心对准光标：箭头中心在窗口内是 arrowCenterX
         var x = caret.minX - arrowCenterX
-        x = min(max(x, vf.minX + FangStyle.Metric.spacing4), vf.maxX - size.width - FangStyle.Metric.spacing4)
+        x = min(max(x, vf.minX + AppKitTheme.Metrics.spacing4), vf.maxX - size.width - AppKitTheme.Metrics.spacing4)
         return NSPoint(x: x, y: y)
     }
 }

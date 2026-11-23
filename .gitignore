@@ -6,3 +6,6 @@ ios/BestInput.xcodeproj/
 ios/Resources/lexicon.tsv
 /build/
 /ios/Resources/rime-data
+windows/build/
+.codegraph/
+.screens/

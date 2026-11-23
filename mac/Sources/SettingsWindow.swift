@@ -1,5 +1,4 @@
 import Cocoa
-import SwiftUI
 import UniformTypeIdentifiers
 
 /// Rime 配置的读写口。
@@ -547,53 +546,9 @@ enum Prefs {
     }
 }
 
-/// 满尺寸承载视图：把系统给标题栏预留的安全区压成 0。
-///
-/// 为什么需要：窗口用 `.titled + .fullSizeContentView` 才能拿到正确的布局尺寸，
-/// 但这个组合会让 SwiftUI 自动在顶部留出标题栏高度的安全区——
-/// 标题栏已经隐藏，那段空白就纯属浪费。覆写 safeAreaInsets 把它清零。
-final class FullSizeHostingView<Content: View>: NSHostingView<Content> {
-    override var safeAreaInsets: NSEdgeInsets { NSEdgeInsets() }
-}
-
-/// 设置窗口（SwiftUI 版）：NSHostingView 承载 SettingsView；这里只做窗口壳与「导入词库」入口。
-@MainActor
-final class SettingsWindow: NSObject {
-    static let shared = SettingsWindow()
-    private var window: NSWindow?
-
-    func present() {
-        if let w = window { w.makeKeyAndOrderFront(nil); return }
-        let size = NSSize(width: FangStyle.Metric.settingsWindowInit.width,
-                          height: FangStyle.Metric.settingsWindowInit.height)
-        // 无标题栏的"隐藏标题栏"做法：保留 .titled 让 NSHostingView 拿到正确的窗口几何
-        // （.borderless 下 hosting view 尺寸会算错，侧栏会被挤没），
-        // 再把标题栏设成透明、隐藏文字与三个红绿灯，视觉上就是无标题栏。
-        // 关闭入口只有内容区右上角那个圆形按钮。
-        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                         styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
-                         backing: .buffered, defer: false)
-        w.title = "小方输入法"
-        w.appearance = NSAppearance(named: .darkAqua)
-        w.backgroundColor = M3.Color.surface
-        w.titlebarAppearsTransparent = true
-        w.titleVisibility = .hidden
-        w.isMovableByWindowBackground = true
-        w.standardWindowButton(.closeButton)?.isHidden = true
-        w.standardWindowButton(.miniaturizeButton)?.isHidden = true
-        w.standardWindowButton(.zoomButton)?.isHidden = true
-        w.minSize = NSSize(width: FangStyle.Metric.settingsWindowMin.width,
-                           height: FangStyle.Metric.settingsWindowMin.height)
-        w.contentView = FullSizeHostingView(rootView: SettingsView(onClose: { [weak w] in w?.close() }))
-        w.center()
-        w.makeKeyAndOrderFront(nil)
-        window = w
-    }
-
-    /// 供 SwiftUI 视图调用：导入词库
-    func doImportDict() { importDict() }
-
-    private func importDict() {
+/// 词库导入：弹出文件选择并写入 Rime，只做这一件事（设置 Web 页调用）。
+enum DictImporter {
+    static func importPanel() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "yaml") ?? .plainText, .plainText]
         panel.allowsMultipleSelection = false

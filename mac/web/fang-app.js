@@ -1,7 +1,7 @@
 /**
  * 设置页 UI：用官方 @material/web 组件搭，不自己画控件。
  * 与 Swift 的通信：window.webkit.messageHandlers.dsh.postMessage({cmd, ...})
- * 页面骨架 / 紧凑下拉帮助函数在下方内联（best-input 自有，不再依赖库的 DOM 层）。
+ * 页面骨架 / 紧凑下拉帮助函数在下方内联（fang-input 自有，不再依赖库的 DOM 层）。
  */
 // ---- 页面骨架 / 下拉帮助函数（本应用自有；原先在库的 DOM 层，现内联在此）----
 const el = (tag, className, text) => {
@@ -63,9 +63,9 @@ function createRowLabel(text) { return el('span', 'fd-row-label', text) }
 function createGrow() { return el('span', 'fd-grow') }
 
 /**
- * 自定义输入框（细边框圆角矩形，非 M3 外观）：标签 + 输入框 + 校验反馈。
+ * 自定义输入框（细边框圆角矩形，非 MD 外观）：标签 + 输入框 + 校验反馈。
  * validate(raw) 返回 {ok:true,value} 或 {ok:false,msg}；有效时回调 onValid(value)。
- * 结构对应 m3.css 的 .fd-input / .fd-input-box / .fd-input-el；类名 fd-* 前缀、几何读令牌。
+ * 结构对应 fang-styles.css 的 .fd-input / .fd-input-box / .fd-input-el；类名 fd-* 前缀、几何读令牌。
  */
 function createInput({ label, value, suffix, placeholder, validate, onValid }) {
   // 标准设置行：标签在左、控件在右（与 inputPane / appearancePane 的 row 一致），
@@ -167,6 +167,7 @@ const SECTIONS = [
   { id: 'appearance', title: '外观', icon: '<path d="M12 3a9 9 0 100 18c1.7 0 2.5-1 2.5-2 0-1.6-1.5-1.7-1.5-3 0-1.1.9-2 2-2h1.5A3.5 3.5 0 0021 10.5C21 6.4 17 3 12 3z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16.5" cy="10.5" r="1.2" fill="currentColor"/>' },
   { id: 'model', title: '模型', icon: '<rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" stroke="currentColor" stroke-width="1.5"/>' },
   { id: 'dictionary', title: '词库', icon: '<path d="M5 4h9a3 3 0 013 3v13H8a3 3 0 00-3 3z" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
+  { id: 'about', title: '关于', icon: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 11v5M12 8h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' },
 ]
 
 /** 主题色预设：深色底上原样显示，覆盖常见取向。默认纯黑。 */
@@ -227,6 +228,7 @@ function render() {
   if (state.section === 'appearance') content = appearancePane()
   if (state.section === 'model') content = modelPane()
   if (state.section === 'dictionary') content = dictPane()
+  if (state.section === 'about') content = aboutPane()
   const detailPane = createDetailPane({
     title: SECTIONS.find(s => s.id === state.section).title,
     onClose: () => send({ cmd: 'close' }),
@@ -300,7 +302,7 @@ function hotkeyPane() {
  */
 function contextPane() {
   const frag = document.createDocumentFragment()
-  // 用自创的细边框圆角输入框（非 M3 外观），带校验反馈。
+  // 用自创的细边框圆角输入框（非 MD 外观），带校验反馈。
   const field = createInput({
     label: '上下文读取长度',
     suffix: '字',
@@ -355,10 +357,10 @@ function appearancePane() {
 /**
  * 自绘下拉。
  *
- * 为什么自绘：M3 官方只有 md-outlined-select（浮动标签）与 md-filled-select（实心+标签行），
+ * 为什么自绘：MD 官方只有 md-outlined-select（浮动标签）与 md-filled-select（实心+标签行），
  * 都是 56 高的触屏规格；用户要的是 30 高的紧凑井状下拉，官方没有对应 variant。
  * STYLE_SPEC §1.1「没有官方 variant 再用官方令牌组合」——这里触发器自绘，
- * 外观全部读 M3 令牌（surface-container-high、outline、shape small、typescale label-large）。
+ * 外观全部读 MD 令牌（surface-container-high、outline、shape small、typescale label-large）。
  *
  * @param {object} o
  * @param {Array<{value:string,label:string}>} o.options
@@ -412,7 +414,7 @@ function currentModelName() {
 }
 
 /** 模型编辑页：全部用官方组件（md-outlined-text-field / md-filled-select / md-*-button）。
- *  错误提示走字段自带的 error + errorText —— 显示在字段内部、不改变布局（M3 规范行为）。 */
+ *  错误提示走字段自带的 error + errorText —— 显示在字段内部、不改变布局（MD 规范行为）。 */
 function editorPane() {
   const st = state.editor
   const frag = document.createDocumentFragment()
@@ -468,24 +470,17 @@ function editorPane() {
     })
   })
 
-  const form = document.createElement('div')
-  form.className = 'fd-editor-form'
-
-  const mkLabel = (t) => {
-    const lb = document.createElement('span')
-    lb.className = 'fd-field-label'
-    lb.textContent = t
-    return lb
-  }
-
-  // grid 两列：标签 | 控件
-  form.append(
-    mkLabel('提供商'), provider,
-    mkLabel('名称'), n.box,
-    mkLabel('端点'), ep.box,
-    mkLabel('密钥'), k.box,
-    mkLabel('模型'), m.box,
-  )
+  // 表单：与设置页统一的「卡片 + 行」表格形态。
+  // 每行标签在左（定宽成列）、控件在右撑满，行间发丝分隔，与 inputPane / modelPane 同源。
+  const fieldRow = (text, slot) => row([label(text), slot.box])
+  const form = card([
+    row([label('提供商'), provider]),
+    fieldRow('名称', n),
+    fieldRow('端点', ep),
+    fieldRow('密钥', k),
+    fieldRow('模型', m),
+  ])
+  form.classList.add('fd-editor-card')
   // 动作行：官方按钮
   const actions = document.createElement('div')
   actions.className = 'fd-editor-actions'
@@ -515,8 +510,8 @@ function editorPane() {
     key: k.field.value,
   })
 
-  // M3 dialog actions：一整组右对齐，不拆成左右两堆。
-  // 顺序按 M3 惯例：辅助动作在前、确认动作最后（最右）。
+  // MD dialog actions：一整组右对齐，不拆成左右两堆。
+  // 顺序按 MD 惯例：辅助动作在前、确认动作最后（最右）。
   actions.append(bFetch, bTest)
   if (!st.isNew) {
     const bDel = document.createElement('md-text-button')
@@ -581,7 +576,7 @@ window.__patchState = (json) => {
   render()
 }
 
-/** 把校验错误写到对应字段（M3：error + errorText 显示在字段内，不改变布局） */
+/** 把校验错误写到对应字段（MD：error + errorText 显示在字段内，不改变布局） */
 /** 错误提示写在字段旁的预留区（绝对定位），不改变布局 */
 window.__setFieldError = (json) => {
   const errs = JSON.parse(json)
@@ -591,7 +586,7 @@ window.__setFieldError = (json) => {
 }
 
 /**
- * 字段错误：边框变红（官方 error 属性，保留 M3 视觉信号），
+ * 字段错误：边框变红（官方 error 属性，保留 MD 视觉信号），
  * 文本写在框内右侧（绝对定位，不占布局、不改变行高）。
  */
 function setFieldError(slot, msg) {
@@ -605,6 +600,35 @@ function setFieldError(slot, msg) {
 window.__setModelValue = (v) => {
   const f = window.__editorFields
   if (f && f.model) { f.model.field.value = v; if (state.editor) state.editor.model = v }
+}
+
+/** 关于：图标 + 作者 / 协议 / 仓库 / 版本（标准设置行，与全局一致）。 */
+function aboutPane() {
+  const frag = document.createDocumentFragment()
+
+  const head = el('div', 'fd-about-head')
+  const img = el('img', 'fd-about-icon')
+  img.src = 'fang-icon.png'
+  img.alt = '小方输入法'
+  head.appendChild(img)
+  const titles = el('div', 'fd-about-titles')
+  titles.appendChild(el('div', 'fd-about-name', '小方输入法'))
+  titles.appendChild(el('div', 'fd-about-version', '基于 librime 的拼音输入法'))
+  head.appendChild(titles)
+  frag.appendChild(card([head]))
+
+  const rows = []
+  rows.push(row([label('作者'), grow(), el('span', 'fd-about-value', 'flyingludens')]))
+  rows.push(row([label('开源协议'), grow(), el('span', 'fd-about-value', 'MIT')]))
+  const repoRow = row([label('代码仓库'), grow()])
+  const link = el('button', 'fd-about-link', '@flyingludens/fang-input ↗')
+  link.onclick = () => send({ cmd: 'openURL', url: 'https://github.com/flyingludens/fang-input' })
+  repoRow.appendChild(link)
+  rows.push(repoRow)
+  rows.push(row([label('版本号'), grow(), el('span', 'fd-about-value', String(state.appVersion || '0.1'))]))
+  frag.appendChild(card(rows))
+
+  return frag
 }
 
 // 首帧先应用默认主题色（Swift 推初始状态后 __setState 会再应用用户选择）。

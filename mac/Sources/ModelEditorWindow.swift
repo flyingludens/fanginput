@@ -5,7 +5,7 @@ import WebKit
 ///
 /// 为什么独立窗口而不是设置页内弹窗：
 /// 模型配置要填端点/密钥/模型、要跑连接测试与拉取列表，是一个完整的编辑任务，
-/// 不是一次确认动作。M3 的 md-dialog 是给「简短确认/快速选择」用的，
+/// 不是一次确认动作。MD 的 md-dialog 是给「简短确认/快速选择」用的，
 /// 塞一个五字段表单 + 四个动作进去会撑爆弹窗，也会让设置页的列表被遮住。
 ///
 /// 与 SettingsWebView 共用同一份 Web 资源（dist/），只是页面进入 `editor-window`
@@ -19,6 +19,8 @@ final class ModelEditorWindow: NSObject {
 
     private var window: NSWindow?
     private var webView: WKWebView?
+    /// 强引用消息桥（不用 objc_setAssociatedObject，避免与 WebKit 双保留→过度释放）
+    private var bridge: ModelEditorBridge?
     private var ready = false
     private var pendingProfile: ModelProfile??
     private var onDone: (() -> Void)?
@@ -40,15 +42,15 @@ final class ModelEditorWindow: NSObject {
         let bridge = ModelEditorBridge()
         bridge.owner = self
         cfg.userContentController.add(bridge, name: "dsh")
-        objc_setAssociatedObject(cfg.userContentController, "bridge", bridge, .OBJC_ASSOCIATION_RETAIN)
+        self.bridge = bridge
 
         let web = WKWebView(frame: .zero, configuration: cfg)
         web.setValue(false, forKey: "drawsBackground")
         web.navigationDelegate = self
         webView = web
 
-        let size = NSSize(width: FangStyle.Metric.configWindowInit.width,
-                          height: FangStyle.Metric.configWindowInit.height)
+        let size = NSSize(width: AppKitTheme.Metrics.configWindowInit.width,
+                          height: AppKitTheme.Metrics.configWindowInit.height)
         // 无标题栏窗口：不要系统标题栏与红绿灯，标题由内容区顶部自己画。
         // 关窗靠内容区的「取消」按钮（无系统关闭按钮）。
         // .borderless 窗口默认不成为 key window，而 WKWebView 在非 key 窗口里
@@ -65,12 +67,12 @@ final class ModelEditorWindow: NSObject {
         w.title = "配置模型"
         w.appearance = NSAppearance(named: .darkAqua)
         // 无边框窗口默认是直角，圆角要自己画：
-        // 背景透明 + 内容视图裁圆角，窗口才有 M3 的圆角观感。
+        // 背景透明 + 内容视图裁圆角，窗口才有 MD 的圆角观感。
         w.backgroundColor = .clear
         w.isOpaque = false
         w.hasShadow = true
         w.isMovableByWindowBackground = true
-        w.minSize = FangStyle.Metric.configWindowMin
+        w.minSize = AppKitTheme.Metrics.configWindowMin
         w.contentView = web
         w.center()
         window = w
@@ -119,12 +121,12 @@ final class ModelEditorWindow: NSObject {
     }
 
     fileprivate func close() {
-        window?.close()
-        window = nil
-        webView = nil
-        ready = false
-        onDone?()
+        // 与设置窗一致：只隐藏、复用窗口与 WebView，绝不在消息回调的 Swift 并发 Task 里销毁 WKWebView。
+        // 销毁 WKWebView 会在主线程任务执行器的 autorelease 池里对 WebKit 内部对象过度释放 → EXC_BAD_ACCESS。
+        window?.orderOut(nil)
+        let done = onDone
         onDone = nil
+        done?()
     }
 
     // MARK: - 命令处理

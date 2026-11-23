@@ -248,21 +248,21 @@ if CommandLine.arguments.contains("--preview-polish") {
         MainActor.assumeIsolated {
             let old = "这个这个方案其实吧我觉得挺好的，就是说还要再想想。"
             let new = "这个方案整体可行，仍需进一步斟酌。"
-            let font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
+            let font = AppKitTheme.fontRaw(Md.Typescale.bodyLarge)
             let body = NSMutableAttributedString()
             let steps = BestInputController.diff(old, new)
-            let oldFont = FangStyle.fontRaw(M3.Typescale.bodyMedium)
+            let oldFont = AppKitTheme.fontRaw(Md.Typescale.bodyMedium)
             let oldStyle = NSMutableParagraphStyle()
-            oldStyle.paragraphSpacing = FangStyle.Metric.spacing4
+            oldStyle.paragraphSpacing = AppKitTheme.Metrics.spacing4
             for step in steps {
                 switch step {
                 case .same(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: oldFont, .foregroundColor: M3.Color.onSurfaceVariant,
+                        .font: oldFont, .foregroundColor: Md.Color.onSurfaceVariant,
                         .paragraphStyle: oldStyle]))
                 case .removed(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: oldFont, .foregroundColor: FangStyle.Semantic.dangerDim,
+                        .font: oldFont, .foregroundColor: AppKitTheme.Semantic.dangerDim,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                         .paragraphStyle: oldStyle]))
                 case .inserted:
@@ -274,12 +274,12 @@ if CommandLine.arguments.contains("--preview-polish") {
                 switch step {
                 case .same(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: font, .foregroundColor: M3.Color.onSurfaceVariant]))
+                        .font: font, .foregroundColor: Md.Color.onSurfaceVariant]))
                 case .removed:
                     break
                 case .inserted(let t):
                     body.append(NSAttributedString(string: t, attributes: [
-                        .font: font, .foregroundColor: M3.Color.onSurface]))
+                        .font: font, .foregroundColor: Md.Color.onSurface]))
                 }
             }
             let panel = PolishPanel()
@@ -301,14 +301,14 @@ if CommandLine.arguments.contains("--preview-continue") {
     app.setActivationPolicy(.accessory)
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
-            let font = FangStyle.fontRaw(M3.Typescale.bodyLarge)
+            let font = AppKitTheme.fontRaw(Md.Typescale.bodyLarge)
             let body = NSMutableAttributedString()
             body.append(NSAttributedString(string: "…个问题要处理。", attributes: [
-                .font: font, .foregroundColor: FangStyle.Semantic.inkFaint]))
+                .font: font, .foregroundColor: AppKitTheme.Semantic.inkFaint]))
             body.append(NSAttributedString(string: "比如接口文档的更新以及异常回滚机制，这两块需要补充具体说明。", attributes: [
-                .font: font, .foregroundColor: M3.Color.onSurface]))
+                .font: font, .foregroundColor: Md.Color.onSurface]))
             body.append(NSAttributedString(string: "处理完之后…", attributes: [
-                .font: font, .foregroundColor: FangStyle.Semantic.inkFaint]))
+                .font: font, .foregroundColor: AppKitTheme.Semantic.inkFaint]))
             let panel = PolishPanel()
             panel.show(title: "续写 · 模型续写", body: body,
                        hint: "Tab 采纳    Esc 忽略",
@@ -374,6 +374,40 @@ if CommandLine.arguments.contains("--preview-panel") {
         }
     }
     app.run()
+}
+
+if let i = CommandLine.arguments.firstIndex(of: "--dump-native") {
+    // 运行期样式快照:把真实原生组件(候选窗 + 润色浮层)建起来,布局后 dump 成 JSON,
+    // 供 style-audit-mcp 的 audit_snapshot 审查。写完即退,不进入常驻。
+    setvbuf(stdout, nil, _IONBF, 0)
+    let out = (i + 1 < CommandLine.arguments.count) ? CommandLine.arguments[i + 1] : "/tmp/fang-native-snapshot.json"
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            let words = ["是", "时", "十", "事", "拾", "使", "市", "式"]
+            let cand = CandidatePanel()
+            cand.show(items: words.enumerated().map { (index: $0.offset, word: $0.element) },
+                      hint: "[ ] 切换行    数字选当前行",
+                      near: NSRect(x: 300, y: 500, width: 2, height: 20),
+                      expanded: true, hasMore: true)
+            let polish = PolishPanel()
+            let body = NSMutableAttributedString(
+                string: "样式快照取样文本",
+                attributes: [.font: AppKitTheme.fontRaw(Md.Typescale.bodyLarge),
+                             .foregroundColor: Md.Color.onSurface])
+            polish.show(title: "润色 · 快照", body: body, hint: "Tab 采纳    Esc 忽略",
+                        suggestion: PolishSuggestion(mode: .rewrite, original: "原", replacement: "改", note: ""),
+                        near: NSRect(x: 420, y: 500, width: 2, height: 20))
+        }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+        let ok = StyleSnapshot.writeAll(to: out)
+        FileHandle.standardError.write("[style-snapshot] \(out) ok=\(ok)\n".data(using: .utf8)!)
+        _exit(ok ? 0 : 1)
+    }
+    app.run()
+    exit(0)
 }
 
 if CommandLine.arguments.contains("--option-test") {

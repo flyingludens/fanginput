@@ -40,14 +40,14 @@ test('WebKit 只在设置窗与模型窗，不进输入法本体（AGENTS.md 样
   }
 })
 
-// 出处：AGENTS.md「不混用 fang-style（旧克制型系统）与 fang-material-style（M3 底座）」
+// 出处：AGENTS.md「不混用 fang-style（旧克制型系统）与 fang-material-style（MD 底座）」
 // 架构决定：新代码不出现旧库的令牌/类名。
 test('源码与 Web 产物无 fang-style 旧令牌/类名（AGENTS.md 边界）', () => {
   const OLD = /--fang-(?:space|radius|font-size|ink|padding)-|\bfang-shell\b|\bfang-page\b|\bfang-dropdown\b/
   const files = [...swiftFiles().filter((f) => !f.includes('_legacy_fang')), ...walk(WEB)]
   for (const f of files) {
     const text = readFileSync(f, 'utf8')
-    assert.ok(!OLD.test(text), `${rel(f)} 出现 fang-style 旧标识——本项目统一走 M3 底座`)
+    assert.ok(!OLD.test(text), `${rel(f)} 出现 fang-style 旧标识——本项目统一走 MD 底座`)
   }
 })
 
@@ -66,7 +66,7 @@ test('活跃代码不引用 _legacy_fang 归档类型（AGENTS.md 边界）', ()
 // 出处：AGENTS.md「Web 内容由样式库 dist 构建拷贝而来，不在本仓直接改 dist 产物」
 // 架构决定：构建产物里的 web 资源必须与样式库 dist 逐字节一致。
 test('web 产物与 fang-material-style/dist 一致（AGENTS.md 样式来源）', () => {
-  const files = ['m3.css', 'app.js', 'fang-m3.js', 'index.html']
+  const files = ['md-runtime.js', 'fang-runtime.js', 'fang-theme.css', 'fang-layout.css', 'md-styles.css', 'fang-styles.css']
   for (const f of files) {
     const a = join(WEB, f)
     const b = join(STYLE_DIST, f)
@@ -76,5 +76,18 @@ test('web 产物与 fang-material-style/dist 一致（AGENTS.md 样式来源）'
       readFileSync(a, 'utf8'), readFileSync(b, 'utf8'),
       `${f} 与样式库 dist 不一致——改样式去 fang-material-style，别直接改产物`
     )
+  }
+})
+
+// 出处：生成 Swift（MdTokens/FangLayout/SwiftUIThemeFonts）单一真源在库 dist/swift，app 构建期拉取。
+// 架构决定：本仓的生成 Swift 是构建产物，必须与库 dist/swift 逐字节一致——防止影子副本静默漂移。
+test('生成 Swift 与 fang-material-style/dist/swift 一致（防影子副本漂移）', () => {
+  const files = ['MdTokens.swift', 'FangLayout.swift', 'SwiftUIThemeFonts.swift']
+  for (const f of files) {
+    const a = join(SRC, 'Material', f)
+    const b = join(STYLE_DIST, 'swift', f)
+    assert.ok(existsSync(a), `缺生成 Swift ${f}——先跑 mac/build.sh（从 dist/swift 拉取）`)
+    assert.ok(existsSync(b), `缺样式库生成物 dist/swift/${f}`)
+    assert.equal(readFileSync(a, 'utf8'), readFileSync(b, 'utf8'), `${f} 与 dist/swift 不一致——改令牌去样式库生成，别手改`)
   }
 })

@@ -1,0 +1,6 @@
+LIBRARY fang-input
+EXPORTS
+  DllGetClassObject
+  DllCanUnloadNow
+  DllRegisterServer
+  DllUnregisterServer

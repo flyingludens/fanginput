@@ -4,10 +4,10 @@ import WebKit
 /// 设置页（Web 版）：WKWebView 承载官方 @material/web 组件。
 ///
 /// 为什么用 Web 而不是 SwiftUI 手写：
-/// macOS 没有 M3 官方实现——Google 只出了桌面设计规范，iOS 库 2021 年归档，
-/// Web 库在维护模式。用 SwiftUI/AppKit 手写 M3 只能"接近"（形状、状态层、
+/// macOS 没有 MD 官方实现——Google 只出了桌面设计规范，iOS 库 2021 年归档，
+/// Web 库在维护模式。用 SwiftUI/AppKit 手写 MD 只能"接近"（形状、状态层、
 /// 动效、浮动标签都是自己仿的），永远拿不到官方组件的真实观感。
-/// 唯一能拿到"真正的 M3"的路，是让官方 web component 自己渲染。
+/// 唯一能拿到"真正的 MD"的路，是让官方 web component 自己渲染。
 ///
 /// 边界：只有设置窗口（独立 `--settings` 进程）用 WebView。
 /// 输入法本体（候选窗/润色浮层/输入控制器）必须保持原生 AppKit——
@@ -18,6 +18,8 @@ final class SettingsWebView: NSObject {
 
     private var window: NSWindow?
     private var webView: WKWebView?
+    /// 强引用消息桥（不用 objc_setAssociatedObject，避免与 WebKit 双保留→过度释放）
+    private var bridge: Bridge?
     private var ready = false
     /// 页面 didFinish（资源加载完）发生的标记：决定 present 时是立刻显示还是等加载完。
     private var pageLoaded = false
@@ -65,27 +67,27 @@ final class SettingsWebView: NSObject {
         let bridge = Bridge()
         bridge.owner = self
         cfg.userContentController.add(bridge, name: "dsh")
-        objc_setAssociatedObject(cfg.userContentController, "bridge", bridge, .OBJC_ASSOCIATION_RETAIN)
+        self.bridge = bridge
 
         let web = WKWebView(frame: .zero, configuration: cfg)
         web.setValue(false, forKey: "drawsBackground")   // 透明底，窗口底色透上来
         web.navigationDelegate = self
         webView = web
 
-        let size = FangStyle.Metric.settingsWindowInit
+        let size = AppKitTheme.Metrics.settingsWindowInit
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.title = "小方输入法"
         w.appearance = NSAppearance(named: .darkAqua)
-        w.backgroundColor = M3.Color.surface
+        w.backgroundColor = Md.Color.surface
         w.titlebarAppearsTransparent = true
         w.titleVisibility = .hidden
         w.isMovableByWindowBackground = true
         w.standardWindowButton(.closeButton)?.isHidden = true
         w.standardWindowButton(.miniaturizeButton)?.isHidden = true
         w.standardWindowButton(.zoomButton)?.isHidden = true
-        w.minSize = FangStyle.Metric.settingsWindowMin
+        w.minSize = AppKitTheme.Metrics.settingsWindowMin
         w.contentView = web
         w.center()
         // 不在这里 makeKeyAndOrderFront：先建好隐藏窗口把页面加载起来，
@@ -123,6 +125,7 @@ final class SettingsWebView: NSObject {
         let disabledIDs = Array(Prefs.disabledProfileIDs)
         let englishSwitchKey = Prefs.englishSwitchKey
         let contextLength = Prefs.contextLength
+        let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.1"
 
         DispatchQueue.global(qos: .userInitiated).async {
             let dicts = self.dictionaryRows()
@@ -134,6 +137,7 @@ final class SettingsWebView: NSObject {
                 "disabledProfileIDs": disabledIDs,
                 "englishSwitchKey": englishSwitchKey,
                 "contextLength": contextLength,
+                "appVersion": appVersion,
                 "dicts": dicts,
             ]
             guard let data = try? JSONSerialization.data(withJSONObject: payload),
@@ -213,6 +217,10 @@ final class SettingsWebView: NSObject {
                 RimeConfig.redeploy { _ in }
             default: break
             }
+        case "openURL":
+            if let str = body["url"] as? String, let u = URL(string: str), u.scheme == "https" {
+                NSWorkspace.shared.open(u)
+            }
         case "setSwitchKey":
             if let value = body["value"] as? String { Prefs.englishSwitchKey = value }
         case "setContextLength":
@@ -244,7 +252,7 @@ final class SettingsWebView: NSObject {
                   let key = body["key"] as? String else { return }
             fetchModels(endpoint: ep, key: key)
         case "importDict":
-            SettingsWindow.shared.doImportDict()
+            DictImporter.importPanel()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.refresh() }
         case "toggleDict":
             guard let id = body["id"] as? String, let v = body["value"] as? Bool else { return }
@@ -257,7 +265,7 @@ final class SettingsWebView: NSObject {
                   let name = p["name"] as? String,
                   let endpoint = p["endpoint"] as? String,
                   let model = p["model"] as? String else { return }
-            // 校验：错误写回对应字段（M3 行为——错误显示在字段内，不改变布局）
+            // 校验：错误写回对应字段（MD 行为——错误显示在字段内，不改变布局）
             var errors: [String: String] = [:]
             if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 errors["name"] = "请填写名称"
