@@ -1,0 +1,7 @@
+{
+  "_doc": "AppKit/Swift 语义色的实现表达式（每条须原样出现在 AppKitTheme.swift）。中立取值(hex)见 tokens/fd/color-semantic.json。",
+  "dangerDim": "NSColor(srgbRed: 0.65, green: 0.12, blue: 0.12, alpha: 1)",
+  "positive": "NSColor(srgbRed: 0.1804, green: 0.6275, blue: 0.2627, alpha: 1)",
+  "inkFaint": "Md.Color.onSurfaceVariant.withAlphaComponent(0.45)",
+  "hairline": "Md.Color.outlineVariant.withAlphaComponent(0.6)"
+}

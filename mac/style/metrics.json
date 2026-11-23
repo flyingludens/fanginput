@@ -1,0 +1,21 @@
+{
+  "_doc": "AppKit 手写控件的定制度量(MD 无对应),仅 Swift;与 mac/Sources/Material/Theme.swift 一致。",
+  "hairlineWidth": 0.5,
+  "borderOpacity": 0.6,
+  "panelPadding": 20,
+  "editorContentWidth": 440,
+  "fieldLabelWidth": 56,
+  "fieldInnerPaddingHorizontal": 10,
+  "controlHeight": 30,
+  "menuItemHeight": 32,
+  "dropdownWidth": 180,
+  "menuMinWidth": 200,
+  "selectChevronSize": 10,
+  "selectCheckSize": 11,
+  "navChevronSize": 12,
+  "nativeSwitchScale": 0.75,
+  "nativeSwitchWidth": 54,
+  "nativeSwitchHeight": 24,
+  "switchHaloPadding": 4,
+  "switchHaloOpacity": 0.1
+}

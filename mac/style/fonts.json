@@ -1,0 +1,8 @@
+{
+  "_doc": "app 的 SwiftUI 字号预设（应用端口数据，已从样式库搬来）。size 为桌面密度下的实际 px；weight 为字重。gen-swift-fonts.mjs 据此生成 SwiftUIThemeFonts.swift。",
+  "body": { "size": 13, "weight": "regular" },
+  "bodyMedium": { "size": 13, "weight": "medium" },
+  "small": { "size": 11, "weight": "regular" },
+  "smallStrong": { "size": 11, "weight": "semibold" },
+  "title": { "size": 15, "weight": "semibold" }
+}

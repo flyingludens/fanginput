@@ -82,7 +82,7 @@ test('web 产物与 fang-material-style/dist 一致（AGENTS.md 样式来源）'
 // 出处：生成 Swift（MdTokens/FdLayout/SwiftUIThemeFonts）单一真源在库 dist/swift，app 构建期拉取。
 // 架构决定：本仓的生成 Swift 是构建产物，必须与库 dist/swift 逐字节一致——防止影子副本静默漂移。
 test('生成 Swift 与 fang-material-style/dist/swift 一致（防影子副本漂移）', () => {
-  const files = ['MdTokens.swift', 'FdLayout.swift', 'SwiftUIThemeFonts.swift']
+  const files = ['MdTokens.swift', 'FdLayout.swift']
   for (const f of files) {
     const a = join(SRC, 'Material', f)
     const b = join(STYLE_DIST, 'swift', f)

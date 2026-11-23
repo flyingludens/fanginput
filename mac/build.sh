@@ -19,9 +19,10 @@ FD_DIST="${FD_DIST:-$HOME/Projects/fang-material-style/dist}"
 clang++ -std=c++17 -O2 -fobjc-arc -target "$TARGET" -c Sources/RimeBridge.mm -o build/RimeBridge.o \
   -I"$BREW/include" -I Sources
 
-# 生成物（MdTokens/FdLayout/SwiftUIThemeFonts）单一真源在样式库 dist/swift，构建时拉取，本仓不手维护。
+# MdTokens/FdLayout（中立令牌→Swift 常量）来自样式库 dist/swift；SwiftUIThemeFonts 是 app 字号预设，由本仓 mac/style 就地生成。
 if [ -d "$FD_DIST/swift" ]; then
-  for g in MdTokens.swift FdLayout.swift SwiftUIThemeFonts.swift; do cp "$FD_DIST/swift/$g" Sources/Material/; done
+  for g in MdTokens.swift FdLayout.swift; do cp "$FD_DIST/swift/$g" Sources/Material/; done
+node style/gen-swift-fonts.mjs
 else
   echo "错误：缺少 $FD_DIST/swift（先 node tools/build-web-bundle.mjs 或 node tools/gen:tokens）" >&2; exit 1
 fi
