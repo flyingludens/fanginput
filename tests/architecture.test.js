@@ -14,7 +14,7 @@ import { join } from 'node:path'
 const ROOT = new URL('..', import.meta.url).pathname
 const SRC = join(ROOT, 'mac/Sources')
 const WEB = join(ROOT, 'mac/build/BestInput.app/Contents/Resources/web')
-const STYLE_DIST = join(process.env.HOME, 'Projects/fang-material-style/dist')
+const STYLE_DIST = join(process.env.HOME, 'Documents/Projects/fang-material-style/dist')
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out

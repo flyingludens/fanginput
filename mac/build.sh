@@ -12,7 +12,7 @@ BREW=$(brew --prefix 2>/dev/null || echo /opt/homebrew)
 RIMELIB="$PWD/vendor"
 TARGET="arm64-apple-macosx14.0"
 # 样式库产物目录（单一真源）：Web 运行时/样式 + 生成 Swift 都在这里。
-FD_DIST="${FD_DIST:-$HOME/Projects/fang-material-style/dist}"
+FD_DIST="${FD_DIST:-$HOME/Documents/Projects/fang-material-style/dist}"
 
 # librime 的 ObjC++ 桥接：切分/N-best/用户词典都在引擎里，这里只是转发
 # -target 与 swiftc 对齐，否则每次构建都有一条「object file 更新」的链接警告
