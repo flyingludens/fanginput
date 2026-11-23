@@ -24,7 +24,7 @@ if [ -d "$FD_DIST/swift" ]; then
   for g in MdTokens.swift FdLayout.swift; do cp "$FD_DIST/swift/$g" Sources/Material/; done
 node style/gen-swift-fonts.mjs
 else
-  echo "错误：缺少 $FD_DIST/swift（先 node tools/build-web-bundle.mjs 或 node tools/gen:tokens）" >&2; exit 1
+  echo "错误：缺少 $FD_DIST/swift（先 node tools/build-web-assets.mjs 或 node tools/gen:tokens）" >&2; exit 1
 fi
 
 swiftc -O -module-name BestInput \
@@ -60,7 +60,7 @@ if [ -d "$FD_DIST" ]; then
   for f in $APP_WEB; do cp "$WEB_SRC/$f" "$APP/Contents/Resources/web/"; done
 else
   echo "错误：找不到样式库产物 $FD_DIST" >&2
-  echo "      先 (cd fang-material-style && node tools/build-web-bundle.mjs)，或用 FD_DIST 指定。" >&2
+  echo "      先 (cd fang-material-style && node tools/build-web-assets.mjs)，或用 FD_DIST 指定。" >&2
   exit 1
 fi
 

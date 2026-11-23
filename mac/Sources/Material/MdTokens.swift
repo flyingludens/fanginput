@@ -1,12 +1,12 @@
 import Cocoa
 
-/// ⚠️ 本文件由 tools/gen-swift-tokens.mjs 从 tokens/generated/tokens.resolved.json 自动生成。
+/// ⚠️ 本文件由 tools/gen-swift-tokens.mjs 从 tokens/generated/resolved-tokens.json 自动生成。
 /// 不要手改——官方值升级走 npm + npm run gen:tokens。手改会被下次生成覆盖。
 /// 官方值的唯一抽取入口是 extract-tokens；本脚本只读派生快照、拼 Swift 常量。
 /// 这是 MD 官方基准令牌（AppKit 移植层 · 只读基准）。我的桌面定制放 AppKitTheme.swift。
 enum Md {
 
-    // MARK: - 色彩角色（--md-sys-color-*，快照 tokens.resolved.json）
+    // MARK: - 色彩角色（--md-sys-color-*，快照 resolved-tokens.json）
     enum Color {
         static let primary = hex(0xc6c6c6)   // = 主题色（primary 极暗时取浅色调保证可见）
         static let onPrimary = hex(0x1a1a1a)
