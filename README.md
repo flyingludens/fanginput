@@ -2,11 +2,23 @@
 
 [简体中文](README.zh-CN.md) · English
 
+[![npm](https://img.shields.io/npm/v/fanginput)](https://www.npmjs.com/package/fanginput)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 A macOS input method that treats word-frequency learning as an explicit model instead of a hardcoded formula.
 
 Rime picks candidates well but learns slowly and forgets on a schedule you cannot see. fanginput keeps librime as the engine and replaces the scoring layer: evidence is capped per `(app, code)`, the decay clock is wall time rather than dictionary-write count, and a challenger has to lead by a margin before it displaces the incumbent you have muscle memory for.
 
 The result on a 9000-keystroke synthetic benchmark, five seeds, all schemes fed the same event stream: first-choice hit rate 49.5% against Rime's 38.7%, MRR 0.714 against 0.635.
+
+## Contents
+
+- [Install](#install)
+- [Usage](#usage)
+- [Limitations](#limitations)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Install
 
@@ -15,14 +27,22 @@ Requirements:
 - macOS 14 or later on Apple Silicon. The build targets `arm64-apple-macosx14.0`; Intel Macs are not supported by the current build script.
 - A Rime schema under `~/Library/Rime`. The engine needs `~/Library/Rime/default.yaml` to produce candidates. This repo does not ship a schema — fanginput is developed and tested against the [万象](https://github.com/amzxyz/rime-wanxiang) layout. Without a schema the input method registers and switches but types nothing.
 
-From a source checkout:
+From npm, if you just want the built installer:
+
+```console
+$ npx fanginput
+```
+
+That runs the packaged `fanginput.pkg`, which installs to `/Library/Input Methods` and asks for an admin password.
+
+From a source checkout, which is what you want if you are changing the code:
 
 ```console
 $ cd mac
 $ ./install.sh
 ```
 
-The script builds the bundle, copies it to `~/Library/Input Methods/fanginput.app`, clears the quarantine attribute, and registers the input source. A prebuilt `fanginput.pkg` and `fanginput.dmg` come out of `./package.sh`; the pkg installs to `/Library/Input Methods` and needs an admin password.
+The script builds the bundle, copies it to `~/Library/Input Methods/fanginput.app`, clears the quarantine attribute, and registers the input source. `./package.sh` produces the `fanginput.pkg` and `fanginput.dmg` that npm ships.
 
 Verify the install:
 

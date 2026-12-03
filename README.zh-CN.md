@@ -2,11 +2,23 @@
 
 简体中文 · [English](README.md)
 
+[![npm](https://img.shields.io/npm/v/fanginput)](https://www.npmjs.com/package/fanginput)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 一款把词频学习当成显式模型、而不是写死公式的 macOS 输入法。
 
 Rime 选词不错，但学得慢，遗忘节奏也看不见。fanginput 保留 librime 做引擎，替换打分这一层：证据按 `(应用, 编码)` 封顶，衰减用墙钟而不是用户词典写入次数，挑战者要多领先一截才能顶掉你已经有肌肉记忆的在位候选。
 
 9000 次上屏的合成基准上，五种子，所有方案喂同一条事件流：首选命中 49.5%，Rime 现公式 38.7%；MRR 0.714 对 0.635。
+
+## 目录
+
+- [安装](#安装)
+- [用法](#用法)
+- [不支持的](#不支持的)
+- [开发](#开发)
+- [参与](#参与)
+- [许可](#许可)
 
 ## 安装
 
@@ -15,14 +27,22 @@ Rime 选词不错，但学得慢，遗忘节奏也看不见。fanginput 保留 l
 - macOS 14 及以上，Apple Silicon。构建目标是 `arm64-apple-macosx14.0`，当前构建脚本不支持 Intel 机器。
 - `~/Library/Rime` 下要有一套方案。引擎需要 `~/Library/Rime/default.yaml` 才会出候选，本仓库不分发方案——fanginput 按 [万象](https://github.com/amzxyz/rime-wanxiang) 布局开发与测试。没有方案时，输入法能注册、能切换，但打不出字。
 
-从源码安装：
+只想拿现成安装包，走 npm：
+
+```console
+$ npx fanginput
+```
+
+它会运行包内的 `fanginput.pkg`，装到 `/Library/Input Methods`，需要管理员密码。
+
+要改代码就从源码装：
 
 ```console
 $ cd mac
 $ ./install.sh
 ```
 
-脚本构建 bundle、复制到 `~/Library/Input Methods/fanginput.app`、清除隔离属性并注册输入源。`./package.sh` 会产出预编译的 `fanginput.pkg` 和 `fanginput.dmg`；pkg 装到 `/Library/Input Methods`，需要管理员密码。
+脚本构建 bundle、复制到 `~/Library/Input Methods/fanginput.app`、清除隔离属性并注册输入源。`./package.sh` 产出 npm 包里那对 `fanginput.pkg` 和 `fanginput.dmg`。
 
 验证安装：
 
