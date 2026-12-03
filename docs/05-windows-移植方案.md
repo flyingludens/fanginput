@@ -1,4 +1,4 @@
-# 05 · Windows 移植方案 + 目录/接口设计（fang-input）
+# 05 · Windows 移植方案 + 目录/接口设计（fanginput）
 
 > 本轮只做**方案与接口设计**，不落实现代码。目标：在 Windows 上做一个**全新平台壳**，
 > 复用能复用的（librime 引擎、`mac/web` 设置页），重写不能复用的（输入法外壳、候选窗、设置宿主）。
@@ -25,7 +25,7 @@
 | `RimeBridge.mm`（librime 封装） | **移植参考** | 写成 `RimeEngine`（C++），接口语义保持一致 |
 | `CandidatePanel.swift`（原生候选窗 UI） | **重写** | Windows 用分层窗口（Layered Window）+ Direct2D/GDI 画候选 |
 | `SettingsWebView.swift`（WKWebView 宿主 + 消息桥） | **重写** | Windows 用 WebView2 宿主 exe；**保持同一套 cmd 协议** |
-| `Prefs`（UserDefaults） | **重写** | Windows 用 `%APPDATA%\fang-input\config.json`（键名与 mac 完全一致） |
+| `Prefs`（UserDefaults） | **重写** | Windows 用 `%APPDATA%\fanginput\config.json`（键名与 mac 完全一致） |
 | 全局热键（Carbon） | **重写** | 用 `RegisterHotKey`（润色热键）|
 | 润色/大模型、词库下载 | **二期** | 依赖网络与模型；MVP 不含 |
 
@@ -34,7 +34,7 @@
 ┌─────────────────────────────┐        ┌───────────────────────────────┐
 │ 宿主应用 (Notepad/Edge/Word) │        │ SettingsHost.exe (WebView2)    │
 │  ┌───────────────────────┐  │        │  ┌─────────────────────────┐   │
-│  │ fang-input TSF DLL     │  │        │  │ WebView2 加载 mac/web    │   │
+│  │ fanginput TSF DLL     │  │        │  │ WebView2 加载 mac/web    │   │
 │  │  · TextService(COM)    │  │        │  │  · fang-app.js / md-styles.css / fang-styles.css / …   │   │
 │  │  · KeyEventSink        │  │        │  │  · webkit shim → postMsg │   │
 │  │  · Composition/Edit    │  │        │  └───────────┬─────────────┘   │
@@ -44,7 +44,7 @@
 │              │ processKey                       │ 共享
 └──────────────┼──────────────────────────────────┼──────────────────
                ▼                                   ▼
-        librime（每宿主进程一个 session）    %APPDATA%\fang-input\config.json
+        librime（每宿主进程一个 session）    %APPDATA%\fanginput\config.json
                                              %APPDATA%\Rime（方案/词库）
 ```
 **关键差异（与 mac 最大不同）**：mac 的输入法本体是**单一 IMK 进程**；TSF DLL 会被**加载进每一个宿主应用进程**。因此：
@@ -62,7 +62,7 @@ windows/
 ├─ src/
 │  ├─ core/                       # 跨进程共享的“纯逻辑”层（无 UI、无 TSF）
 │  │  ├─ Prefs.h/.cpp             # 读写 config.json，键名与 mac 一致
-│  │  ├─ Paths.h/.cpp             # %APPDATA%\fang-input、%APPDATA%\Rime
+│  │  ├─ Paths.h/.cpp             # %APPDATA%\fanginput、%APPDATA%\Rime
 │  │  ├─ Keysym.h/.cpp            # VK → X11 keysym 映射（rime 需要 keysym）
 │  │  └─ TextUtil.h/.cpp          # 半角标点转换、数字键策略（照搬 mac 纯函数）
 │  ├─ engine/
@@ -75,7 +75,7 @@ windows/
 │  │  ├─ EditSession.h/.cpp       # ITfEditSession：组合串/上屏都在编辑会话里做
 │  │  ├─ DisplayAttribute.h/.cpp  # ITfDisplayAttributeProvider（预编辑下划线/颜色）
 │  │  ├─ Register.cpp             # 注册/反注册 TSF（CLSID/LangID/Profile/Category）
-│  │  └─ fang-input.def
+│  │  └─ fanginput.def
 │  ├─ ui/
 │  │  ├─ CandidateWindow.h/.cpp   # 分层窗口候选条（见 §4.3）
 │  │  └─ Theme.h/.cpp             # 主题色/令牌（对应 mac 的 FangStyle/Theme）
@@ -87,10 +87,10 @@ windows/
 │  ├─ build.ps1                   # cmake -G "Visual Studio 17 2022" + 构建
 │  ├─ register.ps1                # regsvr32 / TSF 注册 + 语言栏启用
 │  ├─ unregister.ps1
-│  └─ install.ps1                 # 拷贝到 %LOCALAPPDATA%\fang-input + 注册 + 启动设置宿主
+│  └─ install.ps1                 # 拷贝到 %LOCALAPPDATA%\fanginput + 注册 + 启动设置宿主
 ├─ assets/
 │  ├─ icon.ico / icon.png
-│  └─ fang-input.rgs (可选 resource)
+│  └─ fanginput.rgs (可选 resource)
 └─ tests/
    ├─ core_tests.cpp             # 纯函数（数字键、半角标点、keysym 映射）单测
    └─ prefs_tests.cpp            # Prefs 读写/默认/坏值回落
@@ -175,7 +175,7 @@ window.webkit = { messageHandlers: { dsh: { postMessage: (o) => window.chrome.we
 - **WebView2 运行时**：依赖 Evergreen Runtime（安装包附 bootstrapper 或缺则提示安装）。
 
 ### 4.5 Prefs 存储（键名与 mac 一致）
-`%APPDATA%\fang-input\config.json`：
+`%APPDATA%\fanginput\config.json`：
 ```json
 {
   "asciiPunct": false, "polishEnabled": true, "fuzzyPinyin": false, "animationsEnabled": true,
@@ -206,7 +206,7 @@ window.webkit = { messageHandlers: { dsh: { postMessage: (o) => window.chrome.we
 - 工具链：Visual Studio 2022（MSVC v143）、CMake ≥3.25、WebView2 SDK。
 - librime：`vcpkg install librime`（或按 Weasel 的方式源码构建）；产物随 DLL 分发。
 - `shell/build.ps1`：`cmake -B build -G "Visual Studio 17 2022" -A x64 && cmake --build build --config Release`。
-- 注册/安装：per-user 安装到 `%LOCALAPPDATA%\fang-input`；`register.ps1` 注册 TSF profile 并在语言栏启用；需要管理员仅用于全机安装（可选）。
+- 注册/安装：per-user 安装到 `%LOCALAPPDATA%\fanginput`；`register.ps1` 注册 TSF profile 并在语言栏启用；需要管理员仅用于全机安装（可选）。
 - 签名：EV/OV 证书签名 DLL 与 exe；WebView2 Evergreen Runtime 缺失时引导安装。
 
 ## 7. 里程碑

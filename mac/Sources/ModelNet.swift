@@ -27,8 +27,21 @@ enum ModelNet {
         }.resume()
     }
 
+    /// 只要文本模型：图像、视频、嵌入、语音这些不参与输入法补全，收进来只添乱。
+    ///
+    /// 判定按模型 id 里的类型词：服务商的 /models 不提供统一的类型字段，
+    /// 各家命名习惯不同，但「image / video / embedding / audio / tts / whisper」
+    /// 这类词在 id 里几乎不会作为普通单词出现，误杀概率低。
+    static func isTextModel(_ id: String) -> Bool {
+        let s = id.lowercased()
+        let nonText = ["image", "video", "embedding", "embed", "tts", "whisper",
+                       "audio", "speech", "rerank", "moderation", "dall-e", "stable-diffusion",
+                       "sora", "veo", "kling", "wanx", "flux", "midjourney"]
+        return !nonText.contains { s.contains($0) }
+    }
+
     static func fetchModels(url: URL, key: String,
-                            completion: @escaping (Result<String, Error>) -> Void) {
+                            completion: @escaping (Result<[String], Error>) -> Void) {
         var base = url.absoluteString
         if let r = base.range(of: "/chat/completions") { base = String(base[..<r.lowerBound]) }
         guard let modelsURL = URL(string: base + "/models") else {
@@ -46,11 +59,15 @@ enum ModelNet {
                 }
                 guard let data,
                       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let list = obj["data"] as? [[String: Any]],
-                      let first = list.compactMap({ $0["id"] as? String }).first else {
+                      let list = obj["data"] as? [[String: Any]] else {
                     completion(.failure(NSError(domain: "", code: -1, userInfo: [NSLocalizedDescriptionKey: "没有取到模型"]))); return
                 }
-                completion(.success(first))
+                let ids = list.compactMap { $0["id"] as? String }
+                    .filter(isTextModel)
+                guard !ids.isEmpty else {
+                    completion(.failure(NSError(domain: "", code: -1, userInfo: [NSLocalizedDescriptionKey: "没有取到文本模型"]))); return
+                }
+                completion(.success(ids))
             }
         }.resume()
     }

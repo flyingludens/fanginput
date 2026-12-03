@@ -310,20 +310,15 @@ static RimeApi *rime(void) {
                  @"hasComposition": @NO};
     }
     NSMutableArray<NSString *> *cands = [NSMutableArray array];
-    NSMutableArray<NSString *> *comments = [NSMutableArray array];
     for (int i = 0; i < ctx.menu.num_candidates; ++i) {
         char *t = ctx.menu.candidates[i].text;
         NSString *s = t ? [NSString stringWithUTF8String:t] : nil;
         [cands addObject:s ?: @""];
-        char *c = ctx.menu.candidates[i].comment;
-        NSString *cs = c ? [NSString stringWithUTF8String:c] : nil;
-        [comments addObject:cs ?: @""];
     }
     NSString *pre = ctx.composition.preedit ? [NSString stringWithUTF8String:ctx.composition.preedit] : @"";
     NSDictionary *result = @{
         @"preedit": pre ?: @"",
         @"candidates": cands,
-        @"comments": comments,
         @"pageNo": @(ctx.menu.page_no),
         @"isLastPage": @(ctx.menu.is_last_page != 0),
         @"pageSize": @(ctx.menu.page_size > 0 ? ctx.menu.page_size : 6),

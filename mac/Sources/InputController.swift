@@ -1,6 +1,11 @@
 import Cocoa
 import InputMethodKit
 
+/// 跨进程通知：输入法识别到新应用时，让设置页刷新懒加载列表。
+enum AppSwitch {
+    static let appsChanged = Notification.Name("com.yg.inputmethod.BestInput.appsChanged")
+}
+
 enum AppState {
     static var server: IMKServer?
     /// 当前激活的输入控制器。全局热键要在任意应用里触发，只能从这里拿。
@@ -22,6 +27,18 @@ enum AppState {
 final class BestInputController: IMKInputController {
     private let candidatePanel = CandidatePanel()
     private var candidates: [String] = []
+    /// 显示下标 → rime 下标（用户词频重排后，选择仍要落到正确的候选）
+    private var candidateRimeIndex: [Int] = []
+    private var lastPreedit = ""
+    private var lastRawCandidates: [String] = []
+    private var caretCacheKey = ""
+    private var caretCache: NSRect = .zero
+    private var lastPanelWords: [String] = []
+    private var lastPanelExpanded = false
+    private var lastPanelHighlight = 0
+    private var lastPanelHint = ""
+    private var lastPanelHasMore = false
+    private var lastPanelCaret: NSRect = .zero
     /// 展开期间收集到的全部候选。展开后按键刷新不重复收集（每按一次键就
     /// 把引擎翻一遍，太贵）；收起时清空，下次展开重新收集
     private var expandedCache: [String] = []
@@ -31,6 +48,9 @@ final class BestInputController: IMKInputController {
     // 中英切换键的“轻点”检测：记录切换键按下时刻，期间若按了别的键就不算轻点。
     private var switchPressAt: TimeInterval?
     private var switchBusy = false
+    /// Control+Shift 组合键：两边都按下后，期间没按别的键，松开时切一次
+    private var comboDown = false
+    private var comboUsed = false
 
     private var client: IMKTextInput? { self.client() }
 
@@ -59,21 +79,12 @@ final class BestInputController: IMKInputController {
 
     // MARK: - 按键
 
-    override func inputText(_ string: String!, key keyCode: Int, modifiers flags: Int,
-                            client sender: Any!) -> Bool {
-        AppState.activeController = self   // 键盘事件到达即认为本控制器在用（重启后自愈）
-        let mods = NSEvent.ModifierFlags(rawValue: UInt(flags))
-        if !mods.intersection([.command, .control, .option]).isEmpty { return false }
-        return forward(string)
-    }
-
-    override func inputText(_ string: String!, client sender: Any!) -> Bool {
-        AppState.activeController = self   // 键盘事件到达即认为本控制器在用（重启后自愈）
-        if let event = NSApp.currentEvent,
-           !event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
-            return false
-        }
-        return forward(string)
+    /// 必须显式声明要接收哪些事件，否则 IMKit 默认只送 keyDown，`handle` 里的
+    /// `.flagsChanged` 分支永远不触发——修饰键（Shift/Control）轻点就识别不到，
+    /// 中英切换失效。Squirrel / fcitx5-macos / WindInput 都返回 keyDown|flagsChanged。
+    override func recognizedEvents(_ sender: Any!) -> Int {
+        if Log.verbose { Log.write("recognizedEvents -> keyDown|flagsChanged") }
+        return Int(NSEvent.EventTypeMask.keyDown.rawValue | NSEvent.EventTypeMask.flagsChanged.rawValue)
     }
 
     /// 拦截所有按键事件，只做一件事：识别「中英切换键被单独轻点」。
@@ -81,20 +92,58 @@ final class BestInputController: IMKInputController {
     /// - Shift/Control 按下记时刻；期间按了别的键（keyDown）就不算轻点；抬起时 0.4s 内则切换。
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let event else { return false }
+        if Log.verbose { Log.write("evt=\(event.type.rawValue) kc=\(event.keyCode) flags=\(event.modifierFlags.rawValue)") }
         if event.type == .keyDown {
+            AppState.activeController = self
             switchBusy = true
-            return super.handle(event, client: sender)
+            // 组合键期间按了别的键：取消这次切换，别抢 Ctrl+Shift+字母 这类快捷键
+            if comboDown { comboUsed = true }
+            // 含 ⌘/⌃/⌥ 的组合键交给宿主（菜单/快捷键），输入法不碰
+            if !event.modifierFlags.intersection([.command, .control, .option]).isEmpty { return false }
+            return forward(event.characters)
         }
         guard event.type == .flagsChanged else { return super.handle(event, client: sender) }
         // 只在切换键的 flagsChanged 上做“轻点”判定；其余一律交回默认处理，
         // 绝不吞事件——默认路由负责把按键送到 inputText/上屏路径。
+        // Control+Shift 组合键：只认 Control/Shift 的 flagsChanged；
+        // 其它修饰键参与（⌘/⌥/CapsLock）就取消，避免误切。
+        if Prefs.englishSwitchKey == "control+shift" {
+            let comboKeys: Set<UInt16> = [56, 60, 59, 62]
+            if !comboKeys.contains(event.keyCode) {
+                if comboDown { comboUsed = true }
+                return super.handle(event, client: sender)
+            }
+            let flags = event.modifierFlags
+            let ctrl = flags.contains(.control)
+            let shift = flags.contains(.shift)
+            let both = ctrl && shift
+            if both {
+                if !comboDown {
+                    comboDown = true
+                    comboUsed = flags.contains(.command) || flags.contains(.option)
+                }
+                if flags.contains(.command) || flags.contains(.option) { comboUsed = true }
+            } else if comboDown && (!ctrl || !shift) {
+                comboDown = false
+                if !comboUsed && !flags.contains(.command) && !flags.contains(.option) {
+                    toggleEnglishMode()
+                }
+                comboUsed = false
+            }
+            if Log.verbose {
+                Log.write("combo kc=\(event.keyCode) ctrl=\(ctrl) shift=\(shift) down=\(comboDown) used=\(comboUsed)")
+            }
+            return super.handle(event, client: sender)
+        }
+
         let mod: NSEvent.ModifierFlags
         let codes: Set<UInt16>
         switch Prefs.englishSwitchKey {
         case "control": mod = .control; codes = [59, 62]
         case "none": return super.handle(event, client: sender)
-        default: mod = .shift; codes = [56, 60]   // 默认 Shift
+        default: mod = .shift; codes = [56, 60]
         }
+        if Log.verbose { Log.write("flagsChanged kc=\(event.keyCode) inCodes=\(codes.contains(event.keyCode)) hasMod=\(event.modifierFlags.contains(mod))") }
         if codes.contains(event.keyCode) {
             if event.modifierFlags.contains(mod) {
                 switchPressAt = ProcessInfo.processInfo.systemUptime
@@ -110,8 +159,13 @@ final class BestInputController: IMKInputController {
 
     /// 切换中/英直通模式。打开时清空当前组合串，避免半截拼音残留在英文输入里。
     private func toggleEnglishMode() {
-        AppState.englishMode.toggle()
-        if AppState.englishMode {
+        setEnglishMode(!AppState.englishMode, showBadge: true)
+    }
+
+    private func setEnglishMode(_ enabled: Bool, showBadge: Bool) {
+        guard AppState.englishMode != enabled else { return }
+        AppState.englishMode = enabled
+        if enabled {
             RimeBridge.shared().clearComposition()
             candidates = []
             expandedCache = []
@@ -120,7 +174,32 @@ final class BestInputController: IMKInputController {
             candidatePanel.hidePanel()
         }
         refresh()
+        if showBadge {
+            // 随光标弹「中/英」徽标做反馈（0.7s 自动消失，不抢焦点）
+            ModeIndicator.shared.show(english: AppState.englishMode, near: caretRect())
+        }
         Log.write("english mode = \(AppState.englishMode)")
+    }
+
+    /// 识别当前激活的应用；懒加载记录，启用总开关时按应用模式切中英文。
+    private func applyAppMode(for sender: Any!) {
+        guard let client = sender as? IMKTextInput else { return }
+        let bundle = client.bundleIdentifier()
+            ?? NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            ?? ""
+        guard !bundle.isEmpty, !bundle.hasPrefix("com.yg.inputmethod") else { return }
+
+        let appName = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.localizedName
+            ?? bundle
+        if Prefs.recordApp(bundleID: bundle, name: appName) {
+            DistributedNotificationCenter.default().postNotificationName(
+                AppSwitch.appsChanged, object: nil, userInfo: nil, deliverImmediately: true)
+        }
+
+        guard Prefs.autoAppSwitchEnabled else { return }
+        let english = Prefs.appMode(for: bundle) == "en"
+        if Log.verbose { Log.write("app switch bundle=\(bundle) mode=\(english ? "en" : "zh")") }
+        setEnglishMode(english, showBadge: false)
     }
 
     @objc private func toggleEnglishFromMenu(_ sender: Any!) {
@@ -221,6 +300,20 @@ final class BestInputController: IMKInputController {
         case 0xF701: return moveHighlight(+1)   // ↓
         case 0xF702: return moveWithinRow(-1)   // ←
         case 0xF703: return moveWithinRow(+1)   // →
+        case 0xF72C: return send(UInt32(Key.pageUp))    // Page Up
+        case 0xF72D: return send(UInt32(Key.pageDown))  // Page Down
+        case 0x20:
+            // 展开态下方向键只移动前端高亮，rime 内部仍指向第一格；空格若交给 rime 会选错。
+            // 有组合串时由前端按当前高亮选词；无组合串则当普通空格放行。
+            guard RimeBridge.shared().hasComposition(), !candidates.isEmpty else { break }
+            let pick = min(max(0, highlight), candidates.count - 1)
+            pickCandidate(at: pick)
+            flushCommit()
+            expandedCache = []
+            expanded = false
+            highlight = 0
+            refresh()
+            return true
         case 0x5B:
             guard !candidates.isEmpty else { return false }
             return moveHighlight(-1)
@@ -273,35 +366,6 @@ final class BestInputController: IMKInputController {
     /// 避免对带原文的字段反复空写 marked text
     private var markedTextActive = false
 
-    override func didCommand(by aSelector: Selector!, client sender: Any!) -> Bool {
-        if let event = NSApp.currentEvent,
-           !event.modifierFlags.intersection([.command, .control]).isEmpty {
-            return false
-        }
-        guard let aSelector else { return false }
-        if aSelector == #selector(NSResponder.deleteBackward(_:)) {
-            guard RimeBridge.shared().hasComposition() else { return false }
-            return send(UInt32(Key.backspace))
-        }
-        if aSelector == #selector(NSResponder.cancelOperation(_:)) {
-            guard RimeBridge.shared().hasComposition() else { return false }
-            RimeBridge.shared().clearComposition()
-            refresh()
-            return true
-        }
-        if aSelector == #selector(NSResponder.insertNewline(_:)) {
-            guard RimeBridge.shared().hasComposition() else { return false }
-            return send(UInt32(Key.returnKey))
-        }
-        if aSelector == #selector(NSResponder.scrollPageUp(_:)) {
-            return send(UInt32(Key.pageUp))
-        }
-        if aSelector == #selector(NSResponder.scrollPageDown(_:)) {
-            return send(UInt32(Key.pageDown))
-        }
-        return false
-    }
-
     // MARK: - 显示
 
     private func flushCommit() {
@@ -310,6 +374,8 @@ final class BestInputController: IMKInputController {
             // 上屏原文含用户隐私：只有 BESTINPUT_DEBUG=1 才记录，且只记长度
             if Log.verbose { Log.write("commit: n=\((out as NSString).length)") }
             client?.insertText(out, replacementRange: NSRange(location: NSNotFound, length: 0))
+            UserWords.shared.record(out)
+            lastRawCandidates = []
         }
     }
 
@@ -692,22 +758,29 @@ final class BestInputController: IMKInputController {
                                       replacementRange: NSRange(location: NSNotFound, length: 0))
                 markedTextActive = false
             }
+            lastPreedit = ""
             candidates = []
+            candidateRimeIndex = []
+            lastRawCandidates = []
+            lastPanelWords = []
             candidatePanel.hidePanel()
             return
         }
         markedTextActive = true
-        client?.setMarkedText(preedit,
-                              selectionRange: NSRange(location: (preedit as NSString).length, length: 0),
-                              replacementRange: NSRange(location: NSNotFound, length: 0))
+        if lastPreedit != preedit {
+            client?.setMarkedText(preedit,
+                                  selectionRange: NSRange(location: (preedit as NSString).length, length: 0),
+                                  replacementRange: NSRange(location: NSNotFound, length: 0))
+            lastPreedit = preedit
+        }
         // 展开：把引擎里的候选全部取出来，放进一个 4 行的滚动视口；
         // 折叠：只显示当前页。翻页键不属于这里——展开后的滚动由 [ ] 顺带完成。
         if expanded {
             if expandedCache.isEmpty { expandedCache = gatherAllCandidates() }
-            candidates = expandedCache
+            updateCandidates(expandedCache)
         } else {
             expandedCache = []
-            candidates = (snap["candidates"] as? [String]) ?? []
+            updateCandidates((snap["candidates"] as? [String]) ?? [])
         }
         updatePanel(snapshot: snap)
         // 按键级明细含用户输入原文，默认关（隐私）；抓现场时 BESTINPUT_DEBUG=1
@@ -743,11 +816,41 @@ final class BestInputController: IMKInputController {
     /// 选候选。展开态用的是跨页拼接后的全局序号，折叠态只有当前页，
     /// 两者在 librime 里是两个不同的接口，混用会选中没画出来的词。
     private func pickCandidate(at index: Int) {
+        // index 是显示下标；映射回 rime 下标再选，避免重排后选错词
+        let rimeIndex = candidateRimeIndex.indices.contains(index) ? candidateRimeIndex[index] : index
         if expanded {
-            _ = RimeBridge.shared().selectCandidate(UInt(max(0, index)))
+            _ = RimeBridge.shared().selectCandidate(UInt(max(0, rimeIndex)))
         } else {
-            _ = RimeBridge.shared().selectCandidate(onCurrentPage: UInt(max(0, index)))
+            _ = RimeBridge.shared().selectCandidate(onCurrentPage: UInt(max(0, rimeIndex)))
         }
+    }
+
+    /// 按用户词频稳定重排候选：出现过的词按次数降序靠前，其余保持 rime 原序。
+    /// 同时写 candidateRimeIndex（显示下标 → rime 下标），选择路径靠它映射回去。
+    /// 候选没变就复用上一次的重排结果，避免逐键重复排序
+    private func updateCandidates(_ raw: [String]) {
+        guard raw != lastRawCandidates else { return }
+        lastRawCandidates = raw
+        candidates = applyBoost(raw)
+    }
+
+    private func applyBoost(_ base: [String]) -> [String] {
+        candidateRimeIndex = Array(base.indices)
+        guard !base.isEmpty else { return base }
+        let counts = UserWords.shared.snapshotCounts()
+        guard !counts.isEmpty else { return base }
+        // 没有候选命中用户词就不排序，避免每键白排一次
+        var matched = false
+        for word in base where counts[word] != nil { matched = true; break }
+        guard matched else { return base }
+        let ordered = base.enumerated().sorted { a, b in
+            let ca = counts[a.element] ?? 0
+            let cb = counts[b.element] ?? 0
+            if ca != cb { return ca > cb }
+            return a.offset < b.offset
+        }
+        candidateRimeIndex = ordered.map { $0.offset }
+        return ordered.map { $0.element }
     }
 
     private func moveWithinRow(_ delta: Int) -> Bool {
@@ -804,28 +907,43 @@ final class BestInputController: IMKInputController {
             hint = ""
         }
         highlight = min(highlight, max(0, items.count - 1))
-        candidatePanel.onPick = { [weak self] idx in
-            guard let self else { return }
-            self.pickCandidate(at: idx)
-            self.flushCommit()
-            self.refresh()
-        }
         // 拿不到插入点（零矩形）时不要画到主屏左下角
         let caret = caretRect()
         guard caret != .zero else {
             candidatePanel.hidePanel()
+            lastPanelWords = []
             return
         }
+        let words = items.map { $0.word }
+        if candidatePanel.isVisible,
+           words == lastPanelWords,
+           expanded == lastPanelExpanded,
+           highlight == lastPanelHighlight,
+           hint == lastPanelHint,
+           hasMore == lastPanelHasMore,
+           caret == lastPanelCaret {
+            return
+        }
+        lastPanelWords = words
+        lastPanelExpanded = expanded
+        lastPanelHighlight = highlight
+        lastPanelHint = hint
+        lastPanelHasMore = hasMore
+        lastPanelCaret = caret
         candidatePanel.show(items: items, hint: hint, near: caret,
                             expanded: expanded, hasMore: hasMore)
         candidatePanel.setHighlight(highlight)
     }
 
     private func caretRect() -> NSRect {
+        // 同一 preedit 内复用：光标随文本变化，preedit 变了自然失效
+        if caretCacheKey == lastPreedit, caretCache != .zero { return caretCache }
         var rect = NSRect.zero
         if let client {
             client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
         }
+        caretCacheKey = lastPreedit
+        caretCache = rect
         // 取不到插入点就返回零矩形：调用方据此不弹窗，而不是自己找个位置
         return rect
     }
@@ -900,11 +1018,30 @@ final class BestInputController: IMKInputController {
     override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
         AppState.activeController = self
+        lastPreedit = ""
+        comboDown = false
+        comboUsed = false
+        lastRawCandidates = []
+        caretCacheKey = ""
+        lastPanelWords = []
+        applyAppMode(for: sender)
+        candidatePanel.onPick = { [weak self] idx in
+            guard let self else { return }
+            self.pickCandidate(at: idx)
+            self.flushCommit()
+            self.refresh()
+        }
+        // 首次激活就把候选框/徽标窗口和引擎上下文预热，别把开销留到第一个字符
+        candidatePanel.prewarm()
+        ModeIndicator.shared.prewarm()
+        _ = RimeBridge.shared().snapshot()
         RimeBridge.shared().clearComposition()
         refresh()
     }
 
     override func deactivateServer(_ sender: Any!) {
+        comboDown = false
+        comboUsed = false
         dismissSuggestion()
         RimeBridge.shared().clearComposition()
         refresh()

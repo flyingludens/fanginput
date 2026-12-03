@@ -1,7 +1,7 @@
 /**
  * 设置页 UI：用官方 @material/web 组件搭，不自己画控件。
  * 与 Swift 的通信：window.webkit.messageHandlers.dsh.postMessage({cmd, ...})
- * 页面骨架 / 紧凑下拉帮助函数在下方内联（fang-input 自有，不再依赖库的 DOM 层）。
+ * 页面骨架 / 紧凑下拉帮助函数在下方内联（fanginput 自有，不再依赖库的 DOM 层）。
  */
 // ---- 页面骨架 / 下拉帮助函数（本应用自有；原先在库的 DOM 层，现内联在此）----
 const el = (tag, className, text) => {
@@ -43,6 +43,13 @@ function createDetailPane({ title, onClose, children }) {
   root.appendChild(body)
   return root
 }
+function createStandaloneShell({ title, children }) {
+  const root = el('div', 'fd-standalone')
+  root.appendChild(el('h1', 'fd-window-title', title))
+  for (const child of Array.isArray(children) ? children : [children]) { if (child) root.appendChild(child) }
+  return root
+}
+
 function createStandaloneShell({ title, children }) {
   const root = el('div', 'fd-standalone')
   root.appendChild(el('h1', 'fd-window-title', title))
@@ -149,8 +156,26 @@ function createSelect({ options, value, onChange }) {
     document.body.appendChild(menuEl)
     const r = sel.getBoundingClientRect()
     menuEl.style.left = r.left + 'px'
-    menuEl.style.top = (r.bottom + 4) + 'px'
     menuEl.style.width = r.width + 'px'
+    // 菜单挂在 body 上，不会被卡片裁；但窗口底边会裁。
+    // 下方放不下就向上弹：先按选项数估需要的高度，再决定方向，
+    // 两种方向都把高度夹在可用空间内（菜单自己滚动）。
+    const GAP = 4
+    const ITEM_H = 32          // 与 --fd-menu-item-height 同源
+    const PAD = 8
+    const needed = options.length * ITEM_H + PAD
+    const below = window.innerHeight - r.bottom - GAP
+    const above = r.top - GAP
+    const up = below < Math.min(needed, 280) && above > below
+    menuEl.style.maxHeight = Math.max(96, Math.min(280, up ? above : below)) + 'px'
+    if (up) {
+      menuEl.style.top = 'auto'
+      menuEl.style.bottom = (window.innerHeight - r.top + GAP) + 'px'
+      menuEl.setAttribute('data-up', '')
+    } else {
+      menuEl.style.bottom = 'auto'
+      menuEl.style.top = (r.bottom + GAP) + 'px'
+    }
     requestAnimationFrame(() => menuEl.setAttribute('data-open', ''))
     setTimeout(() => document.addEventListener('click', close, { once: true }), 0)
   }
@@ -163,6 +188,7 @@ const send = (payload) => {
 const SECTIONS = [
   { id: 'input', title: '输入', icon: '<path d="M4 5h16v10H4z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 8h2M11 8h2M15 8h2M7 11h10" stroke="currentColor" stroke-width="1.5"/>' },
   { id: 'hotkey', title: '快捷键', icon: '<rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 10h1M9 10h1M12 10h1M15 10h1M6 13h6" stroke="currentColor" stroke-width="1.5"/>' },
+  { id: 'appswitch', title: '自适应中英文', icon: '<path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 10h8M8 14h5" stroke="currentColor" stroke-width="1.5"/>' },
   { id: 'context', title: '上下文', icon: '<path d="M6 4v16M18 4v16M9 9h6M9 12h6M9 15h4" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
   { id: 'appearance', title: '外观', icon: '<path d="M12 3a9 9 0 100 18c1.7 0 2.5-1 2.5-2 0-1.6-1.5-1.7-1.5-3 0-1.1.9-2 2-2h1.5A3.5 3.5 0 0021 10.5C21 6.4 17 3 12 3z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16.5" cy="10.5" r="1.2" fill="currentColor"/>' },
   { id: 'model', title: '模型', icon: '<rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" stroke="currentColor" stroke-width="1.5"/>' },
@@ -190,17 +216,28 @@ function applyTheme(hex) {
 let state = {
   section: 'input',
   themeColor: '#000000',
-  englishSwitchKey: 'shift',
+  englishSwitchKey: 'control+shift',
   contextLength: 400,
   prefs: { asciiPunct: false, polishEnabled: true, fuzzyPinyin: false, animations: true },
   profiles: [],
   selectedProfileID: null,
   disabledProfileIDs: [],
   dicts: [],
+  userWordCount: 0,
+  userWordsEnabled: true,
+  autoAppSwitchEnabled: false,
+  knownApps: [],
 }
 
 function render() {
   const app = document.getElementById('app')
+
+  // 重渲染会清空整棵 DOM，滚动位置随之归零——开关一个模型就跳回顶部。
+  // 先记下滚动位置，重建后再放回去。
+  // 设置页滚动在 .fd-detail-body（详情栏正文），编辑窗滚动在 .fd-standalone。
+  const savedScroll = [...document.querySelectorAll('.fd-detail-body, .fd-standalone')]
+    .map(n => ({ cls: n.className, top: n.scrollTop }))
+
   app.innerHTML = ''
   app.style.display = 'flex'
 
@@ -212,6 +249,7 @@ function render() {
       children: [parts.form, parts.actions],
     })
     app.appendChild(shell)
+    restoreScroll(savedScroll)
     return
   }
 
@@ -224,6 +262,7 @@ function render() {
   let content
   if (state.section === 'input') content = inputPane()
   if (state.section === 'hotkey') content = hotkeyPane()
+  if (state.section === 'appswitch') content = appSwitchPane()
   if (state.section === 'context') content = contextPane()
   if (state.section === 'appearance') content = appearancePane()
   if (state.section === 'model') content = modelPane()
@@ -235,6 +274,17 @@ function render() {
     children: content,
   })
   app.appendChild(createPageShell({ sidebar: side, detail: detailPane }))
+  restoreScroll(savedScroll)
+}
+
+/** 按类名把滚动位置放回重建后的容器；找不到同名容器就跳过。 */
+function restoreScroll(saved) {
+  for (const { cls, top } of saved) {
+    if (!top) continue
+    const n = [...document.querySelectorAll('.fd-detail-body, .fd-standalone')]
+      .find(x => x.className === cls)
+    if (n) n.scrollTop = top
+  }
 }
 
 // 业务面板里的布局部件委托给库组件。
@@ -276,6 +326,7 @@ function hotkeyPane() {
     options: [
       { value: 'shift', label: 'Shift' },
       { value: 'control', label: 'Control' },
+      { value: 'control+shift', label: 'Control + Shift' },
       { value: 'none', label: '关闭' },
     ],
     value: state.englishSwitchKey,
@@ -371,40 +422,106 @@ function appearancePane() {
 function modelPane() {
   const frag = document.createDocumentFragment()
 
-  // 当前模型：自绘紧凑下拉（30 高井状 + 下箭头）
+  // 当前模型：列出所有可用模型，不是提供商。
+  // 这里以前列的是配置名（提供商），而下面按提供商分区的列表列的是模型——
+  // 两个列表说的不是一回事，所以拉取 13 个模型后上面仍只有一个「agnes」。
+  // 选项值用「配置 id + 模型名」，选中后同时确定配置与模型。
   const selRow = row([label('当前模型'), grow()])
-  const enabled = state.profiles.filter(p => !state.disabledProfileIDs.includes(p.id))
+  const modelOptions = []
+  state.profiles
+    .filter(p => !state.disabledProfileIDs.includes(p.id))
+    .forEach(p => {
+      const models = (Array.isArray(p.models) && p.models.length) ? p.models : [p.model]
+      const stateOf = (m) => {
+        const r = (Array.isArray(p.modelRows) ? p.modelRows : []).find(x => x.model === m)
+        return r ? r.enabled !== false : true
+      }
+      models.filter(stateOf).forEach(m => {
+        modelOptions.push({ value: p.id + '\u001F' + m, label: m })
+      })
+    })
+  const curKey = (() => {
+    const cur = state.profiles.find(p => p.id === state.selectedProfileID)
+    return cur ? cur.id + '\u001F' + cur.model : ''
+  })()
   selRow.appendChild(createSelect({
-    options: enabled.map(p => ({ value: p.id, label: p.name || p.model })),
-    value: state.selectedProfileID,
+    options: modelOptions,
+    value: curKey,
     onChange: (v) => {
-      state.selectedProfileID = v
-      send({ cmd: 'selectModel', id: v })
+      const [id, model] = v.split('\u001F')
+      send({ cmd: 'selectModelValue', id, model })
       render()
     },
   }))
   frag.appendChild(card([selRow]))
 
-  // 已配置模型列表
-  const rows = []
+  // 新增入口
   const addRow = row([label('配置新模型'), grow()])
   addRow.classList.add('fd-clickable')
   addRow.onclick = () => send({ cmd: 'newModel' })
-  rows.push(addRow)
+  frag.appendChild(card([addRow]))
 
+  // 已配置模型：按提供商分区
+  const groups = new Map()
   state.profiles.forEach(p => {
-    const enabled = !state.disabledProfileIDs.includes(p.id)
-    const sw = document.createElement('md-switch')
-    sw.selected = enabled
-    sw.addEventListener('change', () => send({ cmd: 'toggleModel', id: p.id, value: sw.selected }))
-    const name = label(p.name || p.model)
-    if (!enabled) name.style.opacity = '0.6'
-    const r = row([name, grow(), sw])
-    r.classList.add('fd-clickable')
-    r.addEventListener('dblclick', () => send({ cmd: 'editModel', id: p.id }))
-    rows.push(r)
+    const key = p.name || ''
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(p)
   })
-  frag.appendChild(card(rows))
+  const groupLabel = (key) => key || '未分组'
+
+  ;[...groups.entries()]
+    .sort((a, b) => {
+      if (a[0] === '' && b[0] !== '') return 1
+      if (b[0] === '' && a[0] !== '') return -1
+      return groupLabel(a[0]).localeCompare(groupLabel(b[0]), 'zh')
+    })
+    .forEach(([groupName, items]) => {
+      const head = el('div')
+      head.style.display = 'flex'
+      head.style.alignItems = 'center'
+      head.style.justifyContent = 'space-between'
+      head.style.padding = 'var(--fd-space-12) var(--fd-space-16) var(--fd-space-8)'
+
+      const title = el('span', null, groupLabel(groupName))
+      title.style.fontSize = 'var(--md-sys-typescale-label-large-size)'
+      title.style.lineHeight = 'var(--md-sys-typescale-label-large-line-height)'
+      title.style.color = 'var(--md-sys-color-on-surface-variant)'
+      head.appendChild(title)
+
+      // 复用模型编辑页：编辑该提供商下的第一个配置
+      const edit = document.createElement('md-icon-button')
+      edit.setAttribute('aria-label', '编辑' + groupLabel(groupName))
+      edit.innerHTML = '<md-icon><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></md-icon>'
+      edit.onclick = (ev) => {
+        ev.stopPropagation()
+        if (items[0]) send({ cmd: 'editModel', id: items[0].id })
+      }
+      head.appendChild(edit)
+      frag.appendChild(head)
+
+      // 每个配置展开它保存的全部模型：拉取过 13 个就列 13 行，一行一个开关。
+      // 这一列只管「哪些模型可用」——选择当前模型是上面「当前模型」下拉的事，
+      // 列表不参与选择，所以行不可点、没有当前标记。
+      const rows = []
+      items.forEach(p => {
+        const models = (Array.isArray(p.models) && p.models.length) ? p.models : [p.model]
+        const stateOf = (m) => {
+          const r = (Array.isArray(p.modelRows) ? p.modelRows : []).find(x => x.model === m)
+          return r ? r.enabled !== false : true
+        }
+        models.forEach(m => {
+          const on = stateOf(m)
+          const name = label(m)
+          if (!on) name.style.opacity = '0.6'
+          const sw = document.createElement('md-switch')
+          sw.selected = on
+          sw.addEventListener('change', () => send({ cmd: 'toggleModelValue', id: p.id, model: m, value: sw.selected }))
+          rows.push(row([name, grow(), sw]))
+        })
+      })
+      frag.appendChild(card(rows))
+    })
   return frag
 }
 
@@ -427,21 +544,7 @@ function editorPane() {
    */
 
   // 提供商：自绘下拉（官方只有 56 高的 outlined/filled 两种）
-  const provider = createSelect({
-    options: [
-      { value: 'openai', label: 'OpenAI 兼容' },
-      { value: 'custom', label: '自定义' },
-    ],
-    value: st.provider,
-    onChange: (v) => {
-      st.provider = v
-      if (v === 'openai') {
-        if (!ep.field.value) ep.field.value = 'https://api.openai.com/v1/chat/completions'
-        if (!m.field.value) m.field.value = 'gpt-4o-mini'
-        if (!n.field.value) n.field.value = m.field.value
-      }
-    },
-  })
+
 
   // 字段：无内置 label（标签由左侧列提供）；错误提示写在框内，不占布局
   const mkField = (value, opts = {}) => {
@@ -460,10 +563,25 @@ function editorPane() {
   const n = mkField(st.name)
   const ep = mkField(st.endpoint)
   const k = mkField(st.key, { type: 'password' })
-  const m = mkField(st.model)
 
-  const fields = { name: n, endpoint: ep, key: k, model: m }
-  Object.entries(fields).forEach(([key, slot]) => {
+  // 模型：下拉；拉取后由 __setModelOptions 替换列表
+  const initialModels = (Array.isArray(st.modelOptions) && st.modelOptions.length)
+    ? st.modelOptions.slice()
+    : [st.model].filter(Boolean)
+  const mErr = document.createElement('span')
+  mErr.className = 'fd-field-error-inline'
+  const mSelect = createSelect({
+    options: initialModels.map(v => ({ value: v, label: v })),
+    value: st.model || initialModels[0] || '',
+    onChange: (v) => {
+      st.model = v
+      setFieldError(mSlot, '')
+    },
+  })
+  const mSlot = { box: mSelect, field: mSelect, err: mErr }
+
+  const fields = { name: n, endpoint: ep, key: k, model: mSlot }
+  Object.entries({ name: n, endpoint: ep, key: k }).forEach(([key, slot]) => {
     slot.field.addEventListener('input', () => {
       st[key] = slot.field.value
       setFieldError(slot, '')
@@ -474,11 +592,18 @@ function editorPane() {
   // 每行标签在左（定宽成列）、控件在右撑满，行间发丝分隔，与 inputPane / modelPane 同源。
   const fieldRow = (text, slot) => row([label(text), slot.box])
   const form = card([
-    row([label('提供商'), provider]),
+    row([label('协议'), createSelect({
+      options: [
+        { value: 'openai', label: 'OpenAI 兼容' },
+        { value: 'custom', label: '自定义' },
+      ],
+      value: st.apiType || 'openai',
+      onChange: (v) => { st.apiType = v },
+    })]),
     fieldRow('名称', n),
     fieldRow('端点', ep),
     fieldRow('密钥', k),
-    fieldRow('模型', m),
+    fieldRow('模型', mSlot),
   ])
   form.classList.add('fd-editor-card')
   // 动作行：官方按钮
@@ -487,11 +612,17 @@ function editorPane() {
 
   const bFetch = document.createElement('md-text-button')
   bFetch.textContent = '拉取模型'
-  bFetch.onclick = () => send({ cmd: 'fetchModels', endpoint: ep.field.value, key: k.field.value })
+  bFetch.onclick = () => {
+    window.__setEditorStatus('拉取中…', true)
+    send({ cmd: 'fetchModels', endpoint: ep.field.value, key: k.field.value })
+  }
 
   const bTest = document.createElement('md-text-button')
   bTest.textContent = '测试连接'
-  bTest.onclick = () => send({ cmd: 'testConnection', endpoint: ep.field.value, key: k.field.value, model: m.field.value })
+  bTest.onclick = () => {
+    window.__setEditorStatus('测试中…', true)
+    send({ cmd: 'testConnection', endpoint: ep.field.value, key: k.field.value, model: st.model })
+  }
 
   const bCancel = document.createElement('md-text-button')
   bCancel.textContent = '取消'
@@ -505,7 +636,9 @@ function editorPane() {
       id: st.id,
       name: n.field.value,
       endpoint: ep.field.value,
-      model: m.field.value,
+      model: st.model,
+      models: (Array.isArray(st.modelOptions) ? st.modelOptions : [st.model]),
+      apiType: st.apiType,
     },
     key: k.field.value,
   })
@@ -522,10 +655,20 @@ function editorPane() {
   }
   actions.append(bCancel, bSave)
   actions.slot = 'actions'
+  actions.style.marginTop = '0'
+
+  // 状态气泡是全局单例（ensureStatusBubble），不在 editorPane 里创建：
+  // 每次 render 都重建节点的话，Swift 在按钮回调里推来的「测试中…」
+  // 会写进即将被丢弃的旧节点，气泡看起来永远不出现。
+
+  const footer = el('div')
+  footer.style.display = 'flex'
+  footer.style.flexDirection = 'column'
+  footer.appendChild(actions)
 
   // 暴露给校验用
   window.__editorFields = fields
-  return { form, actions }
+  return { form, actions: footer }
 }
 
 /** 表单校验：错误直接写到对应字段（error + errorText），不插额外的行。 */
@@ -537,14 +680,91 @@ function validateEditor() {
     if (cond) setFieldError(slot, '')
     else { setFieldError(slot, msg); ok = false }
   }
-  check(f.name, f.name.field.value.trim().length > 0, '请填写名称')
   check(f.endpoint, /^https:\/\/.+/.test(f.endpoint.field.value.trim()), '端点需以 https:// 开头')
-  check(f.model, f.model.field.value.trim().length > 0, '请填写模型')
+  check(f.model, String(state.editor.model || '').trim().length > 0, '请选择模型')
   return ok
+}
+
+function appSwitchPane() {
+  const frag = document.createDocumentFragment()
+  const rows = []
+
+  // 开关行：说明作为标题下的第二行小字，不单独占一行
+  const swText = el('div')
+  swText.style.display = 'flex'
+  swText.style.flexDirection = 'column'
+  swText.style.gap = 'var(--fd-space-4)'
+  swText.appendChild(label('按应用自动切换中英文'))
+  const note = el('div', null, '未设置的应用默认英文')
+  note.style.fontSize = 'var(--md-sys-typescale-body-small-size)'
+  note.style.lineHeight = 'var(--md-sys-typescale-body-small-line-height)'
+  note.style.color = 'var(--md-sys-color-on-surface-variant)'
+  note.style.whiteSpace = 'normal'
+  swText.appendChild(note)
+
+  const swRow = row([swText, grow()])
+  const sw = document.createElement('md-switch')
+  sw.selected = !!state.autoAppSwitchEnabled
+  sw.addEventListener('change', () => {
+    state.autoAppSwitchEnabled = sw.selected
+    send({ cmd: 'setAutoAppSwitch', value: sw.selected })
+  })
+  swRow.appendChild(sw)
+  rows.push(swRow)
+
+  const apps = state.knownApps || []
+  if (apps.length === 0) {
+    rows.push(row([label('还没有识别到应用；在某个应用里用一次输入法后会出现'), grow()]))
+  } else {
+    apps.forEach(a => {
+      const sel = createSelect({
+        options: [
+          { value: 'en', label: '英文' },
+          { value: 'zh', label: '中文' },
+        ],
+        value: a.mode || 'en',
+        onChange: (v) => {
+          a.mode = v
+          send({ cmd: 'setAppMode', bundle: a.bundle, value: v })
+        },
+      })
+      // 所有行的下拉同宽、右对齐；标签占剩余宽度，过长省略
+      sel.style.flex = '0 0 var(--fd-select-min-width)'
+      const name = label(a.name || a.bundle)
+      name.style.flex = '1 1 auto'
+      name.style.minWidth = '0'
+      name.style.overflow = 'hidden'
+      name.style.textOverflow = 'ellipsis'
+      rows.push(row([name, sel]))
+    })
+  }
+
+  frag.appendChild(card(rows))
+  return frag
 }
 
 function dictPane() {
   const frag = document.createDocumentFragment()
+
+  // 用户词库：只做管理——词条是文件里的数据，不在界面上逐条列
+  const userRows = []
+  userRows.push(row([label('用户词库'), grow(), el('span', null, `已记录 ${state.userWordCount || 0} 个词`)]))
+  const recordRow = row([label('记录常用词'), grow()])
+  const recordSw = document.createElement('md-switch')
+  recordSw.selected = state.userWordsEnabled !== false
+  recordSw.addEventListener('change', () => send({ cmd: 'setUserWordsEnabled', value: recordSw.selected }))
+  recordRow.appendChild(recordSw)
+  userRows.push(recordRow)
+  const revealRow = row([label('在访达中显示用户词库文件'), grow()])
+  revealRow.classList.add('fd-clickable')
+  revealRow.onclick = () => send({ cmd: 'revealUserWords' })
+  userRows.push(revealRow)
+  const resetRow = row([label('重置用户词库'), grow()])
+  resetRow.classList.add('fd-clickable')
+  resetRow.onclick = () => send({ cmd: 'resetUserWords' })
+  userRows.push(resetRow)
+  frag.appendChild(card(userRows))
+
   const rows = []
   const addRow = row([label('＋ 添加词库'), grow()])
   addRow.classList.add('fd-clickable')
@@ -596,10 +816,68 @@ function setFieldError(slot, msg) {
   slot.err.classList.toggle('fd-show', !!msg)
 }
 
-/** 拉取模型后填入「模型」字段 */
+/** 编辑页动作行状态文字 */
+/**
+ * 编辑页的临时提示气泡。
+ *
+ * 气泡是「临时反馈」，不是常驻状态：给出一条消息后自动消失。
+ *   - 进行中（拉取中… / 测试中…）：一直显示，直到有结果覆盖它；
+ *   - 结果（连接成功 / 拉取失败…）：3 秒后自动隐藏。
+ * 判定按消息文本是否以「中」结尾——进行中的文案都是「…中…」，
+ * 这样不用给桥接层再加一个参数。
+ */
+let statusTimer = null
+
+/**
+ * 编辑页气泡是页面级单例：只创建一次、挂在 body 上，之后永不重建。
+ *
+ * 为什么不能每次 render 重建：Swift 的按钮回调在页面重渲染前后都会推消息，
+ * 重建后旧节点被丢弃，写进去的字就看不见了。
+ */
+function ensureStatusBubble() {
+  let n = document.querySelector('.fd-editor-status')
+  if (!n) {
+    n = el('span', 'fd-message fd-editor-status')
+    n.dataset.visible = '0'
+    document.body.appendChild(n)
+  }
+  return n
+}
+
+window.__setEditorStatus = (msg, ok) => {
+  const bubble = ensureStatusBubble()
+  if (statusTimer) { clearTimeout(statusTimer); statusTimer = null }
+  bubble.textContent = msg || ''
+  // 只切语义色（库里 .fd-message[data-tone] 定义），几何完全不变
+  bubble.dataset.tone = ok ? 'positive' : 'negative'
+  bubble.dataset.visible = msg ? '1' : '0'
+  const pending = /中[.…]?$/.test(msg || '')
+  if (msg && !pending) {
+    statusTimer = setTimeout(() => {
+      bubble.dataset.visible = '0'
+      bubble.textContent = ''
+      statusTimer = null
+    }, 3000)
+  }
+}
+
+/** 拉取模型后填入完整列表；当前模型不在列表里就选第一个 */
+window.__setModelOptions = (list) => {
+  if (!state.editor) return
+  const arr = Array.isArray(list) ? list.filter(Boolean) : []
+  if (arr.length === 0) return
+  state.editor.modelOptions = arr
+  if (!arr.includes(state.editor.model)) state.editor.model = arr[0]
+  render()
+}
+
+/** 兼容旧回调：单个模型值 */
 window.__setModelValue = (v) => {
-  const f = window.__editorFields
-  if (f && f.model) { f.model.field.value = v; if (state.editor) state.editor.model = v }
+  if (!state.editor) return
+  state.editor.model = v
+  if (!Array.isArray(state.editor.modelOptions)) state.editor.modelOptions = []
+  if (!state.editor.modelOptions.includes(v)) state.editor.modelOptions.unshift(v)
+  render()
 }
 
 /** 关于：图标 + 作者 / 协议 / 仓库 / 版本（标准设置行，与全局一致）。 */
@@ -621,14 +899,48 @@ function aboutPane() {
   rows.push(row([label('作者'), grow(), el('span', 'fd-about-value', 'flyingludens')]))
   rows.push(row([label('开源协议'), grow(), el('span', 'fd-about-value', 'MIT')]))
   const repoRow = row([label('代码仓库'), grow()])
-  const link = el('button', 'fd-about-link', '@flyingludens/fang-input ↗')
-  link.onclick = () => send({ cmd: 'openURL', url: 'https://github.com/flyingludens/fang-input' })
+  const link = el('button', 'fd-about-link', '@flyingludens/fanginput')
+  link.onclick = () => send({ cmd: 'openURL', url: 'https://github.com/flyingludens/fanginput' })
   repoRow.appendChild(link)
   rows.push(repoRow)
   rows.push(row([label('版本号'), grow(), el('span', 'fd-about-value', String(state.appVersion || '0.1'))]))
   frag.appendChild(card(rows))
 
+  // 更新检查：按钮触发一次网络查询，结果就地显示在这一行，不弹窗、不加高卡片。
+  const updateRow = row([label('检查更新'), grow()])
+  const updateBtn = document.createElement('md-text-button')
+  updateBtn.textContent = state.update && state.update.checking ? '检查中…' : '检查'
+  updateBtn.disabled = !!(state.update && state.update.checking)
+  updateBtn.onclick = () => {
+    state.update = { checking: true }
+    send({ cmd: 'checkUpdate' })
+    render()
+  }
+  updateRow.appendChild(updateBtn)
+  frag.appendChild(card([updateRow]))
+
+  // 结果行只在有结果时出现，避免空占位。
+  const u = state.update
+  if (u && !u.checking && (u.newer !== undefined || u.error)) {
+    const msg = u.error ? u.error
+      : (u.newer ? `有新版本 ${u.remote}` : `已是最新（${u.local}）`)
+    // 结果行不带左标签：它是上一条「检查更新」的结果，不是新的设置项。
+    const resultRow = row([grow(), el('span', 'fd-about-value', msg)])
+    if (u.newer && u.url) {
+      const open = el('button', 'fd-about-link', '打开发布页')
+      open.onclick = () => send({ cmd: 'openURL', url: u.url })
+      resultRow.appendChild(open)
+    }
+    frag.appendChild(card([resultRow]))
+  }
+
   return frag
+}
+
+/** Swift 侧版本检查的回调：写入状态后重渲染关于页。 */
+window.__setUpdateState = (payload) => {
+  state.update = Object.assign({ checking: false }, payload || {})
+  if (state.section === 'about') render()
 }
 
 // 首帧先应用默认主题色（Swift 推初始状态后 __setState 会再应用用户选择）。

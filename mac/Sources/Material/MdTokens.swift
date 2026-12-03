@@ -8,22 +8,22 @@ enum Md {
 
     // MARK: - 色彩角色（--md-sys-color-*，快照 resolved-tokens.json）
     enum Color {
-        static let primary = hex(0xc6c6c6)   // = 主题色（primary 极暗时取浅色调保证可见）
-        static let onPrimary = hex(0x1a1a1a)
-        static let primaryContainer = hex(0x000000)   // = 主题色（primary 极暗时取浅色调保证可见）
+        static let primary = hex(0xc3272b)   // = 主题色（primary 极暗时取浅色调保证可见）
+        static let onPrimary = hex(0xf2f2f3)
+        static let primaryContainer = hex(0xc3272b)   // = 主题色（primary 极暗时取浅色调保证可见）
         static let onPrimaryContainer = hex(0xf2f2f3)
-        static let primaryFixed = hex(0xe2e2e2)
-        static let primaryFixedDim = hex(0xc6c6c6)
-        static let onPrimaryFixed = hex(0x1b1b1b)
-        static let onPrimaryFixedVariant = hex(0x474747)
-        static let secondary = hex(0xc6c6c6)
-        static let onSecondary = hex(0x303030)
-        static let secondaryContainer = hex(0x474747)
-        static let onSecondaryContainer = hex(0xb5b5b5)
-        static let tertiary = hex(0xc6c6c6)
-        static let onTertiary = hex(0x303030)
-        static let tertiaryContainer = hex(0x000000)
-        static let onTertiaryContainer = hex(0x757575)
+        static let primaryFixed = hex(0xffdad7)
+        static let primaryFixedDim = hex(0xffb3ad)
+        static let onPrimaryFixed = hex(0x410004)
+        static let onPrimaryFixedVariant = hex(0x930012)
+        static let secondary = hex(0xb8b8bd)
+        static let onSecondary = hex(0x000000)
+        static let secondaryContainer = hex(0x2c2c2e)
+        static let onSecondaryContainer = hex(0xf2f2f3)
+        static let tertiary = hex(0x82d0f8)
+        static let onTertiary = hex(0x003548)
+        static let tertiaryContainer = hex(0x006e92)
+        static let onTertiaryContainer = hex(0xc6eaff)
         static let error = hex(0xec1313)
         static let onError = hex(0xffffff)
         static let errorContainer = hex(0x93000a)
@@ -32,7 +32,7 @@ enum Md {
         static let onBackground = hex(0xf2f2f3)
         static let surface = hex(0x000000)
         static let onSurface = hex(0xf2f2f3)
-        static let surfaceVariant = hex(0x4c4546)
+        static let surfaceVariant = hex(0x5b403e)
         static let onSurfaceVariant = hex(0xb8b8bd)
         static let surfaceDim = hex(0x000000)
         static let surfaceBright = hex(0x2c2c2e)
@@ -43,9 +43,9 @@ enum Md {
         static let surfaceContainerHighest = hex(0x2c2c2e)
         static let outline = hex(0x8a8a8a)
         static let outlineVariant = hex(0x4a4a4a)
-        static let inverseSurface = hex(0xe2e2e2)
+        static let inverseSurface = hex(0xf9dcd9)
         static let inverseOnSurface = hex(0x1c1c1e)
-        static let inversePrimary = hex(0x5e5e5e)
+        static let inversePrimary = hex(0xb81e24)
         static let shadow = hex(0x000000)
         static let scrim = hex(0x000000)
         private static func hex(_ v: UInt32) -> NSColor {
@@ -89,7 +89,7 @@ enum Md {
         static let labelSmall = TypeStyle(px: 11, linePx: 16, weight: .medium)
     }
 
-    // MARK: - 间距（布局真源 layout-tokens.json 的 space-* 刻度）
+    // MARK: - 间距（布局真源 layout.json 的 space-* 刻度）
     enum Spacing {
         static let space2: CGFloat = 2
         static let space4: CGFloat = 4

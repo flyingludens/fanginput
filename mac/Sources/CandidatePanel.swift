@@ -29,6 +29,13 @@ final class CandidatePanel: NSPanel {
     /// 每行候选的正文，重建高亮时要用
     private var rowTexts: [String] = []
     private var items: [(index: Int, word: String)] = []
+    private var didPrewarm = false
+    private var prewarming = false
+    private var fitDirty = true
+    private var cachedFitSize = NSSize.zero
+    private var lastHasMore = false
+    private static let candidateFont = NSFont.systemFont(ofSize: AppKitTheme.candidateTextSize, weight: .regular)
+    private static let smallFontRaw = AppKitTheme.fontRaw(Md.Typescale.bodySmall)
     var onPick: ((Int) -> Void)?
 
     init() {
@@ -105,24 +112,39 @@ final class CandidatePanel: NSPanel {
 
     func show(items: [(index: Int, word: String)], hint: String, near caret: NSRect,
               expanded: Bool, hasMore: Bool) {
+        let previousFrame = frame
+        let previousExpanded = expanded
+        let sameWords = rowTexts == items.map { $0.word }
+        let sameExpanded = self.expanded == expanded
+        let sameHint = currentHint == hint
         self.items = items
         self.expanded = expanded
         self.currentHint = hint
 
+        // 已完全可见且候选词没变：不重建按钮/约束，只按新光标重排
+        if isVisible, !isHiding, alphaValue > 0.99,
+           sameWords, sameExpanded, sameHint, hasMore == lastHasMore, !rowTexts.isEmpty {
+            layout(near: caret)
+            backdrop.layoutSubtreeIfNeeded()
+            return
+        }
+
+        fitDirty = true
+        lastHasMore = hasMore
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         rows.removeAll()
         rowTexts.removeAll()
 
         // 收起画一行；展开画全部候选，超出视口靠滚动
         let limit = expanded ? items.count : min(columns, items.count)
-        let font = NSFont.systemFont(ofSize: AppKitTheme.candidateTextSize, weight: .regular)
+        let font = Self.candidateFont
 
         // 宽度规则按状态分：
         // - 收起态（一行）：每格只占自己那个词的宽（词宽 + 序号宽 + 内边距），短项就窄，
         //   不被同屏最长的词撑宽。
         // - 展开态（多行网格）：列要能上下对齐，全表统一取最宽词的格宽，短词补到同宽，
         //   否则每个短词各占各的宽，第二列起就参差不齐、扫读时竖线是断的。
-        let smallFont = AppKitTheme.fontRaw(Md.Typescale.bodySmall)
+        let smallFont = Self.smallFontRaw
         let numberWidth = ("\(columns) " as NSString).size(withAttributes: [.font: smallFont]).width
         func ownWidth(for word: String) -> CGFloat {
             let wordWidth = (word as NSString).size(withAttributes: [.font: font]).width
@@ -182,23 +204,50 @@ final class CandidatePanel: NSPanel {
         // 省略号放在最后一行的末尾（最右），表示还有更多
         if hasMore, !expanded, let lastLine = stack.arrangedSubviews.last as? NSStackView {
             let ellipsis = NSTextField(labelWithString: "…")
-            ellipsis.font = NSFont.systemFont(ofSize: AppKitTheme.candidateTextSize, weight: .regular)
+            ellipsis.font = Self.candidateFont
             ellipsis.textColor = Md.Color.onSurfaceVariant
             ellipsis.translatesAutoresizingMaskIntoConstraints = false
             lastLine.addArrangedSubview(ellipsis)
         }
 
-        setHighlight(0)
         layout(near: caret)
         // 内容超出视口才给滚动条；卡在 4 行以内就别摆个滚不动的条。
         // 必须在 setContentSize 之后强制跑一遍 layout，否则 contentSize 还是旧值（首显为 0）。
         backdrop.layoutSubtreeIfNeeded()
         scrollView.hasVerticalScroller = expanded && stack.fittingSize.height > scrollView.contentSize.height
 
-        // 弹出用弹簧动效；逐键更新内容(已可见)不再重播、也不动 alpha，避免掐断淡入
+        // 预热：只把窗口/图层/字体建出来，不显示、不动画
+        if prewarming {
+            alphaValue = 0
+            orderFrontRegardless()
+            return
+        }
+
+        // 弹出/展开动画恢复；只有 alpha≈1 才算“真可见”，否则一律播——
+        // 预热和淡出后窗口可能 isVisible 为真但 alpha 还是 0，旧判断会误判成“已可见”而不播。
         visToken += 1
-        if (isVisible && !isHiding) || !Prefs.animationsEnabled {
-            if !Prefs.animationsEnabled { isHiding = false }
+        let targetFrame = self.frame
+        let fullyVisible = isVisible && !isHiding && alphaValue > 0.99
+        let resizing = fullyVisible && previousExpanded != expanded
+        if !Prefs.animationsEnabled {
+            isHiding = false
+            alphaValue = 1
+            contentView?.layer?.removeAllAnimations()
+            contentView?.layer?.transform = CATransform3DIdentity
+            orderFrontRegardless()
+        } else if resizing {
+            isHiding = false
+            setFrame(previousFrame, display: false)
+            alphaValue = 1
+            contentView?.layer?.removeAllAnimations()
+            contentView?.layer?.transform = CATransform3DIdentity
+            orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.22
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                animator().setFrame(targetFrame, display: true)
+            }
+        } else if fullyVisible {
             alphaValue = 1
             contentView?.layer?.removeAllAnimations()
             contentView?.layer?.transform = CATransform3DIdentity
@@ -208,18 +257,13 @@ final class CandidatePanel: NSPanel {
             alphaValue = 0
             contentView?.layer?.removeAllAnimations()
             contentView?.layer?.transform = CATransform3DIdentity
-            // 用窗口 frame 动画，不用 layer.transform——layer-backed NSView 的 transform
-            // 会被 AppKit 布局重置，三次尝试都"代码对、现象不变"（退化成中心缩放）。
-            // 顶边固定、高度从 1% 长到目标：视觉上从上边缘往下展开。
-            let target = self.frame
-            let start = CandidatePanelPlacement.topAnchoredFrame(target: target, scale: 0.01)
+            let start = CandidatePanelPlacement.topAnchoredFrame(target: targetFrame, scale: 0.01)
             setFrame(start, display: false)
             orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.3
-                // easeOutBack：高度先冲过目标一点再回落，形成弹跳；顶边固定所以是往下弹。
                 ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 1.5, 0.4, 1.0)
-                animator().setFrame(target, display: true)
+                animator().setFrame(targetFrame, display: true)
                 animator().alphaValue = 1
             }
         }
@@ -247,6 +291,17 @@ final class CandidatePanel: NSPanel {
         return items[highlighted].index
     }
 
+    /// 首次激活输入法时调用：把窗口、图层、字体、布局一次性建好，避免第一个键才付这笔开销
+    func prewarm() {
+        guard !didPrewarm else { return }
+        didPrewarm = true
+        prewarming = true
+        show(items: [(0, "预")], hint: "", near: NSRect(x: -20000, y: -20000, width: 1, height: 1),
+             expanded: false, hasMore: false)
+        prewarming = false
+        orderOut(nil)
+    }
+
     func hidePanel() {
         hintPanel.orderOut(nil)
         if !Prefs.animationsEnabled { orderOut(nil); alphaValue = 1; isHiding = false; return }
@@ -267,7 +322,12 @@ final class CandidatePanel: NSPanel {
     }
 
     private func layout(near caret: NSRect) {
-        let size = stack.fittingSize
+        // 布局尺寸只在候选/展开态变化后重算；逐键移动光标时复用
+        if fitDirty {
+            cachedFitSize = stack.fittingSize
+            fitDirty = false
+        }
+        let size = cachedFitSize
         let rowHeight = AppKitTheme.Metrics.candidateRowHeight + AppKitTheme.Metrics.spacing4   // 行高 + 行距
         let rowsShown: CGFloat = expanded ? visibleRows : 1
         let maxHeight = rowHeight * rowsShown + 12

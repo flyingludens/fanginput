@@ -1,9 +1,9 @@
 #!/bin/bash
-# 构建 BestInput.app（不依赖 Xcode 工程文件，直接 swiftc 出 bundle）
+# 构建 fanginput.app（不依赖 Xcode 工程文件，直接 swiftc 出 bundle）
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP="build/BestInput.app"
+APP="build/fanginput.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 
@@ -35,7 +35,7 @@ swiftc -O -module-name BestInput \
   "$RIMELIB/librime.dylib" -lc++ \
   -Xlinker -rpath -Xlinker "@executable_path/../Frameworks" \
   -Xlinker -rpath -Xlinker "$BREW/lib" \
-  -o "$APP/Contents/MacOS/BestInput"
+  -o "$APP/Contents/MacOS/fanginput"
 
 # librime 进包：装到 ~/Library/Input Methods 之后不再依赖源码目录。
 # 此前 rpath 指向 vendor/ 的绝对路径，项目目录一改名/移动，输入法就起不来。
@@ -44,7 +44,7 @@ cp -L "$RIMELIB/librime.1.dylib" "$APP/Contents/Frameworks/librime.1.dylib"
 LIB_ID=$(otool -D "$RIMELIB/librime.1.dylib" | sed -n 2p)
 if [ -n "$LIB_ID" ] && [ "$LIB_ID" != "@rpath/librime.1.dylib" ]; then
   install_name_tool -id "@rpath/librime.1.dylib" "$APP/Contents/Frameworks/librime.1.dylib"
-  install_name_tool -change "$LIB_ID" "@rpath/librime.1.dylib" "$APP/Contents/MacOS/BestInput"
+  install_name_tool -change "$LIB_ID" "@rpath/librime.1.dylib" "$APP/Contents/MacOS/fanginput"
 fi
 
 # Web 资源：单一真源在样式库 dist——

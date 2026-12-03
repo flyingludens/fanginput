@@ -1,7 +1,7 @@
 import Cocoa
 
-/// ⚠️ 本文件由 tools/gen-layout.mjs 从 tokens/fd/layout-tokens.json 自动生成，勿手改。
-/// 布局令牌（桌面骨架/密度）——与 Web 侧 src/layout/layout.generated.js 同源。
+/// ⚠️ 本文件由 tools/gen-layout.mjs 从 tokens/fd/layout.json 自动生成，勿手改。
+/// 布局令牌（桌面骨架/密度）——与 Web 侧 web/tokens/layout.generated.js 同源。
 /// 三类来源：scale 刻度 / derived 由 MD 真源按 density 派生 / custom MD 无对应角色。
 enum Fd {
     enum Layout {
@@ -55,11 +55,29 @@ enum Fd {
         static let settingsContentWidth: CGFloat = 400
         /// macOS 设置行高 32（MD 列表 56 为触屏尺度）
         static let settingsRowHeight: CGFloat = 32
+        /// 页面布局 .fd-row 最小高度 32（与组件 fd-row 的 settings-row-height 同值，分属 light/shadow 两套）
+        static let rowMinHeight: CGFloat = 32
+        /// Retina 发丝描边 0.5px（1 物理像素），MD 官方 1px 在 2x 屏偏粗
+        static let hairline: CGFloat = 0.5
         /// MD 按钮 40 按 density −1 降到 36（Web/Swift 统一，修掉此前 Web 40 / Swift 36 的漂移）
         static let buttonHeight: CGFloat = 36
         /// MD 字段 56 按 density −4 降到 40
         static let fieldHeight: CGFloat = 40
         /// MD 列表项 56 按 density −2 降到 48
         static let listItemHeight: CGFloat = 48
+        /// 弹窗尺寸档 medium：三栏以内的表单与说明
+        static let width620: CGFloat = 620
+        /// 弹窗尺寸档 wide：正文阅读与报告
+        static let width820: CGFloat = 820
+        /// 弹窗尺寸档 max：通栏内容，与布局最大宽同源
+        static let width980: CGFloat = 980
+        /// MD 无主从分栏；左列（导航/清单）按最长行文字定 220，与右格的比例让阅读格在 620 宽窗口里仍有 380
+        static let splitListWidth: CGFloat = 220
+        /// MD 无分栏地板；再矮两列内容都要滚动，不如整页滚动，故 320 是分栏成立的下限
+        static let splitMinHeight: CGFloat = 320
+        /// MD 无 segmented 高度角色；轨道高度取设置行(32)减一档内边距，让整组比它所在的行矮，行内上下各留 2px
+        static let segmentedHeight: CGFloat = 28
+        /// 焦点环宽度 1px。MD 的 md-focus-ring 是 3px outline，桌面键盘导航里过重；库组件自画的环统一用这个宽度，不用 MD 的值
+        static let focusRingWidth: CGFloat = 1
     }
 }

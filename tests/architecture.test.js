@@ -13,7 +13,7 @@ import { join } from 'node:path'
 
 const ROOT = new URL('..', import.meta.url).pathname
 const SRC = join(ROOT, 'mac/Sources')
-const WEB = join(ROOT, 'mac/build/BestInput.app/Contents/Resources/web')
+const WEB = join(ROOT, 'mac/build/fanginput.app/Contents/Resources/web')
 const STYLE_DIST = join(process.env.HOME, 'Documents/Projects/fang-material-style/dist')
 
 function walk(dir, out = []) {
@@ -61,6 +61,31 @@ test('活跃代码不引用 _legacy_fang 归档类型（AGENTS.md 边界）', ()
       assert.ok(!new RegExp(`\\b${t}\\b`).test(text), `${rel(f)} 引用了归档类型 ${t}`)
     }
   }
+})
+
+// 出处：STYLE_SPEC §2-12「消息提示不参与布局」
+// 架构决定：页面里的消息元素一律挂库里的 .fd-message，不在页面内联写定位。
+// 为什么查这个而不是查渲染结果：内联 position 的写法一旦被改回 static 或换成
+// 预留高度占位，页面就会重新出现「提示一出现按钮整体下移」——那是写法问题，
+// 静态就能判。库侧 check-style §2-12 守类本身的几何，这里守使用方没有绕开它。
+test('消息提示走共享件 .fd-message，不内联写定位（STYLE_SPEC §2-12）', () => {
+  const appJs = readFileSync(join(ROOT, 'mac/web/fd-app.js'), 'utf8')
+
+  // ① 编辑器状态行必须挂 fd-message
+  assert.match(appJs, /fd-message[\s\S]{0,40}fd-editor-status|fd-editor-status[\s\S]{0,40}fd-message/,
+    '状态行没挂 .fd-message——瞬时提示必须用库里的共享件')
+
+  // ② 不许在页面里给状态元素内联写 position/height（库负责几何）
+  const statusBlock = appJs.slice(appJs.indexOf('fd-message fd-editor-status') - 600,
+    appJs.indexOf('fd-message fd-editor-status') + 900)
+  for (const prop of ['position', 'minHeight', 'height']) {
+    assert.ok(!new RegExp(`status\\.style\\.${prop}\\b`).test(statusBlock),
+      `状态行内联写了 ${prop}——几何归 .fd-message，页面写一份就是两份真源`)
+  }
+
+  // ③ 语义色用 data-tone，不内联 color
+  assert.match(appJs, /dataset\.tone\s*=/, '状态色应切 data-tone（库里定义），不内联 color')
+  assert.ok(!/el\.style\.color\s*=/.test(appJs), '状态行内联写 color——语义色归 .fd-message[data-tone]')
 })
 
 // 出处：AGENTS.md「Web 内容由样式库 dist 构建拷贝而来，不在本仓直接改 dist 产物」

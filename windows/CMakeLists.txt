@@ -19,5 +19,5 @@ add_test(NAME core_tests COMMAND core_tests)
 # Windows 专属目标（TSF DLL / WebView2 设置宿主）后续里程碑在此接入，
 # 需要 Windows SDK + MSVC，mac 上不参与构建。
 if(WIN32)
-  message(STATUS "fang-input(win): Windows targets (tsf/host) not yet added (M1+)")
+  message(STATUS "fanginput(win): Windows targets (tsf/host) not yet added (M1+)")
 endif()

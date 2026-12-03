@@ -9,3 +9,7 @@ ios/Resources/lexicon.tsv
 windows/build/
 .codegraph/
 .screens/
+
+# 构建产物
+.build/
+mac/dist/

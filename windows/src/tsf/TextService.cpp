@@ -1,4 +1,4 @@
-// fang-input Windows TSF 文本服务：ITfTextInputProcessor + KeyEventSink + ThreadMgrEventSink。
+// fanginput Windows TSF 文本服务：ITfTextInputProcessor + KeyEventSink + ThreadMgrEventSink。
 // 组合串内联显示未做（不设 ITfComposition），拼音预编辑/候选显示在候选窗，选词后直接上屏。
 #include <windows.h>
 #include <msctf.h>

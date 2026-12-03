@@ -1,4 +1,4 @@
-# fang-input 项目规则
+# fanginput 项目规则
 
 本项目的样式唯一真源是 **fang-material-style**（MD 官方底座 + 朱红主题配色）。
 

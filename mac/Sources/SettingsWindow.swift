@@ -396,6 +396,12 @@ struct ModelProfile: Codable, Equatable, Identifiable {
     var name: String
     var endpoint: String
     var model: String
+    /// 拉取到的可用模型列表（随配置保存；旧配置没有）。
+    var models: [String]?
+    /// 接口协议；旧配置没有时按 OpenAI 兼容。
+    var apiType: String?
+
+    var resolvedApiType: String { apiType ?? "openai" }
 }
 
 /// 用户偏好。只放真正被代码读取的项——每个都得有地方用到才加。
@@ -447,10 +453,60 @@ enum Prefs {
     /// 取值 "shift"（默认）/ "control" / "none"（关闭，只能从输入法菜单切）。
     static var englishSwitchKey: String {
         get {
-            let v = UserDefaults.standard.string(forKey: englishKeyKey) ?? "shift"
-            return ["shift", "control", "none"].contains(v) ? v : "shift"
+            let v = UserDefaults.standard.string(forKey: englishKeyKey) ?? "control+shift"
+            return ["shift", "control", "control+shift", "none"].contains(v) ? v : "control+shift"
         }
-        set { UserDefaults.standard.set(newValue, forKey: englishKeyKey) }
+        set {
+            let allowed = ["shift", "control", "control+shift", "none"]
+            UserDefaults.standard.set(allowed.contains(newValue) ? newValue : "control+shift",
+                                      forKey: englishKeyKey)
+        }
+    }
+
+    private static let autoAppSwitchKey = "autoAppSwitch"
+
+    /// 按当前应用自动切换中英文的总开关。默认关；打开后未单独设置的应用默认英文。
+    static var autoAppSwitchEnabled: Bool {
+        get { (UserDefaults.standard.object(forKey: autoAppSwitchKey) as? Bool) ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: autoAppSwitchKey) }
+    }
+
+    private static let knownAppsKey = "knownApps"
+
+    /// 懒加载的已识别应用：bundle id → 显示名。只记录用输入法激活过的应用。
+    static var knownApps: [String: String] {
+        get { (UserDefaults.standard.dictionary(forKey: knownAppsKey) as? [String: String]) ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: knownAppsKey) }
+    }
+
+    /// 记录识别到的应用；返回是否新增或名字变化（用于通知设置页刷新）。
+    @discardableResult
+    static func recordApp(bundleID: String, name: String) -> Bool {
+        guard !bundleID.isEmpty else { return false }
+        var apps = knownApps
+        if apps[bundleID] == name { return false }
+        apps[bundleID] = name
+        knownApps = apps
+        return true
+    }
+
+    private static let appModesKey = "appModes"
+
+    /// bundle id → "zh" / "en"；未设置按 "en" 处理。
+    static var appModes: [String: String] {
+        get { (UserDefaults.standard.dictionary(forKey: appModesKey) as? [String: String]) ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: appModesKey) }
+    }
+
+    static func appMode(for bundleID: String) -> String {
+        appModes[bundleID] == "zh" ? "zh" : "en"
+    }
+
+    static func setAppMode(bundleID: String, mode: String) {
+        guard !bundleID.isEmpty else { return }
+        var modes = appModes
+        modes[bundleID] = (mode == "zh") ? "zh" : "en"
+        appModes = modes
     }
 
     private static let contextLengthKey = "contextLength"
@@ -513,6 +569,30 @@ enum Prefs {
         if !enabled, selectedProfileID == id {
             selectedProfileID = modelProfiles.first { isProfileEnabled($0.id) }?.id
         }
+    }
+
+    private static let disabledModelsKey = "disabledModels"
+
+    /// 被关掉的模型（列表里每行的开关）。键是「配置 id + 模型名」。
+    ///
+    /// 为什么与 disabledProfileIDs 分开：那条按配置记，管的是「这条配置整体是否参与」；
+    /// 列表里一行是一个模型，关掉的是某一个模型。两者粒度不同，混用一个键会互相覆盖。
+    static var disabledModels: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: disabledModelsKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: disabledModelsKey) }
+    }
+
+    static func modelKey(_ profileID: String, _ model: String) -> String { profileID + "\u{1F}" + model }
+
+    static func isModelEnabled(_ profileID: String, _ model: String) -> Bool {
+        !disabledModels.contains(modelKey(profileID, model))
+    }
+
+    static func setModelEnabled(_ profileID: String, _ model: String, _ enabled: Bool) {
+        var set = disabledModels
+        let k = modelKey(profileID, model)
+        if enabled { set.remove(k) } else { set.insert(k) }
+        disabledModels = set
     }
 
     private static let apiKeysKey = "modelAPIKeys"

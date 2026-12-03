@@ -1,7 +1,7 @@
 #!/bin/bash
 # 打不出中文时先跑这个，把输出整段贴出来。
 set -u
-BIN="$HOME/Library/Input Methods/BestInput.app/Contents/MacOS/BestInput"
+BIN="$HOME/Library/Input Methods/fanginput.app/Contents/MacOS/fanginput"
 echo "=== 1. 输入法进程 ==="
 pgrep -fl "Input Methods/BestInput" || echo "没有进程（切到它时系统会拉起）"
 

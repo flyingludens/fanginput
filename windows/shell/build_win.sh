@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 在 macOS 上用 mingw-w64 交叉构建 Windows 产物：
-#   core_tests.exe（核心单测）、fang-input.dll（TSF 输入法，静态链 librime 引擎）、setup.exe（NSIS）
+#   core_tests.exe（核心单测）、fanginput.dll（TSF 输入法，静态链 librime 引擎）、setup.exe（NSIS）
 set -euo pipefail
 cd "$(dirname "$0")/.."          # windows/
 export PATH=/opt/homebrew/bin:$PATH
@@ -19,12 +19,12 @@ mkdir -p build
   -I src -I "$ROOT/build/librime-ios/librime/src" -I compat -I "$RP/include" -I "$BOOST/include" \
   src/tsf/TextService.cpp src/tsf/Guids.cpp src/tsf/Register.cpp \
   src/engine/RimeEngine.cpp src/core/Keysym.cpp src/core/TextUtil.cpp src/ui/CandidateWindow.cpp \
-  src/tsf/fang-input.def \
+  src/tsf/fanginput.def \
   "$RL/librime.a" "$RP/lib/libopencc.a" "$RP/lib/libmarisa.a" "$RP/lib/libleveldb.a" "$RP/lib/libyaml-cpp.a" \
   -static -static-libgcc -static-libstdc++ \
   -lole32 -loleaut32 -luuid -lshlwapi -lws2_32 -lgdi32 -luser32 -ladvapi32 -lbcrypt -ldbghelp \
-  -o build/fang-input.dll
+  -o build/fanginput.dll
 
 # 3) 安装包
-if command -v makensis >/dev/null 2>&1; then makensis installer.nsi >/dev/null && echo "built: build/fang-input-setup.exe"; fi
-echo "built: build/fang-input.dll"
+if command -v makensis >/dev/null 2>&1; then makensis installer.nsi >/dev/null && echo "built: build/fanginput-setup.exe"; fi
+echo "built: build/fanginput.dll"

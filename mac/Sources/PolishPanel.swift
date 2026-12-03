@@ -38,7 +38,7 @@ final class PolishPanel: NSPanel {
 
         override func draw(_ dirtyRect: NSRect) {
             let fill = AppKitTheme.Semantic.surfaceHigh
-            let stroke = Md.Color.outlineVariant
+            let stroke = AppKitTheme.Semantic.accent   // 边框用当前主题色
             // 气泡矩形（把箭头占的那条边让出来）
             let b: NSRect = arrowDown
                 ? NSRect(x: 0, y: arrowH, width: bounds.width, height: bounds.height - arrowH)
@@ -61,7 +61,7 @@ final class PolishPanel: NSPanel {
             fill.setFill(); tri.fill()
 
             // 3) 气泡描边（整圈）
-            stroke.setStroke(); bubble.lineWidth = 1; bubble.stroke()
+            stroke.setStroke(); bubble.lineWidth = AppKitTheme.Metrics.outlineWidth; bubble.stroke()
 
             // 4) 抹掉箭头根部那一段气泡边线，让内外连成一体
             fill.setFill()
@@ -71,7 +71,7 @@ final class PolishPanel: NSPanel {
             // 5) 只描箭头两条斜边（接着气泡边线走）
             stroke.setStroke()
             let edge = NSBezierPath()
-            edge.lineWidth = 1
+            edge.lineWidth = AppKitTheme.Metrics.outlineWidth
             edge.move(to: NSPoint(x: cx - arrowW / 2, y: baseY))
             edge.line(to: NSPoint(x: cx, y: apexY))
             edge.line(to: NSPoint(x: cx + arrowW / 2, y: baseY))
@@ -110,14 +110,15 @@ final class PolishPanel: NSPanel {
         bodyLabel.textColor = Md.Color.onSurface
         bodyLabel.preferredMaxLayoutWidth = 460   // 放宽容器宽度，能不跨行就不跨行
 
-        hintLabel.font = AppKitTheme.fontRaw(Md.Typescale.labelSmall)
-        hintLabel.textColor = Md.Color.onSurfaceVariant.withAlphaComponent(0.75)  // 灰色提示（弱化一档）
+        // 系统提示文字：regular（不加粗）+ 比 onSurfaceVariant 更深的灰
+        hintLabel.font = NSFont.systemFont(ofSize: Md.Typescale.labelSmall.px, weight: .regular)
+        hintLabel.textColor = Md.Color.outline
 
         let stack = NSStackView(views: [titleLabel, bodyLabel, hintLabel])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = AppKitTheme.Metrics.spacing4
-        stack.setCustomSpacing(AppKitTheme.Metrics.spacing2, after: titleLabel)
+        stack.spacing = AppKitTheme.Metrics.spacing8
+        stack.setCustomSpacing(AppKitTheme.Metrics.spacing4, after: titleLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
         stackTop = stack.topAnchor.constraint(equalTo: card.topAnchor, constant: pad)
@@ -141,7 +142,15 @@ final class PolishPanel: NSPanel {
               suggestion: PolishSuggestion?, near caret: NSRect) {
         self.suggestion = suggestion
         titleLabel.stringValue = title
-        bodyLabel.attributedStringValue = body
+        // 正文行距：在原有 attributed 内容上补段落样式，保留字体/颜色
+        let bodyText = NSMutableAttributedString(attributedString: body)
+        if bodyText.length > 0 {
+            let para = NSMutableParagraphStyle()
+            para.lineSpacing = AppKitTheme.Metrics.spacing4
+            bodyText.addAttribute(.paragraphStyle, value: para,
+                                  range: NSRange(location: 0, length: bodyText.length))
+        }
+        bodyLabel.attributedStringValue = bodyText
         hintLabel.stringValue = hint
         guard let target = layoutCard(above: caret) else {
             hidePanel()

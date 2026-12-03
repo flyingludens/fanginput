@@ -42,7 +42,7 @@ enum SettingsInstance {
         let len = buffer.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
         guard len > 0 else { return nil }
         let path = String(cString: buffer)
-        return path.contains("BestInput") ? pid : nil
+        return (path.contains("fanginput") || path.contains("BestInput")) ? pid : nil
     }
 
     /// 唤起已常驻的设置进程（让它把窗口显示出来）。

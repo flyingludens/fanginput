@@ -37,14 +37,14 @@ RimeEngine& RimeEngine::Instance() {
 }
 
 bool RimeEngine::Setup(const std::string& sharedDir, const std::string& userDir) {
-  g_logPath = userDir + "\\fang-input.log";
+  g_logPath = userDir + "\\fanginput.log";
   Log("=== Setup begin === shared=" + sharedDir + " user=" + userDir);
   g_api = rime_get_api();
   if (g_api == nullptr) { Log("rime_get_api()=null"); return false; }
   RimeTraits traits;
   std::memset(&traits, 0, sizeof(traits));
   traits.data_size = sizeof(RimeTraits);
-  traits.app_name = "rime.fang-input";
+  traits.app_name = "rime.fanginput";
   traits.shared_data_dir = sharedDir.c_str();
   traits.user_data_dir = userDir.c_str();
   traits.log_dir = userDir.c_str();

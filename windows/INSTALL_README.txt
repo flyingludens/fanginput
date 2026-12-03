@@ -1,6 +1,6 @@
-小方输入法 fang-input（Windows）
+小方输入法 fanginput（Windows）
 ================================
-作者: flyingludens    协议: MIT    仓库: https://github.com/flyingludens/fang-input
+作者: flyingludens    协议: MIT    仓库: https://github.com/flyingludens/fanginput
 
 安装后会由安装程序调用 regsvr32 注册 TSF 文本服务，语言栏出现「小方输入法」。
 卸载：控制面板 → 应用，或运行安装目录里的 uninstall.exe。

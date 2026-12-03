@@ -1,4 +1,4 @@
-LIBRARY fang-input
+LIBRARY fanginput
 EXPORTS
   DllGetClassObject
   DllCanUnloadNow

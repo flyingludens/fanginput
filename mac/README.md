@@ -44,7 +44,7 @@ cd mac && ./install.sh      # 构建 + 安装 + 注册
 状态随时可查：
 
 ```bash
-~/Library/Input\ Methods/BestInput.app/Contents/MacOS/BestInput --check-source
+~/Library/Input\ Methods/fanginput.app/Contents/MacOS/fanginput --check-source
 # 0 = 已注册并启用；2 = 已注册但还没在系统设置里启用；1 = 还没注册（重新登录）
 ```
 
@@ -116,7 +116,7 @@ cd mac && ./diagnose.sh
 
 ```bash
 cd mac && ./build.sh
-./build/BestInput.app/Contents/MacOS/BestInput --check-keys
+./build/fanginput.app/Contents/MacOS/fanginput --check-keys
 ```
 
 build.sh 做的事：`RimeBridge.mm` 用 clang++ 编译（`-target` 与 swiftc 对齐，不然每次

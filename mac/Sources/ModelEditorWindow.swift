@@ -22,6 +22,8 @@ final class ModelEditorWindow: NSObject {
     /// 强引用消息桥（不用 objc_setAssociatedObject，避免与 WebKit 双保留→过度释放）
     private var bridge: ModelEditorBridge?
     private var ready = false
+    /// 页面没就绪时点了“配置新模型”：先记下，didFinish 后再显示，避免空白窗。
+    private var pendingShow = false
     private var pendingProfile: ModelProfile??
     private var onDone: (() -> Void)?
 
@@ -29,9 +31,23 @@ final class ModelEditorWindow: NSObject {
     func present(profile: ModelProfile?, onDone: (() -> Void)? = nil) {
         self.onDone = onDone
         self.pendingProfile = .some(profile)
+        pendingShow = true
         if window == nil { buildWindow() }
+        if ready {
+            showWindow()
+            pushEditor()
+        }
+    }
+
+    /// 设置进程启动时预热：建好隐藏窗口并开始加载，点击时不再冷启动/加载。
+    func prewarm() {
+        if window == nil { buildWindow() }
+    }
+
+    private func showWindow() {
+        pendingShow = false
+        NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
-        if ready { pushEditor() }
     }
 
     private func buildWindow() {
@@ -100,11 +116,18 @@ final class ModelEditorWindow: NSObject {
             "editor": [
                 "id": p?.id ?? UUID().uuidString,
                 "isNew": p == nil,
-                "provider": "openai",
+                "apiType": p?.resolvedApiType ?? "openai",
                 "name": p?.name ?? "",
                 "endpoint": p?.endpoint ?? "https://api.openai.com/v1/chat/completions",
                 "key": p.map { Prefs.apiKey(for: $0.id) } ?? "",
                 "model": p?.model ?? "gpt-4o-mini",
+                "modelOptions": {
+                    let saved = (p?.models ?? []).filter { !$0.isEmpty }
+                    if saved.isEmpty { return [p?.model ?? "gpt-4o-mini"] }
+                    var list = saved
+                    if let cur = p?.model, !cur.isEmpty, !list.contains(cur) { list.insert(cur, at: 0) }
+                    return list
+                }(),
             ],
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: st),
@@ -118,6 +141,17 @@ final class ModelEditorWindow: NSObject {
 
     fileprivate func setModelValue(_ v: String) {
         webView?.evaluateJavaScript("window.__setModelValue(\(jsStringLiteral(v)))")
+    }
+
+    fileprivate func setModelStatus(_ text: String, ok: Bool) {
+        webView?.evaluateJavaScript(
+            "window.__setEditorStatus(\(jsStringLiteral(text)), \(ok))")
+    }
+
+    fileprivate func setModelOptions(_ list: [String]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: list),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView?.evaluateJavaScript("window.__setModelOptions(\(json))")
     }
 
     fileprivate func close() {
@@ -145,9 +179,6 @@ final class ModelEditorWindow: NSObject {
                   let model = p["model"] as? String else { return }
 
             var errors: [String: String] = [:]
-            if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                errors["name"] = "请填写名称"
-            }
             let ep = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
             if ep.isEmpty {
                 errors["endpoint"] = "请填写端点"
@@ -166,7 +197,10 @@ final class ModelEditorWindow: NSObject {
             }
 
             var list = Prefs.modelProfiles
-            let profile = ModelProfile(id: id, name: name, endpoint: ep, model: model)
+            let apiType = (p["apiType"] as? String) ?? "openai"
+            let models = ((p["models"] as? [String]) ?? []).filter { !$0.isEmpty }
+            let profile = ModelProfile(id: id, name: name, endpoint: ep, model: model,
+                                       models: models, apiType: apiType)
             if let i = list.firstIndex(where: { $0.id == id }) { list[i] = profile } else { list.append(profile) }
             Prefs.modelProfiles = list
             if let key = body["key"] as? String { Prefs.setAPIKey(key, for: id) }
@@ -203,18 +237,19 @@ final class ModelEditorWindow: NSObject {
     private func testConnection(endpoint: String, key: String, model: String) {
         guard let url = URL(string: endpoint), url.scheme == "https", url.host != nil else {
             reportEditorError("{\"endpoint\":\"端点需是合法的 https 地址\"}")
+            setModelStatus("端点需是合法的 https 地址", ok: false)
             return
         }
         guard !key.trimmingCharacters(in: .whitespaces).isEmpty else {
             reportEditorError("{\"key\":\"密钥为空\"}")
+            setModelStatus("密钥为空", ok: false)
             return
         }
         ModelNet.testConnection(url: url, key: key, model: model) { result in
-            if result.hasPrefix("连接成功") {
-                self.reportEditorError("{}")
-            } else {
-                self.reportEditorError("{\"endpoint\":\(jsStringLiteral(result))}")
-            }
+            let ok = result.hasPrefix("连接成功")
+            if ok { self.reportEditorError("{}") }
+            else { self.reportEditorError("{\"endpoint\":\(jsStringLiteral(result))}") }
+            self.setModelStatus(result, ok: ok)
         }
     }
 
@@ -225,10 +260,12 @@ final class ModelEditorWindow: NSObject {
         }
         ModelNet.fetchModels(url: url, key: key) { result in
             switch result {
-            case .success(let first):
-                self.setModelValue(first)
+            case .success(let models):
+                self.setModelOptions(models)
+                self.setModelStatus("已拉取 \(models.count) 个模型", ok: true)
             case .failure(let err):
                 self.reportEditorError("{\"endpoint\":\(jsStringLiteral(err.localizedDescription))}")
+                self.setModelStatus("拉取失败：\(err.localizedDescription)", ok: false)
             }
         }
     }
@@ -239,6 +276,7 @@ extension ModelEditorWindow: WKNavigationDelegate {
         Task { @MainActor in
             self.ready = true
             self.pushEditor()
+            if self.pendingShow { self.showWindow() }
         }
     }
 }

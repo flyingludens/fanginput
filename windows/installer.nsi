@@ -2,14 +2,14 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 
-!define APPNAME "小方输入法 fang-input"
+!define APPNAME "小方输入法 fanginput"
 !define APPVER  "0.1"
 !define PUBLISHER "flyingludens"
-!define CLSIDKEY  "Software\Microsoft\Windows\CurrentVersion\Uninstall\fang-input"
+!define CLSIDKEY  "Software\Microsoft\Windows\CurrentVersion\Uninstall\fanginput"
 
 Name "${APPNAME}"
-OutFile "build\fang-input-setup.exe"
-InstallDir "$LOCALAPPDATA\fang-input"
+OutFile "build\fanginput-setup.exe"
+InstallDir "$LOCALAPPDATA\fanginput"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
@@ -24,12 +24,12 @@ SetCompressor /SOLID lzma
 
 Section "Install"
   SetOutPath "$INSTDIR"
-  File "build\fang-input.dll"
+  File "build\fanginput.dll"
   File "INSTALL_README.txt"
 
   ; 注册 TSF 文本服务（DllRegisterServer）；关闭 WOW64 重定向以调用 64 位 regsvr32
   ${DisableX64FSRedirection}
-  ExecWait 'regsvr32 /s "$INSTDIR\fang-input.dll"'
+  ExecWait 'regsvr32 /s "$INSTDIR\fanginput.dll"'
   ${EnableX64FSRedirection}
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -46,9 +46,9 @@ SectionEnd
 
 Section "Uninstall"
   ${DisableX64FSRedirection}
-  ExecWait 'regsvr32 /u /s "$INSTDIR\fang-input.dll"'
+  ExecWait 'regsvr32 /u /s "$INSTDIR\fanginput.dll"'
   ${EnableX64FSRedirection}
-  Delete "$INSTDIR\fang-input.dll"
+  Delete "$INSTDIR\fanginput.dll"
   Delete "$INSTDIR\INSTALL_README.txt"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

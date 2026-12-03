@@ -27,13 +27,17 @@ final class SettingsWebView: NSObject {
     private var pendingShow = false
     /// 跨进程“唤起设置”通知的观察者。
     private var showObserver: NSObjectProtocol?
+    /// 输入法识别到新应用时的观察者（刷新懒加载列表）。
+    private var appsObserver: NSObjectProtocol?
 
     /// 预热：进程一启动就建好隐藏窗口并开始加载（不显示），登记单实例并监听唤起通知。
     /// 之后每次“打开设置”只是让它把窗口显示出来，不再重复冷启动与加载。
     func prewarm() {
         registerShowObserver()
+        registerAppsObserver()
         SettingsInstance.registerCurrent()
         buildWindow()
+        ModelEditorWindow.shared.prewarm()
     }
 
     /// 请求显示设置窗口：页面没好就记下 pendingShow，等 pushState 完成再显示。
@@ -55,6 +59,15 @@ final class SettingsWebView: NSObject {
             forName: SettingsInstance.showNotification, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.present() }
+        }
+    }
+
+    private func registerAppsObserver() {
+        guard appsObserver == nil else { return }
+        appsObserver = DistributedNotificationCenter.default.addObserver(
+            forName: AppSwitch.appsChanged, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.refresh() }
         }
     }
 
@@ -120,15 +133,34 @@ final class SettingsWebView: NSObject {
             "fuzzyPinyin": Prefs.fuzzyPinyin,
             "animations": Prefs.animationsEnabled,
         ]
-        let profiles = Prefs.modelProfiles.map { ["id": $0.id, "name": $0.name, "model": $0.model] }
+        // 带上已保存的模型列表：外层列表按提供商展开这些模型，
+        // 只给 model 一个值的话，拉取到的 13 个模型在列表里只剩当前那一个。
+        let profiles = Prefs.modelProfiles.map { p -> [String: Any] in
+            let saved = (p.models ?? []).filter { !$0.isEmpty }
+            var models = saved
+            if !p.model.isEmpty && !models.contains(p.model) { models.insert(p.model, at: 0) }
+            // 每个模型带上自己的启用状态：列表一行一个模型、一行一个开关，
+            // 开关管的是「这个模型可用」，与「这条配置整体是否启用」是两件事。
+            let modelRows = models.map { m -> [String: Any] in
+                ["model": m, "enabled": Prefs.isModelEnabled(p.id, m)]
+            }
+            return ["id": p.id, "name": p.name, "model": p.model,
+                    "models": models, "modelRows": modelRows, "apiType": p.resolvedApiType]
+        }
         let selectedID = Prefs.selectedProfileID as Any
         let disabledIDs = Array(Prefs.disabledProfileIDs)
         let englishSwitchKey = Prefs.englishSwitchKey
+        let autoAppSwitchEnabled = Prefs.autoAppSwitchEnabled
+        let knownApps = Prefs.knownApps.map { bundle, name -> [String: Any] in
+            ["bundle": bundle, "name": name, "mode": Prefs.appMode(for: bundle)]
+        }.sorted { ($0["name"] as? String ?? "") < ($1["name"] as? String ?? "") }
         let contextLength = Prefs.contextLength
         let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.1"
 
         DispatchQueue.global(qos: .userInitiated).async {
             let dicts = self.dictionaryRows()
+            let userWordCount = UserWords.shared.wordCount
+            let userWordsEnabled = UserWords.shared.enabled
             let payload: [String: Any] = [
                 "themeColor": themeColor,
                 "prefs": prefs,
@@ -136,9 +168,13 @@ final class SettingsWebView: NSObject {
                 "selectedProfileID": selectedID,
                 "disabledProfileIDs": disabledIDs,
                 "englishSwitchKey": englishSwitchKey,
+                "autoAppSwitchEnabled": autoAppSwitchEnabled,
+                "knownApps": knownApps,
                 "contextLength": contextLength,
                 "appVersion": appVersion,
                 "dicts": dicts,
+                "userWordCount": userWordCount,
+                "userWordsEnabled": userWordsEnabled,
             ]
             guard let data = try? JSONSerialization.data(withJSONObject: payload),
                   let json = String(data: data, encoding: .utf8) else {
@@ -221,8 +257,30 @@ final class SettingsWebView: NSObject {
             if let str = body["url"] as? String, let u = URL(string: str), u.scheme == "https" {
                 NSWorkspace.shared.open(u)
             }
+        case "checkUpdate":
+            // 版本检查：结果回推给关于页，页面据此显示「已是最新」或「有新版本」。
+            let local = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.0"
+            UpdateCheck.check(localVersion: local) { result in
+                let payload: [String: Any]
+                switch result {
+                case .success(let rel):
+                    payload = ["local": local, "remote": rel.version,
+                               "newer": UpdateCheck.isNewer(rel.version, than: local),
+                               "url": rel.pageURL.absoluteString]
+                case .failure(let err):
+                    payload = ["local": local, "error": err.errorDescription ?? "检查失败"]
+                }
+                self.webView?.evaluateJavaScript(
+                    "window.__setUpdateState(\(self.jsJSON(payload)))")
+            }
         case "setSwitchKey":
             if let value = body["value"] as? String { Prefs.englishSwitchKey = value }
+        case "setAutoAppSwitch":
+            if let value = body["value"] as? Bool { Prefs.autoAppSwitchEnabled = value }
+        case "setAppMode":
+            guard let bundle = body["bundle"] as? String,
+                  let value = body["value"] as? String else { return }
+            Prefs.setAppMode(bundleID: bundle, mode: value)
         case "setContextLength":
             if let n = body["value"] as? Int { Prefs.contextLength = n }
         case "setThemeColor":
@@ -230,9 +288,25 @@ final class SettingsWebView: NSObject {
             if let hex = body["hex"] as? String { Prefs.themeColor = hex }
         case "selectModel":
             if let id = body["id"] as? String { Prefs.selectedProfileID = id }
+        case "selectModelValue":
+            // 顶部「当前模型」下拉选中某个模型：设定该配置的当前模型，并选中这条配置。
+            guard let id = body["id"] as? String, let model = body["model"] as? String else { return }
+            var list = Prefs.modelProfiles
+            guard let i = list.firstIndex(where: { $0.id == id }) else { return }
+            list[i].model = model
+            Prefs.modelProfiles = list
+            Prefs.selectedProfileID = id
+            refresh()
         case "toggleModel":
             guard let id = body["id"] as? String, let v = body["value"] as? Bool else { return }
             Prefs.setProfileEnabled(id, v)
+            refresh()
+        case "toggleModelValue":
+            // 列表一行一个模型：按「配置 id + 模型名」记开关
+            guard let id = body["id"] as? String,
+                  let model = body["model"] as? String,
+                  let v = body["value"] as? Bool else { return }
+            Prefs.setModelEnabled(id, model, v)
             refresh()
         case "newModel":
             openEditor(profile: nil)
@@ -259,6 +333,14 @@ final class SettingsWebView: NSObject {
             RimeConfig.setDictionary(id, enabled: v)
             RimeConfig.redeploy { _ in }
             refresh()
+        case "resetUserWords":
+            UserWords.shared.reset()
+            refresh()
+        case "revealUserWords":
+            UserWords.shared.revealInFinder()
+        case "setUserWordsEnabled":
+            if let v = body["value"] as? Bool { UserWords.shared.enabled = v }
+            refresh()
         case "saveModel":
             guard let p = body["profile"] as? [String: Any],
                   let id = p["id"] as? String,
@@ -267,9 +349,6 @@ final class SettingsWebView: NSObject {
                   let model = p["model"] as? String else { return }
             // 校验：错误写回对应字段（MD 行为——错误显示在字段内，不改变布局）
             var errors: [String: String] = [:]
-            if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                errors["name"] = "请填写名称"
-            }
             let ep = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
             if ep.isEmpty {
                 errors["endpoint"] = "请填写端点"
@@ -287,7 +366,12 @@ final class SettingsWebView: NSObject {
                 return
             }
             var list = Prefs.modelProfiles
-            let profile = ModelProfile(id: id, name: name, endpoint: endpoint, model: model)
+            let apiType = (p["apiType"] as? String) ?? "openai"
+            // 模型列表就是编辑器里那一份——它来自拉取结果，拉取时已经只留文本模型，
+            // 这里不再重复过滤。
+            let models = ((p["models"] as? [String]) ?? []).filter { !$0.isEmpty }
+            let profile = ModelProfile(id: id, name: name, endpoint: endpoint, model: model,
+                                       models: models, apiType: apiType)
             if let i = list.firstIndex(where: { $0.id == id }) { list[i] = profile } else { list.append(profile) }
             Prefs.modelProfiles = list
             if let key = body["key"] as? String { Prefs.setAPIKey(key, for: id) }
@@ -334,13 +418,19 @@ final class SettingsWebView: NSObject {
         }
         ModelNet.fetchModels(url: url, key: key) { result in
             switch result {
-            case .success(let first):
+            case .success(let models):
                 self.webView?.evaluateJavaScript(
-                    "window.__setModelValue(\(self.jsEscape(first)))")
+                    "window.__setModelOptions(\(self.jsJSON(models)))")
             case .failure(let err):
                 self.reportEditorError("{\"endpoint\":\(self.jsEscape(err.localizedDescription))}")
             }
         }
+    }
+
+    private func jsJSON(_ value: Any) -> String {
+        guard let d = try? JSONSerialization.data(withJSONObject: value),
+              let s = String(data: d, encoding: .utf8) else { return "[]" }
+        return s
     }
 
     private func jsEscape(_ s: String) -> String {
