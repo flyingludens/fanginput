@@ -3,7 +3,7 @@
 set -u
 BIN="$HOME/Library/Input Methods/fanginput.app/Contents/MacOS/fanginput"
 echo "=== 1. 输入法进程 ==="
-pgrep -fl "Input Methods/BestInput" || echo "没有进程（切到它时系统会拉起）"
+pgrep -fl "Input Methods/fanginput" || echo "没有进程（切到它时系统会拉起）"
 
 echo
 echo "=== 2. 输入源状态 ==="
@@ -11,7 +11,8 @@ echo "=== 2. 输入源状态 ==="
 
 echo
 echo "=== 3. 当前正在用的输入源 ==="
-cat > /tmp/_bi_cur.swift <<'EOF'
+TMPD=$(mktemp -d)
+cat > "$TMPD/cur.swift" <<'EOF'
 import Carbon
 import Foundation
 func ident(_ s: TISInputSource?) -> String {
@@ -20,15 +21,17 @@ func ident(_ s: TISInputSource?) -> String {
 }
 print("当前输入源: \(ident(TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()))")
 let all = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
-for s in all where ident(s) == "com.yg.inputmethod.BestInput" {
+for s in all where ident(s).hasPrefix("com.yg.inputmethod.fanginput") {
     func flag(_ k: CFString) -> String {
         guard let v = TISGetInputSourceProperty(s, k) else { return "nil" }
         return "\((Unmanaged<AnyObject>.fromOpaque(v).takeUnretainedValue() as? NSNumber)?.boolValue ?? false)"
     }
-    print("BestInput: enabled=\(flag(kTISPropertyInputSourceIsEnabled)) selectable=\(flag(kTISPropertyInputSourceIsSelectCapable))")
+    print("fanginput: enabled=\(flag(kTISPropertyInputSourceIsEnabled)) selectable=\(flag(kTISPropertyInputSourceIsSelectCapable))")
 }
 EOF
-swiftc -O /tmp/_bi_cur.swift -o /tmp/_bi_cur 2>/dev/null && /tmp/_bi_cur
+swiftc "$TMPD/cur.swift" -o "$TMPD/cur" 2>/dev/null && "$TMPD/cur"
+
+rm -rf "$TMPD"
 
 echo
 echo "=== 4. imklaunchagent 最近是否拒绝连接 ==="
@@ -37,4 +40,4 @@ log show --last 5m --predicate 'process == "imklaunchagent"' --style compact 2>/
 
 echo
 echo "=== 5. 输入法日志（最后 20 行）==="
-tail -20 "$HOME/Library/Logs/BestInput.log" 2>/dev/null || echo "无日志"
+tail -20 "$HOME/Library/Logs/fanginput.log" 2>/dev/null || echo "无日志"

@@ -12,12 +12,12 @@ import Darwin
 /// 进程退出前会留下 pid 文件；这里用 pid + 可执行路径双重校验，避免 pid 复用误判。
 enum SettingsInstance {
     /// 唤起已常驻设置窗口的通知名（跨进程，DistributedNotificationCenter）。
-    static let showNotification = Notification.Name("com.yg.inputmethod.BestInput.showSettings")
+    static let showNotification = Notification.Name("com.yg.inputmethod.fanginput.showSettings")
 
     static var pidFileURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
-        let dir = base.appendingPathComponent("BestInput", isDirectory: true)
+        let dir = base.appendingPathComponent("fanginput", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("settings.pid")
     }
@@ -31,7 +31,7 @@ enum SettingsInstance {
         try? FileManager.default.removeItem(at: pidFileURL)
     }
 
-    /// 返回存活的设置进程 pid；用 `proc_pidpath` 确认可执行路径确实属于 BestInput，
+    /// 返回存活的设置进程 pid；用 `proc_pidpath` 确认可执行路径确实属于 fanginput，
     /// 防止「旧 pid 被别的进程复用」导致误判为“已运行”。
     static func runningPID() -> pid_t? {
         guard let raw = try? String(contentsOf: pidFileURL, encoding: .utf8),
@@ -42,7 +42,7 @@ enum SettingsInstance {
         let len = buffer.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
         guard len > 0 else { return nil }
         let path = String(cString: buffer)
-        return (path.contains("fanginput") || path.contains("BestInput")) ? pid : nil
+        return path.contains("fanginput") ? pid : nil
     }
 
     /// 唤起已常驻的设置进程（让它把窗口显示出来）。

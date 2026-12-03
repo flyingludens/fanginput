@@ -176,7 +176,7 @@
 ```
 $ cd mac && ./build.sh
 Sources/CandidatePanel.swift:131:21: warning: initialization of immutable value 'column' was never used ...
-built: build/BestInput.app        # 退出码 0
+built: build/FangInput.app        # 退出码 0
 ```
 
 `s` 只有这 1 条告警（`CandidatePanel` 里未使用的 `column`），其余问题都是运行期/交互缺陷，编译不报。
@@ -202,9 +202,9 @@ built: build/BestInput.app        # 退出码 0
 
 ```
 $ cd mac && ./build.sh
-built: build/BestInput.app          # 退出码 0，0 warning
+built: build/FangInput.app          # 退出码 0，0 warning
 
-$ ./build/BestInput.app/Contents/MacOS/BestInput --check-keys
+$ ./build/FangInput.app/Contents/MacOS/FangInput --check-keys
 全部通过                             # 退出码 0
 ```
 

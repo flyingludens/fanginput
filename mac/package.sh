@@ -58,6 +58,8 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "pkg" ]; then
 #!/bin/bash
 set -e
 APP="/Library/Input Methods/fanginput.app"
+# 清掉旧 bundle（改名前的 BestInput.app）。这里不能删 $APP——postinstall 在 payload
+# 安装之后执行，删它就是删掉刚装好的输入法。
 rm -rf "/Library/Input Methods/BestInput.app"
 # 只保留一份：pkg 装系统级，就删掉当前登录用户的用户级副本
 CONSOLE_USER="$(stat -f%Su /dev/console 2>/dev/null || true)"
@@ -74,7 +76,7 @@ SH
   UNSIGNED="$DIST/fanginput-unsigned.pkg"
   xattr -cr "$SCRIPTS" 2>/dev/null || true
   find "$SCRIPTS" -name "._*" -delete
-  pkgbuild --root "$ROOT" --identifier "com.yg.inputmethod.BestInput.pkg" \
+  pkgbuild --root "$ROOT" --identifier "com.yg.inputmethod.fanginput.pkg" \
     --version "$VERSION" --install-location "/" --ownership recommended --scripts "$SCRIPTS" "$UNSIGNED"
 
   if [ -n "$PKG_ID" ]; then

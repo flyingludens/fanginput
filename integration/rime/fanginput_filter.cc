@@ -1,19 +1,19 @@
-// bestinput_filter.cc —— 排序插件骨架实现
+// fanginput_filter.cc —— 排序插件骨架实现
 //
 // 只写「接入」与「流程」，不重复实现算法：打分、衰减、封顶、门控的语义以
 // proto/engine.py 为准（那边有 14 条断言），这里是把同一套逻辑翻成 C++。
 //
 // 待办（首次编译前必须补齐）：
-//   1. BestInputStore 的落盘（append-only log + 快照），见 docs/04-原型设计.md §3；
-//   2. 配置读取（bestinput/* 命名空间）；
+//   1. FangInputStore 的落盘（append-only log + 快照），见 docs/04-原型设计.md §3；
+//   2. 配置读取（fanginput/* 命名空间）；
 //   3. 与前端约定 client/app_id 属性名。
 
 #include <rime/engine.h>
 #include <rime/context.h>
 #include <rime/gear/translator_commons.h>
 
-#include "bestinput_filter.h"
-#include "bestinput_store.h"
+#include "fanginput_filter.h"
+#include "fanginput_store.h"
 
 namespace rime {
 
@@ -41,11 +41,11 @@ an<Candidate> RankedTranslation::Peek() {
   return ranked_[cursor_];
 }
 
-// ---------------------------------------------------------------- BestInputFilter
+// ---------------------------------------------------------------- FangInputFilter
 
-BestInputFilter::BestInputFilter(const Ticket& ticket) : Filter(ticket) {
+FangInputFilter::FangInputFilter(const Ticket& ticket) : Filter(ticket) {
   LoadConfig();
-  store_ = std::make_shared<BestInputStore>();
+  store_ = std::make_shared<FangInputStore>();
 
   // 学习事件来自 Context 的通知器，而不是自己攒按键流：
   //   engine.cc:142 把 commit_notifier 接到 OnCommit/OnSelect 上，
@@ -58,14 +58,14 @@ BestInputFilter::BestInputFilter(const Ticket& ticket) : Filter(ticket) {
   }
 }
 
-void BestInputFilter::LoadConfig() {
+void FangInputFilter::LoadConfig() {
   // 默认值来自 docs/04-原型设计.md §2 的参数表；用户侧的「学习强度」三档
   // 就是这三组预设：保守 / 标准 / 激进。
   switch_margin_ = 0.40;
   // alpha_ = 3.0; w_fast_ = 0.45; tau_days_ = 21; ...
 }
 
-std::string BestInputFilter::CurrentScope() const {
+std::string FangInputFilter::CurrentScope() const {
   if (!engine_ || !engine_->context()) {
     return "default";
   }
@@ -74,7 +74,7 @@ std::string BestInputFilter::CurrentScope() const {
   return app.empty() ? "default" : app;
 }
 
-an<Translation> BestInputFilter::Apply(an<Translation> translation,
+an<Translation> FangInputFilter::Apply(an<Translation> translation,
                                        CandidateList* candidates) {
   if (!translation || !store_) {
     return translation;
@@ -174,7 +174,7 @@ an<Translation> BestInputFilter::Apply(an<Translation> translation,
   return New<RankedTranslation>(translation, std::move(ranked));
 }
 
-void BestInputFilter::OnCommit(Context* ctx) {
+void FangInputFilter::OnCommit(Context* ctx) {
   if (!ctx || !store_) return;
   const std::string text = ctx->GetCommitText();
   if (text.empty()) return;
@@ -191,7 +191,7 @@ void BestInputFilter::OnCommit(Context* ctx) {
   last_commit_at_ = static_cast<double>(time(nullptr));
 }
 
-void BestInputFilter::OnDelete(Context* ctx) {
+void FangInputFilter::OnDelete(Context* ctx) {
   if (!store_ || last_text_.empty()) return;
   // 注意：这条启发式默认关闭（use_reversal=false）。实测在带换位阈值的配置下是负收益，
   // 见 docs/04-原型设计.md §2.6。要启用必须换成更强条件——「同一 code 在窗口内被重新

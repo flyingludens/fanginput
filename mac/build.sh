@@ -27,9 +27,9 @@ else
   echo "错误：缺少 $FD_DIST/swift（先 node tools/build-web-assets.mjs 或 node tools/gen:tokens）" >&2; exit 1
 fi
 
-swiftc -O -module-name BestInput \
+swiftc -O -module-name FangInput \
   -target "$TARGET" \
-  -import-objc-header Sources/BestInput-Bridging-Header.h \
+  -import-objc-header Sources/FangInput-Bridging-Header.h \
   -framework Cocoa -framework InputMethodKit -framework WebKit \
   Sources/*.swift Sources/Material/*.swift build/RimeBridge.o \
   "$RIMELIB/librime.dylib" -lc++ \
@@ -65,10 +65,10 @@ else
 fi
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-cp Resources/BestInput.icns "$APP/Contents/Resources/BestInput.icns"
+cp Resources/FangInput.icns "$APP/Contents/Resources/FangInput.icns"
 cp Resources/InputMethodIcon.tiff "$APP/Contents/Resources/InputMethodIcon.tiff"
 cp Resources/MenuBarIcon.tiff "$APP/Contents/Resources/MenuBarIcon.tiff"
 # 输入法要注册全局 Mach 服务名（IMK 的连接名），新版 macOS 要求显式声明
-codesign --force --deep --sign - --entitlements Resources/BestInput.entitlements "$APP" >/dev/null 2>&1 || \
+codesign --force --deep --sign - --entitlements Resources/FangInput.entitlements "$APP" >/dev/null 2>&1 || \
   codesign --force --deep --sign - "$APP" >/dev/null 2>&1
 echo "built: $APP"

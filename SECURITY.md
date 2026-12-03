@@ -15,7 +15,7 @@ fanginput runs as an input method, which means it sees every keystroke in every 
 
 ## Logging
 
-`~/Library/Logs/BestInput.log` records keystrokes and query strings when `BESTINPUT_DEBUG=1` is set. Verbose logging is off by default for that reason. If you ship a build that logs by default, treat it as a privacy defect.
+`~/Library/Logs/fanginput.log` records keystrokes and query strings when `FANGINPUT_DEBUG=1` is set. Verbose logging is off by default for that reason. If you ship a build that logs by default, treat it as a privacy defect.
 
 ## Supported versions
 

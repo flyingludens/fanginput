@@ -100,7 +100,7 @@ final class ModelEditorWindow: NSObject {
         guard let web = webView else { return }
         guard let dir = Bundle.main.resourceURL?.appendingPathComponent("web"),
               let index = URL(string: "index.html", relativeTo: dir) else {
-            NSLog("BestInput: 找不到 web 资源目录")
+            NSLog("fanginput: 找不到 web 资源目录")
             return
         }
         web.loadFileURL(index, allowingReadAccessTo: dir)
@@ -230,7 +230,7 @@ final class ModelEditorWindow: NSObject {
             fetchModels(endpoint: ep, key: key)
 
         default:
-            NSLog("BestInput: 模型窗口收到未知命令 \(cmd)")
+            NSLog("fanginput: 模型窗口收到未知命令 \(cmd)")
         }
     }
 

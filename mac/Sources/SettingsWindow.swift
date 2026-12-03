@@ -178,7 +178,7 @@ enum RimeConfig {
         return """
         # Rime dictionary
         # encoding: utf-8
-        # 由 BestInput 导入
+        # 由 fanginput 导入
         ---
         name: \(name)
         version: "1.0"
@@ -231,7 +231,7 @@ enum RimeConfig {
         if on {
             let groups = ["模糊音_z_zh", "模糊音_c_ch", "模糊音_s_sh", "模糊音_nl",
                           "模糊音_hf", "模糊音_kg", "模糊音_rl", "模糊音_en_eng", "模糊音_in_ing"]
-            var lines = ["# 由 BestInput 设置：模糊音（derive 追加别名，精确输入仍优先）",
+            var lines = ["# 由 fanginput 设置：模糊音（derive 追加别名，精确输入仍优先）",
                          "patch:", "  speller/algebra/__patch:", "    - wanxiang_algebra:/base/全拼"]
             for g in groups { lines.append("    - wanxiang_algebra:/\(g)") }
             return write(lines.joined(separator: "\n") + "\n", to: url)
@@ -313,7 +313,7 @@ enum RimeConfig {
                 }
             } else {
                 // 追加到 import_tables 末尾（沿用两空格缩进）
-                lines.insert("  - dicts/\(name)      # 由 BestInput 启用", at: r.bodyEnd)
+                lines.insert("  - dicts/\(name)      # 由 fanginput 启用", at: r.bodyEnd)
             }
         } else {
             if found >= 0 {

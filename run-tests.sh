@@ -50,6 +50,20 @@ else
   fail "update check (编译失败)"; tail -15 "$TMP/upd.log"
 fi
 
+# 4) 英文模式半角标点
+mkdir -p "$TMP/punct"
+cp tests/punctuation_test.swift "$TMP/punct/main.swift"
+cp mac/Sources/Punctuation.swift "$TMP/punct/"
+if swiftc -o "$TMP/punct_bin" "$TMP/punct/main.swift" "$TMP/punct/Punctuation.swift" > "$TMP/punct.log" 2>&1; then
+  if "$TMP/punct_bin" > "$TMP/punct-run.log" 2>&1; then
+    pass "punctuation"
+  else
+    fail "punctuation"; tail -10 "$TMP/punct-run.log"
+  fi
+else
+  fail "punctuation (编译失败)"; tail -15 "$TMP/punct.log"
+fi
+
 echo
 if [ "$FAILED" -eq 0 ]; then echo "全部通过"; else echo "有失败项"; fi
 exit "$FAILED"

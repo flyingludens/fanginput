@@ -33,10 +33,10 @@ int main(int argc, char **argv) {
     traits.data_size = sizeof(RimeTraits);
     traits.shared_data_dir = argv[1];
     traits.user_data_dir = user_dir;
-    traits.distribution_name = "BestInput";
-    traits.distribution_code_name = "bestinput";
+    traits.distribution_name = "FangInput";
+    traits.distribution_code_name = "fanginput";
     traits.distribution_version = "0.1";
-    traits.app_name = "rime.bestinput.ios";
+    traits.app_name = "rime.fanginput.ios";
     traits.min_log_level = 2;
 
     api->setup(&traits);

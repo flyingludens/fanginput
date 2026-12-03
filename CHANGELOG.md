@@ -21,7 +21,7 @@ First release.
 - Model profiles for OpenAI-compatible endpoints, with connection test and model listing filtered to text models.
 - User dictionary pane listing, enabling, and deleting learned entries.
 - `install.sh`, `package.sh` producing a `.pkg` and a `.dmg`.
-- `BESTINPUT_DEBUG=1` verbose logging to `~/Library/Logs/BestInput.log`.
+- `FANGINPUT_DEBUG=1` verbose logging to `~/Library/Logs/fanginput.log`.
 
 ### Changed
 - Repository, package, bundle directory, and executable renamed to `fanginput`. Display name in the input source list is 小方输入法.

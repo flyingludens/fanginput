@@ -91,10 +91,10 @@ static size_t footprintMB(void) {
     traits.data_size = sizeof(RimeTraits);
     traits.shared_data_dir = sharedDir;
     traits.user_data_dir = userDir;
-    traits.distribution_name = "BestInput";
-    traits.distribution_code_name = "bestinput";
+    traits.distribution_name = "FangInput";
+    traits.distribution_code_name = "fanginput";
     traits.distribution_version = "0.1";
-    traits.app_name = "rime.bestinput.ios";
+    traits.app_name = "rime.fanginput.ios";
     traits.min_log_level = 3;   // WARNING 以上；排障改回 2 拿 INFO
 
     rime()->setup(&traits);
@@ -107,7 +107,7 @@ static size_t footprintMB(void) {
     _session = rime()->create_session();
     _ready = _session != 0;
 
-    os_log(OS_LOG_DEFAULT, "BestInput rime ready=%d %.0fms footprint=%zuMB", _ready,
+    os_log(OS_LOG_DEFAULT, "FangInput rime ready=%d %.0fms footprint=%zuMB", _ready,
            (CFAbsoluteTimeGetCurrent() - t0) * 1000, footprintMB());
 }
 

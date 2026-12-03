@@ -10,8 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let connName = Bundle.main.infoDictionary?["InputMethodConnectionName"] as? String
-            ?? "com.yg.inputmethod.BestInput_Connection"
-        let bundleID = Bundle.main.bundleIdentifier ?? "com.yg.inputmethod.BestInput"
+            ?? "com.yg.inputmethod.fanginput_Connection"
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.yg.inputmethod.fanginput"
 
         server = IMKServer(name: connName, bundleIdentifier: bundleID)
         AppState.server = server
@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // MARK: - 数字键策略自检
 
 if CommandLine.arguments.contains("--check-keys") {
-    typealias A = BestInputController.DigitAction
+    typealias A = FangInputController.DigitAction
     var failures = 0
 
     func expect(_ label: String, _ got: A, _ want: A) {
@@ -58,7 +58,7 @@ if CommandLine.arguments.contains("--check-keys") {
     }
 
     func action(_ n: Int, _ count: Int, _ expanded: Bool, _ highlight: Int) -> A {
-        BestInputController.digitAction(for: n, candidateCount: count, expanded: expanded,
+        FangInputController.digitAction(for: n, candidateCount: count, expanded: expanded,
                                         highlight: highlight, columns: RimeConfig.columns)
     }
 
@@ -76,7 +76,7 @@ if CommandLine.arguments.contains("--check-keys") {
     expect("只有 4 个候选按 4", action(4, 4, false, 0), .pick(3))
 
     let punctIn = "你好，世界。「引号」"
-    let punctOut = BestInputController.halfWidthPunctuation(punctIn)
+    let punctOut = Punctuation.halfWidth(punctIn)
     let punctWant = "你好,世界.\"引号\""
     if punctOut == punctWant {
         print("ok   半角标点: \(punctIn) → \(punctOut)")
@@ -250,7 +250,7 @@ if CommandLine.arguments.contains("--preview-polish") {
             let new = "这个方案整体可行，仍需进一步斟酌。"
             let font = AppKitTheme.fontRaw(Md.Typescale.bodyLarge)
             let body = NSMutableAttributedString()
-            let steps = BestInputController.diff(old, new)
+            let steps = FangInputController.diff(old, new)
             let oldFont = AppKitTheme.fontRaw(Md.Typescale.bodyMedium)
             let oldStyle = NSMutableParagraphStyle()
             oldStyle.paragraphSpacing = AppKitTheme.Metrics.spacing4
@@ -485,7 +485,7 @@ if CommandLine.arguments.contains("--register") {
     }
     let url = Bundle.main.bundleURL
     print("TISRegisterInputSource(\(url.path)) = \(InputSource.register(bundleURL: url))")
-    if let s = InputSource.find() {
+    if let s = InputSource.findMode() {
         print("enable = \(InputSource.enable(s)) enabled = \(InputSource.isEnabled(s))")
     } else {
         print("注册后仍查不到：新 bundle id 需要重新登录一次")
@@ -498,7 +498,8 @@ if CommandLine.arguments.contains("--check-source") {
 }
 
 if CommandLine.arguments.contains("--activate") {
-    guard let s = InputSource.find() else {
+    // 选模式条目：父条目不可选中，选它返回成功但不会真的切过去。
+    guard let s = InputSource.findMode() else {
         print("未注册：先跑 --register")
         exit(1)
     }

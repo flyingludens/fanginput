@@ -10,16 +10,25 @@ final class UserWords {
 
     private let fileURL: URL
     private let lock = NSLock()
-    private let ioQueue = DispatchQueue(label: "com.yg.inputmethod.BestInput.userWordsIO")
+    private let ioQueue = DispatchQueue(label: "com.yg.inputmethod.fanginput.userWordsIO")
     private var counts: [String: Int] = [:]
     private var lastResetStamp = UserDefaults.standard.double(forKey: "userWordsResetAt")
     private let maxEntries = 2000
 
     private init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("BestInput", isDirectory: true)
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let base = support.appendingPathComponent("fanginput", isDirectory: true)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         fileURL = base.appendingPathComponent("userWords.json")
+
+        // 改名前的目录叫 BestInput。不搬的话老用户的词频留在旧目录里成为孤儿，
+        // 新位置读不到就当空词库处理，升级一次等于静默清零。
+        let legacy = support.appendingPathComponent("BestInput/userWords.json")
+        if !FileManager.default.fileExists(atPath: fileURL.path),
+           FileManager.default.fileExists(atPath: legacy.path) {
+            try? FileManager.default.copyItem(at: legacy, to: fileURL)
+            Log.write("userWords: 从旧目录迁移词频 \(legacy.path)")
+        }
         reload()
     }
 

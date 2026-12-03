@@ -3,13 +3,13 @@ import InputMethodKit
 
 /// 跨进程通知：输入法识别到新应用时，让设置页刷新懒加载列表。
 enum AppSwitch {
-    static let appsChanged = Notification.Name("com.yg.inputmethod.BestInput.appsChanged")
+    static let appsChanged = Notification.Name("com.yg.inputmethod.fanginput.appsChanged")
 }
 
 enum AppState {
     static var server: IMKServer?
     /// 当前激活的输入控制器。全局热键要在任意应用里触发，只能从这里拿。
-    static weak var activeController: BestInputController?
+    static weak var activeController: FangInputController?
     static let hotKey = HotKey()
     /// 建议是异步回来的，全局递增以作废过期请求
     static var polishGeneration = 0
@@ -23,8 +23,8 @@ enum AppState {
 /// 这里不实现任何输入法逻辑：按键原样转成 X11 keysym 交给 librime，
 /// 候选、预编辑串、翻页、用户词典、模糊音、简拼、整句 N-best 全部由引擎给。
 /// 本文件只负责三件事：把按键送进去、把 marked text 显示出来、把上屏文本插进客户端。
-@objc(BestInputController)
-final class BestInputController: IMKInputController {
+@objc(FangInputController)
+final class FangInputController: IMKInputController {
     private let candidatePanel = CandidatePanel()
     private var candidates: [String] = []
     /// 显示下标 → rime 下标（用户词频重排后，选择仍要落到正确的候选）
@@ -240,7 +240,11 @@ final class BestInputController: IMKInputController {
         if AppState.englishMode {
             let v = scalar.value
             if v < 0x20 || v == 0x7F || (0xF700 ... 0xF8FF).contains(v) { return false }
-            client?.insertText(string, replacementRange: NSRange(location: NSNotFound, length: 0))
+            // 英文模式一律半角标点。键盘布局是拼音布局时，, 键给的 characters 直接是
+            // 全角「，」，原样上屏就成了中英混排；这里按半角转一道。
+            // 不受 Prefs.asciiPunct 影响：那个开关管的是中文上屏，英文模式没有全角的需求。
+            client?.insertText(Punctuation.halfWidth(string),
+                               replacementRange: NSRange(location: NSNotFound, length: 0))
             return true
         }
 
@@ -370,8 +374,8 @@ final class BestInputController: IMKInputController {
 
     private func flushCommit() {
         if let text = RimeBridge.shared().takeCommit(), !text.isEmpty {
-            let out = Prefs.asciiPunct ? Self.halfWidthPunctuation(text) : text
-            // 上屏原文含用户隐私：只有 BESTINPUT_DEBUG=1 才记录，且只记长度
+            let out = Prefs.asciiPunct ? Punctuation.halfWidth(text) : text
+            // 上屏原文含用户隐私：只有 FANGINPUT_DEBUG=1 才记录，且只记长度
             if Log.verbose { Log.write("commit: n=\((out as NSString).length)") }
             client?.insertText(out, replacementRange: NSRange(location: NSNotFound, length: 0))
             UserWords.shared.record(out)
@@ -734,17 +738,6 @@ final class BestInputController: IMKInputController {
         PolishPanel.shared.hidePanel()
     }
 
-    /// 全角标点转半角。只转标点本身，词里的汉字与字母不动。
-    static func halfWidthPunctuation(_ text: String) -> String {
-        let map: [Character: Character] = [
-            "，": ",", "。": ".", "、": ",", "；": ";", "：": ":",
-            "？": "?", "！": "!", "“": "\"", "”": "\"", "「": "\"", "」": "\"",
-            "‘": "'", "’": "'",
-            "（": "(", "）": ")", "【": "[", "】": "]", "《": "<", "》": ">",
-        ]
-        return String(text.map { map[$0] ?? $0 })
-    }
-
     private func refresh() {
         // 一次 get_context 取齐 preedit / 候选 / 页码，避免刷新时 5~6 次 context 深拷贝
         let snap = RimeBridge.shared().snapshot()
@@ -783,7 +776,7 @@ final class BestInputController: IMKInputController {
             updateCandidates((snap["candidates"] as? [String]) ?? [])
         }
         updatePanel(snapshot: snap)
-        // 按键级明细含用户输入原文，默认关（隐私）；抓现场时 BESTINPUT_DEBUG=1
+        // 按键级明细含用户输入原文，默认关（隐私）；抓现场时 FANGINPUT_DEBUG=1
         if Log.verbose {
             Log.write("query: preedit=\(preedit) n=\(candidates.count) top=\(candidates.prefix(5))")
         }
@@ -968,7 +961,7 @@ final class BestInputController: IMKInputController {
     /// 否则一直退回方法级的 tsInputMethodIconFileKey（尺寸小一半）。
     override func modes(_ sender: Any!) -> [AnyHashable: Any]! {
         return [
-            "com.yg.inputmethod.BestInput.mode": [
+            "com.yg.inputmethod.fanginput.mode": [
                 "TISIntendedLanguage": "zh-Hans",
                 "tsInputModePrimaryInScriptKey": true,
                 "tsInputModeMenuIconFileKey": "InputMethodIcon.tiff",

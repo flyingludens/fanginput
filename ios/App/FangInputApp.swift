@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct BestInputApp: App {
+struct FangInputApp: App {
     var body: some Scene {
         WindowGroup { ContentView() }
     }

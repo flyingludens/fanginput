@@ -7,7 +7,7 @@
 # 路径指到其 src/ 目录（或用同版本源码头文件）。
 
 cmake_minimum_required(VERSION 3.16)
-project(rime-bestinput CXX)
+project(rime-fanginput CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,25 +15,25 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(RIME REQUIRED rime)
 
-add_library(rime-bestinput MODULE
-  bestinput_filter.cc
-  bestinput_store.cc
-  bestinput_module.cc
+add_library(rime-fanginput MODULE
+  fanginput_filter.cc
+  fanginput_store.cc
+  fanginput_module.cc
 )
 
-target_include_directories(rime-bestinput PRIVATE ${RIME_INCLUDE_DIRS})
-target_link_libraries(rime-bestinput PRIVATE ${RIME_LIBRARIES})
+target_include_directories(rime-fanginput PRIVATE ${RIME_INCLUDE_DIRS})
+target_link_libraries(rime-fanginput PRIVATE ${RIME_LIBRARIES})
 
-set_target_properties(rime-bestinput PROPERTIES
+set_target_properties(rime-fanginput PROPERTIES
   PREFIX ""
-  OUTPUT_NAME "rime-bestinput"
+  OUTPUT_NAME "rime-fanginput"
 )
 
-install(TARGETS rime-bestinput
+install(TARGETS rime-fanginput
   LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/rime-plugins
 )
 
 # 独立冒烟测试：只编 store（无 librime 依赖），用来守住核心数学不被改坏。
 #   cmake --build . --target test_store && ./test_store
-add_executable(test_store test_store.cc bestinput_store.cc)
+add_executable(test_store test_store.cc fanginput_store.cc)
 target_include_directories(test_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

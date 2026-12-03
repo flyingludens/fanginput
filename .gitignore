@@ -2,7 +2,7 @@
 __pycache__/
 *.pyc
 mac/build/
-ios/BestInput.xcodeproj/
+ios/FangInput.xcodeproj/
 ios/Resources/lexicon.tsv
 /build/
 /ios/Resources/rime-data

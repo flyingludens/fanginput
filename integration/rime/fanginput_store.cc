@@ -1,9 +1,9 @@
-// bestinput_store.cc —— 打分与学习状态的实现
+// fanginput_store.cc —— 打分与学习状态的实现
 //
 // 与 proto/engine.py 一一对应；Python 那边的 14 条断言是这个文件的行为规格。
 // 这个文件只依赖标准库，可以单独编译（见文件末尾注释的验证命令）。
 
-#include "bestinput_store.h"
+#include "fanginput_store.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,7 +26,7 @@ inline std::string Key(const std::string& a, const std::string& b, const std::st
 
 // ---------------------------------------------------------------- Track
 
-void BestInputStore::Track::Add(const std::string& scope, const std::string& code,
+void FangInputStore::Track::Add(const std::string& scope, const std::string& code,
                                 const std::string& text, double now) {
   const std::string key = Key(scope, code, text);
   auto it = counts.find(key);
@@ -58,7 +58,7 @@ void BestInputStore::Track::Add(const std::string& scope, const std::string& cod
   }
 }
 
-void BestInputStore::Track::CountsFor(const std::string& scope, const std::string& code,
+void FangInputStore::Track::CountsFor(const std::string& scope, const std::string& code,
                                       const std::vector<std::string>& texts, double now,
                                       std::vector<double>* out, double* total) const {
   out->assign(texts.size(), 0.0);
@@ -74,7 +74,7 @@ void BestInputStore::Track::CountsFor(const std::string& scope, const std::strin
 
 // ---------------------------------------------------------------- ScoreAll
 
-std::vector<double> BestInputStore::ScoreAll(const std::string& scope,
+std::vector<double> FangInputStore::ScoreAll(const std::string& scope,
                                              const std::string& code,
                                              const std::vector<std::string>& texts,
                                              const std::vector<double>& static_logp,
@@ -169,7 +169,7 @@ std::vector<double> BestInputStore::ScoreAll(const std::string& scope,
 
 // ---------------------------------------------------------------- 观测
 
-void BestInputStore::ObserveCommit(const std::string& scope, const std::string& code,
+void FangInputStore::ObserveCommit(const std::string& scope, const std::string& code,
                                    const std::string& text, const std::string& prev_text,
                                    double now) {
   slow_.Add(scope, code, text, now);
@@ -185,7 +185,7 @@ void BestInputStore::ObserveCommit(const std::string& scope, const std::string& 
   }
 }
 
-void BestInputStore::ObserveReversal(const std::string& scope, const std::string& code,
+void FangInputStore::ObserveReversal(const std::string& scope, const std::string& code,
                                      const std::string& text, double now, double factor) {
   // 乘因子而不是减一：一次误判压不垮长期习惯，连续两次就能翻过来。
   for (Track* tr : {&slow_, &fast_}) {
@@ -196,7 +196,7 @@ void BestInputStore::ObserveReversal(const std::string& scope, const std::string
   }
 }
 
-void BestInputStore::SetOverride(const std::string& code, const std::string& text,
+void FangInputStore::SetOverride(const std::string& code, const std::string& text,
                                  Override kind) {
   const std::string key = Key(code, text);
   if (kind == Override::kNone) {
@@ -206,13 +206,13 @@ void BestInputStore::SetOverride(const std::string& code, const std::string& tex
   }
 }
 
-BestInputStore::Override BestInputStore::GetOverride(const std::string& code,
+FangInputStore::Override FangInputStore::GetOverride(const std::string& code,
                                                     const std::string& text) const {
   auto it = overrides_.find(Key(code, text));
   return it == overrides_.end() ? Override::kNone : it->second;
 }
 
-size_t BestInputStore::Prune(double now, double threshold) {
+size_t FangInputStore::Prune(double now, double threshold) {
   // 指数衰减只是渐近回退，不清理会留下永远存在的一点点证据。
   size_t removed = 0;
   for (Track* tr : {&slow_, &fast_}) {
@@ -248,7 +248,7 @@ size_t BestInputStore::Prune(double now, double threshold) {
   return removed;
 }
 
-double BestInputStore::EvidenceTotal(const std::string& scope, const std::string& code,
+double FangInputStore::EvidenceTotal(const std::string& scope, const std::string& code,
                                      double now, bool fast_track) const {
   const Track* tr = fast_track ? &fast_ : &slow_;
   double total = 0.0;

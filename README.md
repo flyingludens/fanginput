@@ -49,8 +49,8 @@ Verify the install:
 ```console
 $ ls ~/Library/Input\ Methods/fanginput.app/Contents/MacOS/
 fanginput
-$ tail -3 ~/Library/Logs/BestInput.log
-[2026-12-03 04:06:07] server created: com.yg.inputmethod.BestInput_Connection ok=true
+$ tail -3 ~/Library/Logs/fanginput.log
+[2026-12-03 04:06:07] server created: com.yg.inputmethod.fanginput_Connection ok=true
 [2026-12-03 04:06:07] librime setup 361 ms ready=yes
 [2026-12-03 04:06:07] hotkey Cmd+; register=true
 ```
@@ -102,10 +102,10 @@ Style changes require the library's full check:
 $ cd ../fang-material-style && npm run check
 ```
 
-Debug logging is off by default. Set `BESTINPUT_DEBUG=1` when launching the binary to log every keystroke and query:
+Debug logging is off by default. Set `FANGINPUT_DEBUG=1` when launching the binary to log every keystroke and query:
 
 ```console
-$ BESTINPUT_DEBUG=1 ~/Library/Input\ Methods/fanginput.app/Contents/MacOS/fanginput
+$ FANGINPUT_DEBUG=1 ~/Library/Input\ Methods/fanginput.app/Contents/MacOS/fanginput
 ```
 
 ## Contributing

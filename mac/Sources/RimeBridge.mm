@@ -50,9 +50,9 @@ static RimeApi *rime(void) {
     // 必须给绝对路径：user_data_dir 传空串会让 librime 报
     // "Error creating user data dir"，配置加载不出来，候选永远是空。
     static char dataDir[PATH_MAX];
-    // 预览/自检时可以指向一份数据副本（BESTINPUT_RIME_DIR），避免与正在运行的
+    // 预览/自检时可以指向一份数据副本（FANGINPUT_RIME_DIR），避免与正在运行的
     // 输入法争抢 userdb 的 leveldb 锁
-    const char *override = getenv("BESTINPUT_RIME_DIR");
+    const char *override = getenv("FANGINPUT_RIME_DIR");
     if (override && *override) {
         snprintf(dataDir, sizeof(dataDir), "%s", override);
     } else {
@@ -64,10 +64,10 @@ static RimeApi *rime(void) {
     traits.data_size = sizeof(RimeTraits);
     traits.shared_data_dir = dataDir;
     traits.user_data_dir = dataDir;
-    traits.distribution_name = "BestInput";
-    traits.distribution_code_name = "bestinput";
+    traits.distribution_name = "fanginput";
+    traits.distribution_code_name = "fanginput";
     traits.distribution_version = "0.1";
-    traits.app_name = "rime.bestinput";
+    traits.app_name = "rime.fanginput";
     traits.min_log_level = 2;
 
     rime()->setup(&traits);
@@ -131,7 +131,7 @@ static RimeApi *rime(void) {
     // 外来格式产物的校验和照样能对上，maintenance 的时间戳/校验和检查
     // 会判定「最新」跳过重建——只有文件不在了，编译器才必须重编。
     // 只删 *.prism.bin：table/reverse 的格式两代一致，没必要陪着重编 58MB。
-    // 必须用 setup 解析出的最终数据目录（含 BESTINPUT_RIME_DIR 覆盖），
+    // 必须用 setup 解析出的最终数据目录（含 FANGINPUT_RIME_DIR 覆盖），
     // 否则删的是真实用户目录的 prism、重建的却是覆盖副本。
     NSString *baseDir = _dataDir ?: [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Rime"];
     NSString *buildDir = [baseDir stringByAppendingPathComponent:@"build"];

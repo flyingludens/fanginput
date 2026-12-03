@@ -17,11 +17,11 @@ if [ ! -f Resources/rime-data/build/wanxiang.table.bin ]; then
 fi
 
 xcodegen generate
-xcodebuild -project BestInput.xcodeproj -scheme BestInput -configuration Debug \
+xcodebuild -project FangInput.xcodeproj -scheme FangInput -configuration Debug \
   -destination 'generic/platform=iOS' -allowProvisioningUpdates -jobs 2 build
 
 APP=$(find "$TMPDIR/XcodeDerivedData" /tmp/XcodeDerivedData ~/Library/Developer/Xcode/DerivedData \
-  -path "*Build/Products/Debug-iphoneos/BestInput.app" 2>/dev/null | xargs ls -dt 2>/dev/null | head -1)
+  -path "*Build/Products/Debug-iphoneos/FangInput.app" 2>/dev/null | xargs ls -dt 2>/dev/null | head -1)
 [ -z "${APP:-}" ] && { echo "找不到构建产物"; exit 1; }
 
 DEVICE=$(xcrun devicectl list devices 2>/dev/null | awk '/iPhone/ && /available/ {print $NF; exit}')

@@ -1,4 +1,4 @@
-# 小方输入法（BestInput）—— macOS 前端
+# 小方输入法（fanginput）—— macOS 前端
 
 一个能真正装进系统、能打字的输入法前端。引擎是 **librime 1.17**（vendored，
 `mac/vendor/`，带 octagram 语法模型插件），方案配置是 **万象**（在 `~/Library/Rime`，
@@ -108,8 +108,8 @@ cd mac && ./diagnose.sh
 
 ## 日志与隐私
 
-日志在 `~/Library/Logs/BestInput.log`：默认记**上屏与错误**；每次按键的 preedit 与候选
-明细只在 `BESTINPUT_DEBUG=1` 时记录（抓现场用，平时关）。文件超 1MB 自动滚动到
+日志在 `~/Library/Logs/fanginput.log`：默认记**上屏与错误**；每次按键的 preedit 与候选
+明细只在 `FANGINPUT_DEBUG=1` 时记录（抓现场用，平时关）。文件超 1MB 自动滚动到
 `.log.1`。日志内容含你打过的中文——反馈问题时只贴需要的行，别整份公开。
 
 ## 构建

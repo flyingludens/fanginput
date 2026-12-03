@@ -2,7 +2,7 @@
 
 ## Where to ask
 
-Open a GitHub issue for bugs, and for design questions about the scoring model. Include the macOS version, the Rime schema you are running, and the last few lines of `~/Library/Logs/BestInput.log`.
+Open a GitHub issue for bugs, and for design questions about the scoring model. Include the macOS version, the Rime schema you are running, and the last few lines of `~/Library/Logs/fanginput.log`.
 
 ## Pull requests
 

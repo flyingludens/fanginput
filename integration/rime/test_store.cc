@@ -4,9 +4,9 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-#include "bestinput_store.h"
+#include "fanginput_store.h"
 
-using rime::BestInputStore;
+using rime::FangInputStore;
 
 static std::vector<size_t> Ranked(const std::vector<double>& s) {
   std::vector<size_t> idx(s.size());
@@ -21,7 +21,7 @@ int main() {
 
   // 1) 没有证据时，排序与静态同序
   {
-    BestInputStore st;
+    FangInputStore st;
     auto s = st.ScoreAll("app", "c", texts, static_logp, "", 1000.0);
     auto order = Ranked(s);
     assert(order[0] == 0 && order[1] == 1 && order[2] == 2);
@@ -29,7 +29,7 @@ int main() {
 
   // 2) 两次上屏把第三位顶到首位
   {
-    BestInputStore st;
+    FangInputStore st;
     double t = 1000.0;
     st.ObserveCommit("app", "c", "丙", "", t);
     st.ObserveCommit("app", "c", "丙", "", t + 30);
@@ -41,7 +41,7 @@ int main() {
 
   // 3) 作用域隔离
   {
-    BestInputStore st;
+    FangInputStore st;
     double t = 1000.0;
     for (int i = 0; i < 5; ++i) st.ObserveCommit("work", "c", "丙", "", t + i * 30);
     auto a = Ranked(st.ScoreAll("work", "c", texts, static_logp, "", t + 200));
@@ -52,7 +52,7 @@ int main() {
 
   // 4) 长间隔衰减后让位给静态第一
   {
-    BestInputStore st;
+    FangInputStore st;
     double t = 1000.0;
     for (int i = 0; i < 10; ++i) st.ObserveCommit("app", "c", "丙", "", t + i * 30);
     const double day = 86400.0;
@@ -63,19 +63,19 @@ int main() {
 
   // 5) pin / ban
   {
-    BestInputStore st;
-    st.SetOverride("c", "丙", BestInputStore::Override::kPin);
+    FangInputStore st;
+    st.SetOverride("c", "丙", FangInputStore::Override::kPin);
     auto s = st.ScoreAll("app", "c", texts, static_logp, "", 1000.0);
     assert(Ranked(s)[0] == 2);
-    st.SetOverride("c", "丙", BestInputStore::Override::kNone);
-    st.SetOverride("c", "甲", BestInputStore::Override::kBan);
+    st.SetOverride("c", "丙", FangInputStore::Override::kNone);
+    st.SetOverride("c", "甲", FangInputStore::Override::kBan);
     s = st.ScoreAll("app", "c", texts, static_logp, "", 1000.0);
     assert(Ranked(s)[0] == 1);
   }
 
   // 6) 回删信号降低证据
   {
-    BestInputStore st;
+    FangInputStore st;
     double t = 1000.0;
     st.ObserveCommit("app", "c", "丙", "", t);
     auto before = st.ScoreAll("app", "c", texts, static_logp, "", t + 1)[2];
@@ -88,7 +88,7 @@ int main() {
   // 7) 封顶是「总证据」上限：新候选的首个证据也必须计入（regression：
   //    曾因 sums 漏记新条目，桶内实际证据能超出 cap=24）
   {
-    BestInputStore st;
+    FangInputStore st;
     double t = 1000.0;
     for (int i = 0; i < 23; ++i) st.ObserveCommit("app", "c", "甲", "", t + i * 30);
     st.ObserveCommit("app", "c", "乙", "", t + 23 * 30);

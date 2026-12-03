@@ -14,8 +14,8 @@ struct KeyboardSettings: Codable, Equatable {
 
 enum SharedSettings {
     /// 与两个 target 的 entitlements（keychain-access-groups）保持一致
-    static let accessGroup = "24755ZUD99.com.yg.inputmethod.bestinput"
-    private static let service = "com.yg.inputmethod.bestinput.settings"
+    static let accessGroup = "24755ZUD99.com.yg.inputmethod.fanginput"
+    private static let service = "com.yg.inputmethod.fanginput.settings"
     private static let account = "keyboard"
 
     static func load() -> KeyboardSettings {

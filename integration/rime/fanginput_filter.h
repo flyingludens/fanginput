@@ -1,4 +1,4 @@
-// bestinput_filter.h —— 接进 librime 的排序插件骨架
+// fanginput_filter.h —— 接进 librime 的排序插件骨架
 //
 // 定位：插在 engine/filters 流水线里，拿到上游（script_translator）已经产出的候选，
 // 用 proto/engine.py 里那套打分重排。不改解码、不改词典格式。
@@ -8,8 +8,8 @@
 // RIME_REGISTER_MODULE），但还没有在本机编译过——首次落地时要补 CMake 目标与
 // 上游头文件路径，并以 proto/test_engine.py 的行为为验收。
 
-#ifndef RIME_BESTINPUT_FILTER_H_
-#define RIME_BESTINPUT_FILTER_H_
+#ifndef RIME_FANGINPUT_FILTER_H_
+#define RIME_FANGINPUT_FILTER_H_
 
 #include <map>
 #include <memory>
@@ -24,7 +24,7 @@
 
 namespace rime {
 
-class BestInputStore;  // 学习状态：慢层/快层计数、bigram、pin/demote/ban
+class FangInputStore;  // 学习状态：慢层/快层计数、bigram、pin/demote/ban
 
 // 重新排列后的候选序列。上游 Translation 是惰性的，这里只在需要时物化前 N 个，
 // 避免「每键重排全部候选」——见 docs/03-性能基线.md 的瓶颈 #1。
@@ -42,14 +42,14 @@ class RankedTranslation : public Translation {
   bool exhausted_ = false;
 };
 
-class BestInputFilter : public Filter {
+class FangInputFilter : public Filter {
  public:
-  explicit BestInputFilter(const Ticket& ticket);
+  explicit FangInputFilter(const Ticket& ticket);
 
   an<Translation> Apply(an<Translation> translation,
                         CandidateList* candidates) override;
 
-  // 配置入口：bestinput/switch_margin、bestinput/tau_days、bestinput/alpha ...
+  // 配置入口：fanginput/switch_margin、fanginput/tau_days、fanginput/alpha ...
   void LoadConfig();
 
  private:
@@ -64,7 +64,7 @@ class BestInputFilter : public Filter {
   void OnDelete(Context* ctx);
   std::string CurrentScope() const;  // 前端通过 RimeSetProperty 传 client/app_id
 
-  std::shared_ptr<BestInputStore> store_;
+  std::shared_ptr<FangInputStore> store_;
   double switch_margin_ = 0.40;
   bool use_reversal_ = false;  // 回删即误选的启发式：默认关闭，理由见 .cc
   // (作用域, code) → (时间戳, 上一次展示的候选下标序)，用于换位阈值
@@ -79,4 +79,4 @@ class BestInputFilter : public Filter {
 
 }  // namespace rime
 
-#endif  // RIME_BESTINPUT_FILTER_H_
+#endif  // RIME_FANGINPUT_FILTER_H_

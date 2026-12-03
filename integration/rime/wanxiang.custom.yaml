@@ -2,23 +2,23 @@
 # 重排的是「已经合并同形候选」的最终列表）。
 #
 # 为什么叫这个名字：librime 的 patch 必须长成 <目标>.custom.yaml 才会被应用——
-# 之前叫 bestinput.schema.yaml，内容是 patch 格式、文件名却是 schema 定义，
+# 之前叫 fanginput.schema.yaml，内容是 patch 格式、文件名却是 schema 定义，
 # librime 会当 schema 加载并报错跳过。目标方案按当前活方案定为 wanxiang；
 # 如果要挂到 rime_ice，把文件改名成 rime_ice.custom.yaml 即可。
 #
 # 用法：把本文件复制进 ~/Library/Rime/（与 wanxiang.schema.yaml 同级）后重新部署。
-# 注意：插件本体（rime-bestinput.dylib）要先按 CMakeLists 构建并放进 librime 的
-# 插件搜索路径，否则部署日志会报 unknown component bestinput_ranker。
+# 注意：插件本体（rime-fanginput.dylib）要先按 CMakeLists 构建并放进 librime 的
+# 插件搜索路径，否则部署日志会报 unknown component fanginput_ranker。
 #
 # @next = 追加到 filters 列表末尾（等价于排在 uniquifier 之后）。
 
 patch:
-  engine/filters/@next: bestinput_ranker
+  engine/filters/@next: fanginput_ranker
 
   # 学习强度三档：保守 / 标准 / 激进。对应 docs/04-原型设计.md §5 的设置项。
   # 注意：LoadConfig() 还是骨架（TODO），这些参数目前没人读——先把管线接通，
   # 再让插件从这里取值，别让「配置文件里有」造成「已经生效」的错觉。
-  bestinput:
+  fanginput:
     switch_margin: 0.40      # 换位阈值：越大越稳，越小越跟手
     alpha: 3.0               # 先验强度（等效上屏次数）
     tau_days: 21             # 慢层时间常数

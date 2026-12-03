@@ -49,8 +49,8 @@ $ ./install.sh
 ```console
 $ ls ~/Library/Input\ Methods/fanginput.app/Contents/MacOS/
 fanginput
-$ tail -3 ~/Library/Logs/BestInput.log
-[2026-12-03 04:06:07] server created: com.yg.inputmethod.BestInput_Connection ok=true
+$ tail -3 ~/Library/Logs/fanginput.log
+[2026-12-03 04:06:07] server created: com.yg.inputmethod.fanginput_Connection ok=true
 [2026-12-03 04:06:07] librime setup 361 ms ready=yes
 [2026-12-03 04:06:07] hotkey Cmd+; register=true
 ```
@@ -102,10 +102,10 @@ $ swift tests/candidate_placement_test.swift
 $ cd ../fang-material-style && npm run check
 ```
 
-调试日志默认关闭。启动二进制时设 `BESTINPUT_DEBUG=1` 才会记录每个按键与查询：
+调试日志默认关闭。启动二进制时设 `FANGINPUT_DEBUG=1` 才会记录每个按键与查询：
 
 ```console
-$ BESTINPUT_DEBUG=1 ~/Library/Input\ Methods/fanginput.app/Contents/MacOS/fanginput
+$ FANGINPUT_DEBUG=1 ~/Library/Input\ Methods/fanginput.app/Contents/MacOS/fanginput
 ```
 
 ## 参与

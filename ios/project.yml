@@ -1,4 +1,4 @@
-name: BestInput
+name: FangInput
 options:
   bundleIdPrefix: com.yg
   deploymentTarget:
@@ -14,20 +14,20 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
-  BestInput:
+  FangInput:
     type: application
     platform: iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.yg.inputmethod.bestinput
+        PRODUCT_BUNDLE_IDENTIFIER: com.yg.inputmethod.fanginput
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     sources:
       - App
       - Shared
     entitlements:
-      path: App/BestInput.entitlements
+      path: App/FangInput.entitlements
     dependencies:
-      - target: BestInputKeyboard
+      - target: FangInputKeyboard
         embed: true
     info:
       path: App/Info.plist
@@ -37,12 +37,12 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
 
-  BestInputKeyboard:
+  FangInputKeyboard:
     type: app-extension
     platform: iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.yg.inputmethod.bestinput.keyboard
+        PRODUCT_BUNDLE_IDENTIFIER: com.yg.inputmethod.fanginput.keyboard
         SWIFT_OBJC_BRIDGING_HEADER: Keyboard/Keyboard-Bridging-Header.h
         HEADER_SEARCH_PATHS: "$(SRCROOT)/vendor"
         LIBRARY_SEARCH_PATHS: "$(SRCROOT)/vendor"
@@ -54,7 +54,7 @@ targets:
         type: folder
         buildPhase: resources
     entitlements:
-      path: Keyboard/BestInputKeyboard.entitlements
+      path: Keyboard/FangInputKeyboard.entitlements
     info:
       path: Keyboard/Info.plist
       properties:

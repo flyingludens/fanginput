@@ -1,4 +1,4 @@
-// bestinput_store.h —— 学习状态与打分
+// fanginput_store.h —— 学习状态与打分
 //
 // 语义以 proto/engine.py 为准（那里有 14 条断言），这里是同一套逻辑的 C++ 形态：
 //   p0        = 候选集内 softmax(static_logp)
@@ -13,8 +13,8 @@
 //   3. 单个 (作用域, code) 的证据总量封顶，超出按比例压缩；
 //   4. pin / demote / ban 与学习状态分开存，清空学习不会丢用户的显式意图。
 
-#ifndef RIME_BESTINPUT_STORE_H_
-#define RIME_BESTINPUT_STORE_H_
+#ifndef RIME_FANGINPUT_STORE_H_
+#define RIME_FANGINPUT_STORE_H_
 
 #include <cmath>
 #include <cstdint>
@@ -51,7 +51,7 @@ struct TrackConfig {
   double weight = 0.55;
 };
 
-class BestInputStore {
+class FangInputStore {
  public:
   struct Params {
     TrackConfig slow;
@@ -67,7 +67,7 @@ class BestInputStore {
 
   enum class Override { kNone, kPin, kDemote, kBan };
 
-  BestInputStore() {
+  FangInputStore() {
     // Track 的 cfg 必须从 Params 里取：默认构造的 TrackConfig 是慢层参数，
     // 用错会让快层退化成慢层（编译能过，行为静默改变）。
     slow_.cfg = p_.slow;
@@ -127,4 +127,4 @@ class BestInputStore {
 
 }  // namespace rime
 
-#endif  // RIME_BESTINPUT_STORE_H_
+#endif  // RIME_FANGINPUT_STORE_H_
