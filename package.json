@@ -1,0 +1,50 @@
+{
+  "name": "fanginput",
+  "version": "0.1.0",
+  "description": "小方输入法 — a macOS input method that treats word-frequency learning as an explicit model",
+  "license": "MIT",
+  "author": "flyingludens",
+  "homepage": "https://github.com/flyingludens/fanginput",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/flyingludens/fanginput.git"
+  },
+  "bugs": {
+    "url": "https://github.com/flyingludens/fanginput/issues"
+  },
+  "keywords": [
+    "input-method",
+    "ime",
+    "macos",
+    "pinyin",
+    "rime",
+    "librime",
+    "chinese"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "files": [
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "LICENSE",
+    "bin/",
+    "mac/dist/*.pkg",
+    "mac/dist/*.dmg"
+  ],
+  "bin": {
+    "fanginput": "bin/fanginput.js"
+  },
+  "scripts": {
+    "test": "node --test --test-force-exit tests/architecture.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

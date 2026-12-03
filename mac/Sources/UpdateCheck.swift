@@ -39,7 +39,11 @@ enum UpdateCheck {
         var errorDescription: String? {
             switch self {
             case .network(let m): return "网络错误：\(m)"
-            case .http(let code): return "请求失败：HTTP \(code)"
+            case .http(let code):
+                // 403/429 在 GitHub 上几乎都是未认证请求的限流（每 IP 每小时 60 次），
+                // 给一句能指导下一步的话，比裸的状态码有用。
+                if code == 403 || code == 429 { return "请求太频繁，稍后再试" }
+                return "请求失败：HTTP \(code)"
             case .malformed: return "返回内容无法解析"
             case .noRelease: return "还没有已发布的版本"
             }
