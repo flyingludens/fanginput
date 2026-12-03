@@ -49,6 +49,9 @@ final class SettingsWebView: NSObject {
 
     private func showWindow() {
         pendingShow = false
+        // macOS 14 起 NSApp.activate(ignoringOtherApps:) 不再保证抢到焦点，
+        // 用 NSRunningApplication 的激活接口，再 makeKeyAndOrderFront 落到这个窗口。
+        NSRunningApplication.current.activate(options: [.activateAllWindows])
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
