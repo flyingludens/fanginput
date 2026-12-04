@@ -76,7 +76,7 @@ The model pane configures OpenAI-compatible endpoints used for polish suggestion
 
 ### User dictionary
 
-Learned frequencies live in `~/Library/Rime/*.userdb`, the same place librime keeps them. The user dictionary pane lists, enables, and deletes learned entries.
+Learned frequencies live in `~/Library/Rime/*.userdb`, the same place librime keeps them, maintained by librime itself. The dictionaries pane adds dictionaries and enables or disables the installed ones.
 
 ## Limitations
 

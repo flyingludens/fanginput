@@ -1,7 +1,7 @@
 #!/bin/bash
 # 跑全部测试。用法：./run-tests.sh
 #
-# 两个 Swift 测试都是「单文件 main + 被测源文件」的编译方式，
+# Swift 测试都是「单文件 main + 被测源文件」的编译方式，
 # 顶层代码必须在名为 main.swift 的文件里，所以先拷到临时目录再编。
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -62,6 +62,34 @@ if swiftc -o "$TMP/punct_bin" "$TMP/punct/main.swift" "$TMP/punct/Punctuation.sw
   fi
 else
   fail "punctuation (编译失败)"; tail -15 "$TMP/punct.log"
+fi
+
+# 5) 润色结果区分：请求失败 vs 这句已经够好
+mkdir -p "$TMP/polish"
+cp tests/polish_outcome_test.swift "$TMP/polish/main.swift"
+cp mac/Sources/PolishEngine.swift "$TMP/polish/"
+cat > "$TMP/polish/stub.swift" <<'STUB'
+import Foundation
+// 测试只构造 LLMPolisher，不走 fromDefaults()，这里给最小桩让文件能编过。
+struct ModelProfile { let id = ""; let endpoint = ""; let model = "" }
+enum Prefs {
+    static var selectedProfile: ModelProfile? { nil }
+    static func apiKey(for id: String) -> String { "" }
+}
+enum Log {
+    static var verbose = false
+    static func write(_ msg: String) { }
+}
+STUB
+if swiftc -o "$TMP/polish_bin" "$TMP/polish/main.swift" "$TMP/polish/PolishEngine.swift" \
+     "$TMP/polish/stub.swift" > "$TMP/polish.log" 2>&1; then
+  if "$TMP/polish_bin" > "$TMP/polish-run.log" 2>&1; then
+    pass "polish outcome"
+  else
+    fail "polish outcome"; tail -10 "$TMP/polish-run.log"
+  fi
+else
+  fail "polish outcome (编译失败)"; tail -15 "$TMP/polish.log"
 fi
 
 echo

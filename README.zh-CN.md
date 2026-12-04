@@ -76,7 +76,7 @@ $ tail -3 ~/Library/Logs/fanginput.log
 
 ### 词库
 
-学到的词频存在 `~/Library/Rime/*.userdb`，与 librime 自己存放的位置相同。词库页可以查看、启用、删除已学条目。
+学到的词频存在 `~/Library/Rime/*.userdb`，与 librime 自己存放的位置相同，由 librime 自己维护。词库页可以添加词库、启用或停用已安装的词库。
 
 ## 不支持的
 

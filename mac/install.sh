@@ -11,7 +11,7 @@ if [ -d "/Library/Input Methods/fanginput.app" ]; then
   echo "警告：/Library/Input Methods/fanginput.app 已存在，和用户级副本会重复；先删系统级那份。" >&2
 fi
 mkdir -p "$DEST"
-rm -rf "$DEST/BestInput.app" "$DEST/fanginput.app"
+rm -rf "$DEST/fanginput.app"
 cp -R build/fanginput.app "$DEST/"
 xattr -cr "$DEST/fanginput.app"
 

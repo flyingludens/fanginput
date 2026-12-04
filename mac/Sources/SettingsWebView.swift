@@ -162,8 +162,6 @@ final class SettingsWebView: NSObject {
 
         DispatchQueue.global(qos: .userInitiated).async {
             let dicts = self.dictionaryRows()
-            let userWordCount = UserWords.shared.wordCount
-            let userWordsEnabled = UserWords.shared.enabled
             let payload: [String: Any] = [
                 "themeColor": themeColor,
                 "prefs": prefs,
@@ -176,8 +174,6 @@ final class SettingsWebView: NSObject {
                 "contextLength": contextLength,
                 "appVersion": appVersion,
                 "dicts": dicts,
-                "userWordCount": userWordCount,
-                "userWordsEnabled": userWordsEnabled,
             ]
             guard let data = try? JSONSerialization.data(withJSONObject: payload),
                   let json = String(data: data, encoding: .utf8) else {
@@ -335,14 +331,6 @@ final class SettingsWebView: NSObject {
             guard let id = body["id"] as? String, let v = body["value"] as? Bool else { return }
             RimeConfig.setDictionary(id, enabled: v)
             RimeConfig.redeploy { _ in }
-            refresh()
-        case "resetUserWords":
-            UserWords.shared.reset()
-            refresh()
-        case "revealUserWords":
-            UserWords.shared.revealInFinder()
-        case "setUserWordsEnabled":
-            if let v = body["value"] as? Bool { UserWords.shared.enabled = v }
             refresh()
         case "saveModel":
             guard let p = body["profile"] as? [String: Any],

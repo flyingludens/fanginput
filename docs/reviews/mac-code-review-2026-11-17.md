@@ -41,7 +41,7 @@
 
 ### 6. 自愈逻辑会删掉「真实用户」的 prism
 `mac/Sources/RimeBridge.mm:118`
-`build` 目录硬编码 `~/Library/Rime/build`，但 `setup` 支持 `BESTINPUT_RIME_DIR` 覆盖。开启覆盖时，自愈删的是真实用户目录的 `*.prism.bin`、重建的却是覆盖副本 → 真实配置被破坏、自愈对目标无效。
+`build` 目录硬编码 `~/Library/Rime/build`，但 `setup` 支持 `FANGINPUT_RIME_DIR` 覆盖。开启覆盖时，自愈删的是真实用户目录的 `*.prism.bin`、重建的却是覆盖副本 → 真实配置被破坏、自愈对目标无效。
 > 在 setup 里保存解析后的数据目录，自愈用同一路径拼 `build`。
 
 ### 7. TIS 注册列表可能强解包崩溃

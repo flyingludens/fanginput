@@ -27,10 +27,7 @@ enum AppState {
 final class FangInputController: IMKInputController {
     private let candidatePanel = CandidatePanel()
     private var candidates: [String] = []
-    /// 显示下标 → rime 下标（用户词频重排后，选择仍要落到正确的候选）
-    private var candidateRimeIndex: [Int] = []
     private var lastPreedit = ""
-    private var lastRawCandidates: [String] = []
     private var caretCacheKey = ""
     private var caretCache: NSRect = .zero
     private var lastPanelWords: [String] = []
@@ -378,8 +375,6 @@ final class FangInputController: IMKInputController {
             // 上屏原文含用户隐私：只有 FANGINPUT_DEBUG=1 才记录，且只记长度
             if Log.verbose { Log.write("commit: n=\((out as NSString).length)") }
             client?.insertText(out, replacementRange: NSRange(location: NSNotFound, length: 0))
-            UserWords.shared.record(out)
-            lastRawCandidates = []
         }
     }
 
@@ -456,19 +451,27 @@ final class FangInputController: IMKInputController {
                                 suggestion: nil, near: anchor)
 
         polisher.suggest(mode: mode, selected: isRewrite ? modelBefore : nil,
-                         before: modelBefore, after: pendingAfter) { [weak self] suggestion in
+                         before: modelBefore, after: pendingAfter) { [weak self] outcome in
             DispatchQueue.main.async {
                 guard let self, generation == self.polishGeneration else { return }
-                guard let suggestion else {
-                    PolishPanel.shared.show(title: "没有取到建议",
-                                            body: self.plain("这一句已足够好，或请求失败"),
+                switch outcome {
+                case .nothingToChange:
+                    // 后端跑通了，只是没得改。与请求失败分开说，否则用户分不清该
+                    // 换一句重试、还是该查网络和密钥。
+                    PolishPanel.shared.show(title: "没有可改的地方",
+                                            body: self.plain(isRewrite ? "这一句已经够好"
+                                                                       : "这里接不下去"),
                                             hint: "Esc 关闭", suggestion: nil, near: anchor)
-                    return
+                case .failed(let reason):
+                    PolishPanel.shared.show(title: "请求失败",
+                                            body: self.plain(reason),
+                                            hint: "Esc 关闭", suggestion: nil, near: anchor)
+                case .suggestion(let suggestion):
+                    PolishPanel.shared.show(title: "\(suggestion.mode.verb) · \(suggestion.note)",
+                                            body: self.render(suggestion),
+                                            hint: "Tab 采纳    Esc 忽略",
+                                            suggestion: suggestion, near: anchor)
                 }
-                PolishPanel.shared.show(title: "\(suggestion.mode.verb) · \(suggestion.note)",
-                                        body: self.render(suggestion),
-                                        hint: "Tab 采纳    Esc 忽略",
-                                        suggestion: suggestion, near: anchor)
             }
         }
     }
@@ -753,8 +756,6 @@ final class FangInputController: IMKInputController {
             }
             lastPreedit = ""
             candidates = []
-            candidateRimeIndex = []
-            lastRawCandidates = []
             lastPanelWords = []
             candidatePanel.hidePanel()
             return
@@ -770,10 +771,10 @@ final class FangInputController: IMKInputController {
         // 折叠：只显示当前页。翻页键不属于这里——展开后的滚动由 [ ] 顺带完成。
         if expanded {
             if expandedCache.isEmpty { expandedCache = gatherAllCandidates() }
-            updateCandidates(expandedCache)
+            candidates = expandedCache
         } else {
             expandedCache = []
-            updateCandidates((snap["candidates"] as? [String]) ?? [])
+            candidates = (snap["candidates"] as? [String]) ?? []
         }
         updatePanel(snapshot: snap)
         // 按键级明细含用户输入原文，默认关（隐私）；抓现场时 FANGINPUT_DEBUG=1
@@ -788,17 +789,21 @@ final class FangInputController: IMKInputController {
         let first = RimeBridge.shared().candidates()
         guard !first.isEmpty else { return [] }
         var all = first
+        // 只要 pageDown 被引擎接受了就计数，不管这一页的内容是否可用。
+        // 之前只在「内容有效」时才累加，遇到空页或重复页时提前 break 就把那一次
+        // 翻页漏掉了，引擎停在第 N 页而 UI 显示从第 1 页拼的列表，折叠回落时
+        // 页码提示会偏一页。
         var advanced = 0
         var pages = 0
         while !RimeBridge.shared().isLastPage() {
             // 硬上限 + 页内容去重：引擎翻页状态不推进时，这里会主线程死循环、无界增长
             guard pages < 32 else { break }
             guard RimeBridge.shared().processKey(UInt32(Key.pageDown), modifiers: 0) else { break }
+            advanced += 1
+            pages += 1
             let next = RimeBridge.shared().candidates()
             guard !next.isEmpty, next != Array(all.suffix(next.count)) else { break }
             all += next
-            advanced += 1
-            pages += 1
         }
         for _ in 0 ..< advanced {
             RimeBridge.shared().processKey(UInt32(Key.pageUp), modifiers: 0)
@@ -809,41 +814,12 @@ final class FangInputController: IMKInputController {
     /// 选候选。展开态用的是跨页拼接后的全局序号，折叠态只有当前页，
     /// 两者在 librime 里是两个不同的接口，混用会选中没画出来的词。
     private func pickCandidate(at index: Int) {
-        // index 是显示下标；映射回 rime 下标再选，避免重排后选错词
-        let rimeIndex = candidateRimeIndex.indices.contains(index) ? candidateRimeIndex[index] : index
+        // 候选顺序就是引擎顺序，显示下标即 rime 下标，不需要映射。
         if expanded {
-            _ = RimeBridge.shared().selectCandidate(UInt(max(0, rimeIndex)))
+            _ = RimeBridge.shared().selectCandidate(UInt(max(0, index)))
         } else {
-            _ = RimeBridge.shared().selectCandidate(onCurrentPage: UInt(max(0, rimeIndex)))
+            _ = RimeBridge.shared().selectCandidate(onCurrentPage: UInt(max(0, index)))
         }
-    }
-
-    /// 按用户词频稳定重排候选：出现过的词按次数降序靠前，其余保持 rime 原序。
-    /// 同时写 candidateRimeIndex（显示下标 → rime 下标），选择路径靠它映射回去。
-    /// 候选没变就复用上一次的重排结果，避免逐键重复排序
-    private func updateCandidates(_ raw: [String]) {
-        guard raw != lastRawCandidates else { return }
-        lastRawCandidates = raw
-        candidates = applyBoost(raw)
-    }
-
-    private func applyBoost(_ base: [String]) -> [String] {
-        candidateRimeIndex = Array(base.indices)
-        guard !base.isEmpty else { return base }
-        let counts = UserWords.shared.snapshotCounts()
-        guard !counts.isEmpty else { return base }
-        // 没有候选命中用户词就不排序，避免每键白排一次
-        var matched = false
-        for word in base where counts[word] != nil { matched = true; break }
-        guard matched else { return base }
-        let ordered = base.enumerated().sorted { a, b in
-            let ca = counts[a.element] ?? 0
-            let cb = counts[b.element] ?? 0
-            if ca != cb { return ca > cb }
-            return a.offset < b.offset
-        }
-        candidateRimeIndex = ordered.map { $0.offset }
-        return ordered.map { $0.element }
     }
 
     private func moveWithinRow(_ delta: Int) -> Bool {
@@ -1014,7 +990,6 @@ final class FangInputController: IMKInputController {
         lastPreedit = ""
         comboDown = false
         comboUsed = false
-        lastRawCandidates = []
         caretCacheKey = ""
         lastPanelWords = []
         applyAppMode(for: sender)

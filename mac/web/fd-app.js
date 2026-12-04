@@ -223,8 +223,6 @@ let state = {
   selectedProfileID: null,
   disabledProfileIDs: [],
   dicts: [],
-  userWordCount: 0,
-  userWordsEnabled: true,
   autoAppSwitchEnabled: false,
   knownApps: [],
 }
@@ -745,25 +743,6 @@ function appSwitchPane() {
 
 function dictPane() {
   const frag = document.createDocumentFragment()
-
-  // 用户词库：只做管理——词条是文件里的数据，不在界面上逐条列
-  const userRows = []
-  userRows.push(row([label('用户词库'), grow(), el('span', null, `已记录 ${state.userWordCount || 0} 个词`)]))
-  const recordRow = row([label('记录常用词'), grow()])
-  const recordSw = document.createElement('md-switch')
-  recordSw.selected = state.userWordsEnabled !== false
-  recordSw.addEventListener('change', () => send({ cmd: 'setUserWordsEnabled', value: recordSw.selected }))
-  recordRow.appendChild(recordSw)
-  userRows.push(recordRow)
-  const revealRow = row([label('在访达中显示用户词库文件'), grow()])
-  revealRow.classList.add('fd-clickable')
-  revealRow.onclick = () => send({ cmd: 'revealUserWords' })
-  userRows.push(revealRow)
-  const resetRow = row([label('重置用户词库'), grow()])
-  resetRow.classList.add('fd-clickable')
-  resetRow.onclick = () => send({ cmd: 'resetUserWords' })
-  userRows.push(resetRow)
-  frag.appendChild(card(userRows))
 
   const rows = []
   const addRow = row([label('＋ 添加词库'), grow()])

@@ -58,9 +58,6 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "pkg" ]; then
 #!/bin/bash
 set -e
 APP="/Library/Input Methods/fanginput.app"
-# 清掉旧 bundle（改名前的 BestInput.app）。这里不能删 $APP——postinstall 在 payload
-# 安装之后执行，删它就是删掉刚装好的输入法。
-rm -rf "/Library/Input Methods/BestInput.app"
 # 只保留一份：pkg 装系统级，就删掉当前登录用户的用户级副本
 CONSOLE_USER="$(stat -f%Su /dev/console 2>/dev/null || true)"
 if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
@@ -121,7 +118,7 @@ if [ -d "/Library/Input Methods/fanginput.app" ]; then
 fi
 DEST="$HOME/Library/Input Methods"
 mkdir -p "$DEST"
-rm -rf "$DEST/BestInput.app" "$DEST/fanginput.app"
+rm -rf "$DEST/fanginput.app"
 cp -R "fanginput.app" "$DEST/"
 xattr -cr "$DEST/fanginput.app"
 BIN="$DEST/fanginput.app/Contents/MacOS/fanginput"

@@ -179,14 +179,17 @@ if let i = CommandLine.arguments.firstIndex(of: "--polish-llm-test") {
     group.enter()
     let started = Date()
     var produced = false
-    llm.suggest(mode: .rewrite, selected: arg, before: arg, after: "") { suggestion in
+    llm.suggest(mode: .rewrite, selected: arg, before: arg, after: "") { outcome in
         let spent = Date().timeIntervalSince(started)
-        if let suggestion {
+        switch outcome {
+        case .suggestion(let suggestion):
             produced = true
             print(String(format: "耗时：%.1f 秒", spent))
             print("建议：\(suggestion.replacement)")
-        } else {
-            print(String(format: "耗时：%.1f 秒（无结果）", spent))
+        case .nothingToChange:
+            print(String(format: "耗时：%.1f 秒（原句已够好，无改动）", spent))
+        case .failed(let reason):
+            print(String(format: "耗时：%.1f 秒（请求失败：%@）", spent, reason))
         }
         group.leave()
     }
@@ -210,14 +213,17 @@ if let i = CommandLine.arguments.firstIndex(of: "--continue-test") {
     group.enter()
     let started = Date()
     var produced = false
-    llm.suggest(mode: .continueWriting, selected: nil, before: arg, after: after) { suggestion in
+    llm.suggest(mode: .continueWriting, selected: nil, before: arg, after: after) { outcome in
         let spent = Date().timeIntervalSince(started)
-        if let suggestion {
+        switch outcome {
+        case .suggestion(let suggestion):
             produced = true
             print(String(format: "耗时：%.1f 秒", spent))
             print("续写：\(suggestion.replacement)")
-        } else {
-            print(String(format: "耗时：%.1f 秒（无结果）", spent))
+        case .nothingToChange:
+            print(String(format: "耗时：%.1f 秒（没有可续写的内容）", spent))
+        case .failed(let reason):
+            print(String(format: "耗时：%.1f 秒（请求失败：%@）", spent, reason))
         }
         group.leave()
     }

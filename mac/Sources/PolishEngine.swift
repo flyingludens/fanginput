@@ -40,6 +40,20 @@ struct PolishSuggestion {
     }
 }
 
+/// 一次请求的结果。
+///
+/// 原先用 `PolishSuggestion?`，nil 把「模型认为原句已经够好」和「请求失败」混成
+/// 同一件事——用户看到「这一句已足够好，或请求失败」，既不知道是不是网络问题，
+/// 也没法据此排查。分开之后界面上能各给各的话。
+enum PolishOutcome {
+    /// 拿到了可采纳的建议
+    case suggestion(PolishSuggestion)
+    /// 后端跑通了，但没有可改之处：模型原样返回、规则没命中、本来就没有内容可写
+    case nothingToChange
+    /// 没跑通：网络错误、非 2xx、超时、响应解析失败。带一句能看懂的原因
+    case failed(String)
+}
+
 /// 后端。原型里有两个实现：本地规则（默认，不联网）与 OpenAI 兼容接口。
 protocol Polisher {
     var name: String { get }
@@ -48,7 +62,7 @@ protocol Polisher {
     ///   - before: 光标之前的文字（续写要用，润色用来做上下文）
     /// - Parameter after: 光标之后的文字（续写要把前后接起来）
     func suggest(mode: PolishMode, selected: String?, before: String, after: String,
-                 completion: @escaping (PolishSuggestion?) -> Void)
+                 completion: @escaping (PolishOutcome) -> Void)
 }
 
 // MARK: - 本地规则后端
@@ -58,13 +72,17 @@ struct RulePolisher: Polisher {
     let name = "本地规则"
 
     func suggest(mode: PolishMode, selected: String?, before: String, after: String,
-                 completion: @escaping (PolishSuggestion?) -> Void) {
+                 completion: @escaping (PolishOutcome) -> Void) {
         // 规则能做的只有「把病句改掉」，续写要理解语义，不是规则该干的
         guard mode == .rewrite, let selected else {
-            completion(nil)
+            completion(.nothingToChange)
             return
         }
-        completion(Self.apply(selected, mode: .rewrite))
+        if let out = Self.apply(selected, mode: .rewrite) {
+            completion(.suggestion(out))
+        } else {
+            completion(.nothingToChange)
+        }
     }
 
     /// 规则按「改动最小、理由说得清」筛：宁可少提，不提没法解释的。
@@ -165,7 +183,7 @@ struct LLMPolisher: Polisher {
     }
 
     func suggest(mode: PolishMode, selected: String?, before: String, after: String,
-                 completion: @escaping (PolishSuggestion?) -> Void) {
+                 completion: @escaping (PolishOutcome) -> Void) {
         let payload: String
         switch mode {
         case .rewrite:
@@ -177,7 +195,7 @@ struct LLMPolisher: Polisher {
                 : "【光标前】\n\(before)\n【光标后】\n\(after)"
         }
         guard !payload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            completion(nil)
+            completion(.nothingToChange)
             return
         }
 
@@ -213,7 +231,7 @@ struct LLMPolisher: Polisher {
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         } catch {
             Log.write("polish: 请求体序列化失败 \(error.localizedDescription)")
-            completion(nil)
+            completion(.failed("请求构造失败"))
             return
         }
 
@@ -221,13 +239,30 @@ struct LLMPolisher: Polisher {
             // 401（key 错）/429（限流）/超时/非 2xx 都要能与「模型没给结果」区分，否则用户无法排查。
             if let error {
                 Log.write("polish: 请求失败 \(error.localizedDescription)")
-                completion(nil)
+                let ns = error as NSError
+                let reason: String
+                switch ns.code {
+                case NSURLErrorTimedOut: reason = "请求超时"
+                case NSURLErrorNotConnectedToInternet: reason = "没有网络"
+                case NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost:
+                    reason = "连不上服务端"
+                default: reason = "网络错误（\(ns.code)）"
+                }
+                completion(.failed(reason))
                 return
             }
             if let status = (response as? HTTPURLResponse)?.statusCode,
                !(200 ..< 300).contains(status) {
                 Log.write("polish: HTTP \(status)")
-                completion(nil)
+                let reason: String
+                switch status {
+                case 401, 403: reason = "密钥无效（\(status)）"
+                case 404: reason = "接口地址不对（404）"
+                case 429: reason = "被限流了（429）"
+                case 500 ... 599: reason = "服务端出错（\(status)）"
+                default: reason = "HTTP \(status)"
+                }
+                completion(.failed(reason))
                 return
             }
             guard let data,
@@ -235,24 +270,26 @@ struct LLMPolisher: Polisher {
                   let choices = obj["choices"] as? [[String: Any]],
                   let message = choices.first?["message"] as? [String: Any],
                   let content = message["content"] as? String else {
-                completion(nil)
+                Log.write("polish: 响应解析失败")
+                completion(.failed("响应格式不对"))
                 return
             }
             let out = content.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !out.isEmpty else {
-                completion(nil)
+                completion(.nothingToChange)
                 return
             }
             switch mode {
             case .rewrite:
-                guard out != payload else { completion(nil); return }
-                completion(PolishSuggestion(mode: .rewrite, original: payload,
-                                            replacement: out, note: "模型改写"))
+                // 模型原样返回 = 它认为这句已经够好，这是「没得改」不是「失败」
+                guard out != payload else { completion(.nothingToChange); return }
+                completion(.suggestion(PolishSuggestion(mode: .rewrite, original: payload,
+                                                        replacement: out, note: "模型改写")))
             case .continueWriting:
                 let joined = trimDuplicatePunctuation(previous: before, addition: out, next: after)
-                guard !joined.isEmpty else { completion(nil); return }
-                completion(PolishSuggestion(mode: .continueWriting, original: before,
-                                            replacement: joined, note: "模型续写"))
+                guard !joined.isEmpty else { completion(.nothingToChange); return }
+                completion(.suggestion(PolishSuggestion(mode: .continueWriting, original: before,
+                                                        replacement: joined, note: "模型续写")))
             }
         }.resume()
     }

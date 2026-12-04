@@ -10,11 +10,20 @@ final class PolishPanel: NSPanel {
     private let bodyLabel = NSTextField(wrappingLabelWithString: "")
     private let hintLabel = NSTextField(labelWithString: "Tab 采纳    Esc 忽略")
     private let card = BubbleCard()
+    private let contentStack = NSStackView()
+    /// 卡片的外层容器。比卡片四周各大出 bounceInset，给弹簧回弹留空间。
+    private let container = NSView()
     private(set) var suggestion: PolishSuggestion?
     private var autoHideTask: DispatchWorkItem?
     private var isHiding = false
     private var stackTop: NSLayoutConstraint!
     private var stackBottom: NSLayoutConstraint!
+    private var cardWidth: NSLayoutConstraint!
+    private var cardHeight: NSLayoutConstraint!
+
+    /// 弹簧回弹时卡片最多放大到 1.036 倍（阻尼比 0.355、过冲 30%）。
+    /// 这里按最长边留足余量：内容再长，单边超出量也不会超过这个值。
+    private let bounceInset: CGFloat = 8
 
     private let pad = AppKitTheme.Metrics.spacing12
     private let arrowW: CGFloat = 16
@@ -97,6 +106,11 @@ final class PolishPanel: NSPanel {
         card.wantsLayer = true
         card.layer?.masksToBounds = false
         card.translatesAutoresizingMaskIntoConstraints = false
+        // 弹簧回弹会把卡片放大到约 1.036 倍，窗口按 1.0 倍算尺寸就会在回弹瞬间
+        // 被窗口边界裁掉——表现是气泡上边缘的红框在弹跳时被削掉一截。
+        // 所以卡片不直接当 contentView，外面套一层留足余量的容器。
+        container.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(card)
         card.arrowW = arrowW
         card.arrowH = arrowH
         card.arrowCenterX = arrowCenterX
@@ -114,7 +128,8 @@ final class PolishPanel: NSPanel {
         hintLabel.font = NSFont.systemFont(ofSize: Md.Typescale.labelSmall.px, weight: .regular)
         hintLabel.textColor = Md.Color.outline
 
-        let stack = NSStackView(views: [titleLabel, bodyLabel, hintLabel])
+        let stack = contentStack
+        [titleLabel, bodyLabel, hintLabel].forEach { stack.addArrangedSubview($0) }
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = AppKitTheme.Metrics.spacing8
@@ -128,7 +143,18 @@ final class PolishPanel: NSPanel {
             stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: pad),
             stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -pad),
         ])
-        contentView = card
+        // 卡片尺寸由内容（stack 的四条边）定，这里只把它在容器里居中；
+        // 容器尺寸 = 卡片 + 四周 bounceInset，在 layoutCard 里 setContentSize。
+        cardWidth = card.widthAnchor.constraint(equalToConstant: 0)
+        cardHeight = card.heightAnchor.constraint(equalToConstant: 0)
+        cardWidth.priority = .defaultHigh
+        cardHeight.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            cardWidth, cardHeight,
+            card.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            card.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+        ])
+        contentView = container
     }
 
     /// 箭头朝下（气泡在上）/朝上（气泡在下），并同步标签内边距。
@@ -217,31 +243,37 @@ final class PolishPanel: NSPanel {
 
     /// 返回目标位置；nil 表示没有可用插入点。箭头正对 caret。
     private func layoutCard(above caret: NSRect) -> NSPoint? {
-        guard caret != .zero, let content = contentView else { return nil }
+        guard caret != .zero, contentView != nil else { return nil }
         guard let screen = NSScreen.screens.first(where: {
             $0.frame.contains(NSPoint(x: caret.midX, y: caret.midY))
         }) ?? NSScreen.main else { return nil }
 
         let vf = screen.visibleFrame
-        var size = content.fittingSize
+        // size 是卡片本身的尺寸；窗口要再大出一圈，回弹才不会被边界裁掉。
+        // 不能量 card.fittingSize——它的宽高约束此刻是 0，量出来是 0。
+        // 从内容 stack 反推：宽度 = stack + 左右 pad，高度 = stack + 上下 pad + 箭头。
+        let contentSize = contentStack.fittingSize
+        var size = NSSize(width: contentSize.width + pad * 2,
+                          height: contentSize.height + pad * 2 + arrowH)
         size.width = max(size.width, AppKitTheme.Metrics.controlWidth)
         size.height = max(size.height, AppKitTheme.Metrics.spacing24 * 3)
-        size.width = min(size.width, vf.width - AppKitTheme.Metrics.spacing16)
-        size.height = min(size.height, vf.height - AppKitTheme.Metrics.spacing16)
-        setContentSize(size)
+        let inset = bounceInset
+        size.width = min(size.width, vf.width - AppKitTheme.Metrics.spacing16 - inset * 2)
+        size.height = min(size.height, vf.height - AppKitTheme.Metrics.spacing16 - inset * 2)
+        let windowSize = NSSize(width: size.width + inset * 2, height: size.height + inset * 2)
+        cardWidth.constant = size.width
+        cardHeight.constant = size.height
+        setContentSize(windowSize)
 
-        // 先按「箭头朝下、气泡在光标上方」算位置
-        var y = caret.maxY + AppKitTheme.Metrics.spacing16
-        var below = false
-        if y + size.height > vf.maxY {
-            y = caret.minY - size.height - AppKitTheme.Metrics.spacing16
-            below = true
-        }
-        setArrow(down: !below)
-        y = min(max(y, vf.minY + AppKitTheme.Metrics.spacing4), vf.maxY - size.height - AppKitTheme.Metrics.spacing4)
-        // 窗口 x 让箭头中心对准光标：箭头中心在窗口内是 arrowCenterX
-        var x = caret.minX - arrowCenterX
-        x = min(max(x, vf.minX + AppKitTheme.Metrics.spacing4), vf.maxX - size.width - AppKitTheme.Metrics.spacing4)
-        return NSPoint(x: x, y: y)
+        // 落点与箭头方向交给纯函数，便于单测（见 CandidatePanelPlacement.bubbleWindowY）
+        let placed = CandidatePanelPlacement.bubbleWindowY(
+            caret: caret, cardSize: size, visible: vf, inset: inset,
+            gap: AppKitTheme.Metrics.spacing16, margin: AppKitTheme.Metrics.spacing4)
+        setArrow(down: placed.arrowDown)
+        // 窗口 x 让箭头中心对准光标：箭头中心在窗口内是 inset + arrowCenterX
+        let margin = AppKitTheme.Metrics.spacing4
+        var x = caret.minX - arrowCenterX - inset
+        x = min(max(x, vf.minX + margin), vf.maxX - windowSize.width - margin)
+        return NSPoint(x: x, y: placed.y)
     }
 }

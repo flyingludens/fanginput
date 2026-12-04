@@ -21,4 +21,28 @@ enum CandidatePanelPlacement {
         let h = target.height * s
         return CGRect(x: target.minX, y: target.maxY - h, width: target.width, height: h)
     }
+
+    /// 气泡窗的最终落点与箭头方向（纯函数，便于测试）。
+    ///
+    /// 窗口比卡片四周各大 `inset`，卡片在窗口内居中。夹取必须按**窗口**尺寸算，
+    /// 按卡片尺寸算会让窗口顶越过可见区上沿。箭头方向要按夹取**之后**的位置定，
+    /// 否则夹取把气泡从光标上方翻到下方时，箭头会指反。
+    ///
+    /// - Returns: 窗口原点的 y，以及箭头是否朝下（气泡在光标上方）。
+    static func bubbleWindowY(caret: CGRect, cardSize: CGSize, visible: CGRect,
+                              inset: CGFloat, gap: CGFloat, margin: CGFloat)
+        -> (y: CGFloat, arrowDown: Bool) {
+        var y = caret.maxY + gap
+        if y + cardSize.height > visible.maxY {
+            y = caret.minY - cardSize.height - gap
+        }
+        let lo = visible.minY + margin + inset
+        let hi = visible.maxY - cardSize.height - margin - inset
+        // 卡片比可见区还高时 hi < lo，夹取的上下界颠倒，min(max(...)) 会把窗口
+        // 推到屏幕外。这时放弃「完整可见」，贴住可见区底边，让顶部的溢出由
+        // 窗口系统裁掉——总比整块跑到屏幕外强。
+        y = hi >= lo ? min(max(y, lo), hi) : lo
+        return (y - inset, y >= caret.minY)
+    }
+
 }
