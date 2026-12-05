@@ -65,9 +65,20 @@ else
 fi
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# 输入模式在菜单里显示的名字来自字符串目录（键是 TISInputSourceID）。
+# 缺它系统查不到名字，会退化成显示一串 ID。参照 rime/squirrel 的做法。
+# 输入模式在菜单里显示的名字来自本地化字符串表，键是 TISInputSourceID。
+# xcstrings 是源文件，运行时读的是编译出来的 <lang>.lproj/InfoPlist.strings；
+# 缺这一步系统查不到名字，菜单里就退化成一串 ID。参照 rime/squirrel。
+if command -v xcrun >/dev/null 2>&1; then
+  xcrun xcstringstool compile Resources/InfoPlist.xcstrings \
+    --output-directory "$APP/Contents/Resources" >/dev/null 2>&1 || true
+fi
 cp Resources/FangInput.icns "$APP/Contents/Resources/FangInput.icns"
 cp Resources/InputMethodIcon.tiff "$APP/Contents/Resources/InputMethodIcon.tiff"
 cp Resources/MenuBarIcon.tiff "$APP/Contents/Resources/MenuBarIcon.tiff"
+# 不拷 InputMethodIcon.pdf：Info.plist 四处图标键全指向 tiff，代码也不引用它。
+# 它是早期给 TISIconLabels.CustomIcon 准备的矢量图，那条键已删。
 # 输入法要注册全局 Mach 服务名（IMK 的连接名），新版 macOS 要求显式声明
 codesign --force --deep --sign - --entitlements Resources/FangInput.entitlements "$APP" >/dev/null 2>&1 || \
   codesign --force --deep --sign - "$APP" >/dev/null 2>&1
