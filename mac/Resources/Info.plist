@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh_CN</string>
+	<string>zh-Hans</string>
 	<key>CFBundleDisplayName</key>
 	<string>小方输入法</string>
 	<key>CFBundleExecutable</key>
@@ -14,6 +14,11 @@
 	<string>com.yg.inputmethod.fanginput</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>小方输入法</string>
 	<key>CFBundlePackageType</key>
@@ -41,14 +46,24 @@
 				<string>zh-Hans</string>
 				<key>tsInputModeAlternateMenuIconFileKey</key>
 				<string>InputMethodIcon.tiff</string>
+				<key>tsInputModeCharacterRepertoireKey</key>
+				<array>
+					<string>Hans</string>
+				</array>
 				<key>tsInputModeDefaultStateKey</key>
 				<true/>
 				<key>tsInputModeIsVisibleKey</key>
 				<true/>
+				<key>tsInputModeKeyEquivalentModifiersKey</key>
+				<integer>4608</integer>
 				<key>tsInputModeMenuIconFileKey</key>
+				<string>InputMethodIcon.tiff</string>
+				<key>tsInputModePaletteIconFileKey</key>
 				<string>InputMethodIcon.tiff</string>
 				<key>tsInputModePrimaryInScriptKey</key>
 				<true/>
+				<key>tsInputModeScriptKey</key>
+				<string>smUnicodeScript</string>
 			</dict>
 		</dict>
 		<key>tsVisibleInputModeOrderedArrayKey</key>
@@ -60,12 +75,16 @@
 	<string>com.yg.inputmethod.fanginput_Connection</string>
 	<key>InputMethodServerControllerClass</key>
 	<string>FangInputController</string>
+	<key>InputMethodServerDelegateClass</key>
+	<string>FangInputController</string>
 	<key>LSBackgroundOnly</key>
 	<false/>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>TISInputSourceID</key>
+	<string>com.yg.inputmethod.fanginput</string>
 	<key>tsInputMethodCharacterRepertoireKey</key>
 	<array>
 		<string>Latn</string>

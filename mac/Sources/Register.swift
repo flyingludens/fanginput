@@ -45,6 +45,18 @@ enum InputSource {
         return st == noErr
     }
 
+    /// 启用父条目（`Keyboard Input Method` 那条）。
+    ///
+    /// 系统设置 → 输入源 →「添加」列表是按父条目列的：HIToolbox 的
+    /// AppleEnabledInputSources 里每个输入法有一条 `InputSourceKind = "Keyboard Input Method"`
+    /// 的父记录，只有 mode 记录时设置里看不到它（--check-source 仍报 0，但设置面板和
+    /// 输入法菜单都不显示）。SCIM 就是两条都在。所以注册时两条都要启用。
+    @discardableResult
+    static func enableParent() -> Bool {
+        guard let s = find() else { return false }
+        return enable(s)
+    }
+
     /// 把输入源设为当前输入法。注册/重装之后系统可能把它从「当前使用的输入源」
     /// 列表里摘掉，这时切过去敲字只会出英文——重新选一次即可。
     @discardableResult

@@ -491,6 +491,9 @@ if CommandLine.arguments.contains("--register") {
     }
     let url = Bundle.main.bundleURL
     print("TISRegisterInputSource(\(url.path)) = \(InputSource.register(bundleURL: url))")
+    // 父条目和模式条目都要启用：系统设置的「添加」列表按父条目列输入法，
+    // 只启用模式条目时设置面板和菜单里都看不到它。
+    print("enable parent = \(InputSource.enableParent())")
     if let s = InputSource.findMode() {
         print("enable = \(InputSource.enable(s)) enabled = \(InputSource.isEnabled(s))")
     } else {
@@ -509,6 +512,7 @@ if CommandLine.arguments.contains("--activate") {
         print("未注册：先跑 --register")
         exit(1)
     }
+    InputSource.enableParent()
     InputSource.enable(s)
     print("select = \(InputSource.select(s))")
     exit(InputSource.isSelected(s) ? 0 : 2)
