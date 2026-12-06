@@ -109,6 +109,21 @@ else
   fail "self update signature (编译失败)"; tail -15 "$TMP/sig.log"
 fi
 
+# 3g) 设置启动与更新目标：包被换掉/删掉后仍能找到该跑的那份
+mkdir -p "$TMP/launch"
+cp tests/settings_launch_test.swift "$TMP/launch/main.swift"
+cp mac/Sources/SettingsLaunch.swift mac/Sources/UpdateCheck.swift mac/Sources/SelfUpdater.swift "$TMP/launch/"
+if swiftc -o "$TMP/launch_bin" "$TMP/launch/main.swift" "$TMP/launch/SettingsLaunch.swift" \
+     "$TMP/launch/UpdateCheck.swift" "$TMP/launch/SelfUpdater.swift" > "$TMP/launch.log" 2>&1; then
+  if "$TMP/launch_bin" > "$TMP/launch-run.log" 2>&1; then
+    pass "settings launch"
+  else
+    fail "settings launch"; tail -10 "$TMP/launch-run.log"
+  fi
+else
+  fail "settings launch (编译失败)"; tail -15 "$TMP/launch.log"
+fi
+
 # 3e) 输入法菜单图标：尺寸/模板/两态不同
 mkdir -p "$TMP/menuicons"
 cp tests/menu_icons_test.swift "$TMP/menuicons/main.swift"

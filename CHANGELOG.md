@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-07
+
+### Fixed
+- Opening settings did nothing after a pkg install: the pkg removes the user-level copy,
+  but the already-running input method kept pointing at that deleted bundle, so launching
+  `--settings` failed silently (`try?` swallowed the error). It now falls back to the
+  installed location and logs the failure instead (`SettingsLaunch`).
+- The pkg postinstall now terminates processes running from the copy it deletes, so the
+  input method restarts from `/Library` instead of running off a removed bundle.
+- Self-update wrote to `~/Library/Input Methods` even when the running app was the
+  system-level copy, which would have produced a second install. The target is now the
+  bundle that is actually running (`SelfUpdater.resolveInstallDir`).
+
 ## [0.2.1] - 2026-12-07
 
 ### Fixed

@@ -30,14 +30,27 @@ enum SelfUpdater {
         }
     }
 
-    /// 要替换的 bundle。手动验证时用 `FANGINPUT_INSTALL_DIR` 指到一个临时目录，
-    /// 就不必拿真实的输入法安装目录做实验。
+    /// 要替换的 bundle：**正在运行的这一份**。
+    /// 手动验证时用 `FANGINPUT_INSTALL_DIR` 指到一个临时目录，就不必拿真实安装目录做实验。
     static var installDir: URL {
-        if let raw = ProcessInfo.processInfo.environment["FANGINPUT_INSTALL_DIR"], !raw.isEmpty {
-            return URL(fileURLWithPath: raw)
+        resolveInstallDir(env: ProcessInfo.processInfo.environment["FANGINPUT_INSTALL_DIR"],
+                          bundleURL: Bundle.main.bundleURL,
+                          home: NSHomeDirectory())
+    }
+
+    /// 目标解析。抽成纯函数是为了能测：直接写死用户级路径会在 pkg 系统级安装时
+    /// 多装出一份 ~/Library 副本，系统级那份还留在原地，两个输入法进程抢同一个 session。
+    static func resolveInstallDir(env: String?, bundleURL: URL?, home: String) -> URL {
+        if let env, !env.isEmpty { return URL(fileURLWithPath: env) }
+        let userPath = URL(fileURLWithPath: home).appendingPathComponent("Library/Input Methods/fanginput.app")
+        let systemPath = URL(fileURLWithPath: "/Library/Input Methods/fanginput.app")
+        if let bundleURL, bundleURL.pathExtension == "app" {
+            let path = bundleURL.resolvingSymlinksInPath().path
+            for candidate in [systemPath, userPath] where path == candidate.path {
+                return candidate
+            }
         }
-        return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Input Methods/fanginput.app")
+        return userPath
     }
 
     static var installParent: URL { installDir.deletingLastPathComponent() }

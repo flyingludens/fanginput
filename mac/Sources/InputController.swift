@@ -936,11 +936,21 @@ final class FangInputController: IMKInputController {
             SettingsInstance.showExisting()
             return
         }
-        guard let exe = Bundle.main.executableURL else { return }
+        // 当前 bundle 的可执行文件可能已经不在了：pkg 装到 /Library 后删掉了用户级副本，
+        // 而本进程还跑在那份被删掉的包上。这时退到标准安装位置，别让「设置」静默失败。
+        let paths = SettingsLaunch.candidates(bundleExecutable: Bundle.main.executableURL)
+        guard let path = SettingsLaunch.pick(paths) else {
+            Log.write("openSettings: 找不到可用的可执行文件（候选：\(paths)）")
+            return
+        }
         let p = Process()
-        p.executableURL = exe
+        p.executableURL = URL(fileURLWithPath: path)
         p.arguments = ["--settings"]
-        try? p.run()
+        do {
+            try p.run()
+        } catch {
+            Log.write("openSettings 启动失败（\(path)）：\(error.localizedDescription)")
+        }
     }
 
     override func activateServer(_ sender: Any!) {

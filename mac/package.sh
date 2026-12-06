@@ -72,7 +72,12 @@ APP="/Library/Input Methods/fanginput.app"
 # 只保留一份：pkg 装系统级，就删掉当前登录用户的用户级副本
 CONSOLE_USER="$(stat -f%Su /dev/console 2>/dev/null || true)"
 if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
-  rm -rf "/Users/$CONSOLE_USER/Library/Input Methods/fanginput.app"
+  USER_APP="/Users/$CONSOLE_USER/Library/Input Methods/fanginput.app"
+  # 先结束还跑在这份用户级副本上的进程：不结束的话它们会一直指向被删掉的包，
+  # 点「设置」时 Process 启动的是不存在的路径，表现就是设置打不开。
+  pkill -f "$USER_APP/Contents/MacOS/fanginput" 2>/dev/null || true
+  sleep 0.3
+  rm -rf "$USER_APP"
 fi
 xattr -cr "$APP" 2>/dev/null || true
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
