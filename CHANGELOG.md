@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-07
+
+### Added
+- System-level installs can now update in place: when the target is not writable
+  (`/Library/Input Methods`), the installer asks macOS for administrator
+  authorization (`do shell script … with administrator privileges`) instead of
+  sending the user to the release page. The prompt is the system's own.
+- The About page shows the running copy's signing certificate (authority + short
+  SHA-256 fingerprint, full value on hover), and after a download the update row
+  shows **both** fingerprints — current and incoming — with a 确认安装 button. That is
+  the point where a human can compare them before anything is replaced.
+- `FANGINPUT_UPDATE_FINGERPRINT` pins an expected SHA-256; when set, a package with
+  any other certificate is rejected even if its team matches.
+
 ## [0.2.2] - 2026-12-07
 
 ### Fixed

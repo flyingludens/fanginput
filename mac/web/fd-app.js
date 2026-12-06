@@ -883,15 +883,27 @@ function aboutPane() {
   repoRow.appendChild(link)
   rows.push(repoRow)
   rows.push(row([label('版本号'), grow(), el('span', 'fd-about-value', String(state.appVersion || '0.1'))]))
+  // 当前包的签名指纹：更新时会拿它和新包并排比对，平时也放这儿，方便随时核对
+  const sig = state.appSignature
+  if (sig && sig.short) {
+    const sigRow = row([label('签名'), grow()])
+    const sigValue = el('span', 'fd-about-value',
+      sig.fingerprint ? `${sig.authority} · ${sig.short}` : (sig.authority || 'ad-hoc（无证书）'))
+    if (sig.fingerprint) sigValue.title = `SHA-256 ${sig.fingerprint}`
+    sigRow.appendChild(sigValue)
+    rows.push(sigRow)
+  }
   frag.appendChild(card(rows))
 
   // 更新检查：按钮触发一次网络查询，结果就地显示在这一行，不弹窗、不加高卡片。
   const u = state.update
   const busy = !!u && (u.phase === 'downloading' || u.phase === 'verifying' || u.phase === 'installing')
+  const ready = !!u && u.phase === 'ready'
+  const pending = busy || ready
   const updateRow = row([label('检查更新'), grow()])
   const updateBtn = document.createElement('md-text-button')
   updateBtn.textContent = u && u.checking ? '检查中…' : '检查'
-  updateBtn.disabled = !!(u && (u.checking || busy))
+  updateBtn.disabled = !!(u && (u.checking || pending))
   updateBtn.onclick = () => {
     state.update = { checking: true }
     send({ cmd: 'checkUpdate' })
@@ -914,7 +926,11 @@ function aboutPane() {
 
   // 结果行只在有结果时出现，避免空占位。
   // 四种态：有新版本（可安装 / 只能看发布页）、安装进行中、已安装、失败。
-  const phaseText = { downloading: '下载中', verifying: '校验安装包…', installing: '安装中…' }
+  const phaseText = {
+    downloading: '下载中',
+    verifying: '校验安装包…',
+    installing: u && u.authorizing ? '安装中（等待管理员授权）…' : '安装中…',
+  }
   if (u && busy) {
     // 下载阶段报百分比；其余阶段只有一句状态
     const pct = u.phase === 'downloading' && typeof u.fraction === 'number' && u.fraction > 0
@@ -932,6 +948,37 @@ function aboutPane() {
       line.appendChild(cancel)
     }
     frag.appendChild(card([line]))
+  } else if (ready) {
+    // 下载并校验完了，但先不装：把「当前包」与「新包」的证书指纹并排列出来，
+    // 核对一致再点确认。这一步就是「让人自己验证指纹」。
+    const sigLine = (title, authority, short, full) => {
+      const line = row([label(title), grow()])
+      const value = el('span', 'fd-about-value',
+        full ? `${authority} · ${short}` : (authority || 'ad-hoc（无证书）'))
+      if (full) value.title = `SHA-256 ${full}`
+      line.appendChild(value)
+      return line
+    }
+    const current = sigLine('当前签名', u.currentAuthority, u.currentShort, u.currentFingerprint)
+    const next = sigLine('新包签名', u.authority, u.short, u.fingerprint)
+    const actions = row([grow()])
+    const cancelReady = document.createElement('md-text-button')
+    cancelReady.textContent = '取消'
+    cancelReady.onclick = () => {
+      state.update = Object.assign({}, state.update, { phase: null })
+      send({ cmd: 'cancelInstall' })
+      render()
+    }
+    const confirm = document.createElement('md-text-button')
+    confirm.textContent = '确认安装'
+    confirm.onclick = () => {
+      state.update = Object.assign({}, state.update, { phase: 'installing' })
+      send({ cmd: 'confirmInstall' })
+      render()
+    }
+    actions.appendChild(cancelReady)
+    actions.appendChild(confirm)
+    frag.appendChild(card([current, next, actions]))
   } else if (u && u.phase === 'installed') {
     frag.appendChild(card([row([grow(), el('span', 'fd-about-value',
       `已安装 ${u.version || u.remote}，正在重启输入法…`)])]))

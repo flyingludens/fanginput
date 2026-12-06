@@ -61,8 +61,12 @@ make_app "$FAKE" 9.9.9
 OUT="$(FANGINPUT_INSTALL_DIR="$FAKE" "$HELPER_BIN" where)" || fail "where 失败"
 [ "$OUT" = "$FAKE|true|9.9.9" ] || fail "where 输出不符：$OUT"
 
-# 不存在的目录：不可写
+# 目录不存在但上一级可写：能建出来，所以仍然可以装（首次用户级安装就是这种）
 OUT="$(FANGINPUT_INSTALL_DIR="$TMP/nope/fanginput.app" "$HELPER_BIN" where)"
-[ "$OUT" = "$TMP/nope/fanginput.app|false|-" ] || fail "不存在目录的判断不符：$OUT"
+[ "$OUT" = "$TMP/nope/fanginput.app|true|-" ] || fail "不存在但可建的目录判断不符：$OUT"
+
+# 目录不存在且上一级不可写：装不了（/System 是只读卷）
+OUT="$(FANGINPUT_INSTALL_DIR="/System/nope/fanginput.app" "$HELPER_BIN" where)"
+[ "$OUT" = "/System/nope/fanginput.app|false|-" ] || fail "只读上级的判断不符：$OUT"
 
 echo "self update install: ok"

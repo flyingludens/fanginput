@@ -47,6 +47,36 @@ check(SelfUpdater.resolveInstallDir(env: nil, bundleURL: nil, home: home).path =
 check(SelfUpdater.resolveInstallDir(env: "", bundleURL: nil, home: home).path == userApp.path,
       "空的环境变量等于没设")
 
+// --- 安装位置：可写就直装，不可写就等系统授权（权限是用户的，不能替他决定）
+
+let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("inst-\(UUID().uuidString.prefix(6))")
+try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+defer { try? FileManager.default.removeItem(at: tmp) }
+
+check(SelfUpdater.canInstall(in: tmp), "可写目录：可以装")
+check(!SelfUpdater.needsAuthorization(in: tmp), "可写目录：不需要授权")
+
+let readonly = tmp.appendingPathComponent("readonly")
+try? FileManager.default.createDirectory(at: readonly, withIntermediateDirectories: true)
+try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readonly.path)
+check(SelfUpdater.canInstall(in: readonly), "不可写但存在的目录：仍然可以装（走系统授权）")
+check(SelfUpdater.needsAuthorization(in: readonly), "不可写目录：需要管理员授权")
+try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: readonly.path)
+
+// 授权脚本：只做替换与回滚，不等待本进程（否则和 osascript 互相等）
+let script = SelfUpdater.privilegedScript(target: "/Library/Input Methods/fanginput.app",
+                                          newApp: "/tmp/work/unpacked/fanginput.app",
+                                          work: "/tmp/work")
+check(script.contains("mv \"$TARGET\" \"$BACKUP\""), "脚本先把旧包挪成备份")
+check(script.contains("回滚"), "复制失败有回滚分支")
+check(!script.contains("pgrep"), "授权脚本不等待进程退出（会和 osascript 死锁）")
+check(script.contains("/usr/bin/ditto"), "用 ditto 复制 bundle（保留扩展属性与资源分叉）")
+check(script.contains("rm -rf \"$WORK\""), "装完清掉临时目录")
+
+let apple = SelfUpdater.appleScript(for: "/tmp/a b/apply.sh")
+check(apple.contains("with administrator privileges"), "AppleScript 用管理员身份执行")
+check(apple.contains("/tmp/a b/apply.sh"), "路径原样传给 shell（空格由引号兜住）")
+
 if !failed.isEmpty {
     for f in failed { FileHandle.standardError.write("FAIL: \(f)\n".data(using: .utf8)!) }
     print("settings launch: \(passed)/\(passed + failed.count) pass, \(failed.count) failed")

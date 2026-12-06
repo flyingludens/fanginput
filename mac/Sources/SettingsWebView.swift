@@ -37,6 +37,8 @@ final class SettingsWebView: NSObject {
     private var pendingRelease: UpdateCheck.Release?
     /// 正在下载的更新任务；点「取消」或关窗时取消它。
     private var updateStageTask: SelfUpdater.StagedTask?
+    /// 下载并校验完、等用户核对指纹后确认安装的那一份。
+    private var stagedUpdate: SelfUpdater.Staged?
 
     /// 预热：进程一启动就建好隐藏窗口并开始加载（不显示），登记单实例并监听唤起通知。
     /// 之后每次“打开设置”只是让它把窗口显示出来，不再重复冷启动与加载。
@@ -167,6 +169,8 @@ final class SettingsWebView: NSObject {
         }.sorted { ($0["name"] as? String ?? "") < ($1["name"] as? String ?? "") }
         let contextLength = Prefs.contextLength
         let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.1"
+        // 当前包的签名：给关于页显示，也给「确认安装」时和新包并排比对
+        let appSignature = (try? SelfUpdater.signature(of: Bundle.main.bundleURL)) ?? .adhoc
 
         DispatchQueue.global(qos: .userInitiated).async {
             let dicts = self.dictionaryRows()
@@ -181,6 +185,11 @@ final class SettingsWebView: NSObject {
                 "knownApps": knownApps,
                 "contextLength": contextLength,
                 "appVersion": appVersion,
+                "appSignature": [
+                    "authority": appSignature.authority ?? "ad-hoc（无证书）",
+                    "fingerprint": appSignature.fingerprint ?? "",
+                    "short": appSignature.shortFingerprint ?? "ad-hoc",
+                ],
                 "dicts": dicts,
             ]
             guard let data = try? JSONSerialization.data(withJSONObject: payload),
@@ -240,10 +249,14 @@ final class SettingsWebView: NSObject {
         webView?.evaluateJavaScript("window.__setFieldError(\(jsStringLiteral(json)))")
     }
 
-    /// 取消在下载/校验的安装任务。
+    /// 取消在下载/校验的安装任务，并丢弃已经备好的包。
     private func cancelInstall() {
         updateStageTask?.cancel()
         updateStageTask = nil
+        if let staged = stagedUpdate {
+            try? FileManager.default.removeItem(at: staged.workDir)
+            stagedUpdate = nil
+        }
     }
 
     /// 阶段 → 页面 payload。下载阶段带进度，页面据此显示百分比。
@@ -347,18 +360,50 @@ final class SettingsWebView: NSObject {
                         self.pushUpdatePhase(["phase": "error",
                                               "error": err.errorDescription ?? "安装失败"])
                     case .success(let staged):
-                        self.pushUpdatePhase(["phase": "installing", "version": staged.version])
-                        do {
-                            try SelfUpdater.install(staged)
-                            self.pushUpdatePhase(["phase": "installed", "version": staged.version])
-                            // 助手在等本进程退出；给页面一点时间把「已安装」画出来
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { NSApp.terminate(nil) }
-                        } catch {
-                            self.pushUpdatePhase(["phase": "error",
-                                                  "error": "安装没完成：\(error.localizedDescription)"])
-                        }
+                        // 先不装：把新包与当前包的签名指纹并排给页面，用户核对后再点「确认安装」。
+                        // 这是「让人验证指纹」的那一步，不是多余的确认。
+                        self.stagedUpdate = staged
+                        self.pushUpdatePhase([
+                            "phase": "ready",
+                            "version": staged.version,
+                            "fingerprint": staged.signature.fingerprint ?? "",
+                            "short": staged.signature.shortFingerprint ?? "ad-hoc",
+                            "authority": staged.signature.authority ?? "ad-hoc（无证书）",
+                            "currentShort": staged.previousSignature.shortFingerprint ?? "ad-hoc",
+                            "currentFingerprint": staged.previousSignature.fingerprint ?? "",
+                            "currentAuthority": staged.previousSignature.authority ?? "ad-hoc（无证书）",
+                        ])
                     }
                 }
+        case "confirmInstall":
+            // 用户在「ready」态核对过指纹，点确认才真正安装
+            guard let staged = stagedUpdate else {
+                pushUpdatePhase(["phase": "error", "error": "没有待安装的包"])
+                return
+            }
+            stagedUpdate = nil
+            // 系统级安装（/Library）会在这里弹出管理员授权，文案先说清楚，别让人以为卡住了
+            let authorized = SelfUpdater.needsAuthorization
+            pushUpdatePhase(["phase": "installing", "version": staged.version,
+                             "authorizing": authorized])
+            SelfUpdater.install(staged) { [weak self] result in
+                guard let self else { return }
+                switch result {
+                case .success:
+                    self.pushUpdatePhase(["phase": "installed", "version": staged.version])
+                    // 系统级那份由 root 复制，本进程与输入法进程还在跑旧代码：
+                    // 结束它们，让系统按新包重启（这步不需要 root）
+                    if authorized {
+                        SelfUpdater.restartRunningInputMethod()
+                    }
+                    // 助手在等本进程退出；给页面一点时间把「已安装」画出来
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { NSApp.terminate(nil) }
+                case .failure(let err):
+                    try? FileManager.default.removeItem(at: staged.workDir)
+                    self.pushUpdatePhase(["phase": "error",
+                                          "error": err.errorDescription ?? "安装失败"])
+                }
+            }
         case "cancelInstall":
             // 页面点「取消」：停掉下载、清临时目录，不回推状态（页面自己已经复位）
             cancelInstall()
