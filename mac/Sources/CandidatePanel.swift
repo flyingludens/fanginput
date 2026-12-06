@@ -5,10 +5,26 @@ import QuartzCore
 /// 折叠时一行，展开时 4 行滚动视口。
 ///
 /// 没用 IMKCandidates：它的三种面板都是固定 9 行/5 列网格，做不了「行间切换 + 高亮」。
+///
+/// 排布不用 NSStackView + Auto Layout：候选每按一个键就换一批，约束求解
+/// （fittingSize + layoutSubtreeIfNeeded）要 3~8 ms，丢弃重建 24 个 NSButton 还要
+/// 10~20 ms——一帧只有 16 ms，这条路径一度比引擎本身慢一个数量级。
+/// 这里改成「按钮池复用 + 手摆 frame」：换词只改 attributedTitle 与 frame，
+/// 面板尺寸由格宽累加直接算出，不再向布局引擎问尺寸。
+/// 实测见 bench/panel：折叠 6 格 7.4 ms → 0.1 ms，展开 24 格 28 ms → 0.3 ms。
 final class CandidatePanel: NSPanel {
     /// 展开后视口固定 4 行。内容多于 4 行时靠滚动，滚动由 [ ] 移到
     /// 视口末行后顺带触发（setHighlight 里的 scrollToVisible）。
     private var visibleRows: CGFloat { CGFloat(RimeConfig.rowsPerPage) }
+
+    /// 一行候选里的一个格子。带三个「上次画的是什么」，一样的就不重画：
+    /// 换标题要排一次字形，24 格里通常只有一小半真的变了。
+    private final class RowButton: NSButton {
+        var drawnWord = ""
+        var drawnNumber = 0
+        var drawnHighlight = false
+    }
+
     /// 提示条：独立的小窗口，浮在候选框上方，不属于候选框内部
     private let hintPanel = NSPanel(contentRect: .zero,
                                     styleMask: [.borderless, .nonactivatingPanel],
@@ -16,8 +32,15 @@ final class CandidatePanel: NSPanel {
     private let hintLabel = NSTextField(labelWithString: "")
     private let backdrop = NSView()
     private let scrollView = NSScrollView()
-    private let stack = NSStackView()
-    private var rows: [NSButton] = []
+    /// 手摆 frame 的内容容器（flipped：行从上往下长，y 直接累加）
+    private let doc = FlippedView()
+    private var buttons: [RowButton] = []
+    private var dividers: [NSView] = []
+    private let ellipsis = NSTextField(labelWithString: "…")
+    /// 当前画出来的按钮，按显示顺序（高亮与滚动按下标走）
+    private var rows: [RowButton] = []
+    private var rowTexts: [String] = []
+    private var items: [(index: Int, word: String)] = []
     private var visToken = 0
     private var isHiding = false
     /// 每行几个候选（网格列数）
@@ -26,14 +49,18 @@ final class CandidatePanel: NSPanel {
     private(set) var expanded = false
     private(set) var highlighted = 0
     private var currentHint = ""
-    /// 每行候选的正文，重建高亮时要用
-    private var rowTexts: [String] = []
-    private var items: [(index: Int, word: String)] = []
     private var didPrewarm = false
     private var prewarming = false
-    private var fitDirty = true
-    private var cachedFitSize = NSSize.zero
     private var lastHasMore = false
+    /// 上次排布用的展开态：对齐方式随它变，变了才重设一遍
+    private var layoutExpanded: Bool?
+    /// 词宽缓存。同一个词在整个输入过程里会反复出现在候选里，字形只量一次。
+    private var wordWidthCache: [String: CGFloat] = [:]
+    /// 序号列宽（"6 " 的宽度），列数变了才重算
+    private var numberWidthFor: (columns: Int, value: CGFloat) = (0, 0)
+    /// 当前内容需要多大（手算，不用 fittingSize）
+    private var fitSize = NSSize.zero
+    private var ellipsisCachedSize = NSSize.zero
     private static let candidateFont = NSFont.systemFont(ofSize: AppKitTheme.candidateTextSize, weight: .regular)
     private static let smallFontRaw = AppKitTheme.fontRaw(Md.Typescale.bodySmall)
     var onPick: ((Int) -> Void)?
@@ -59,10 +86,6 @@ final class CandidatePanel: NSPanel {
         backdrop.layer?.cornerCurve = .circular
         backdrop.layer?.masksToBounds = true
 
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = AppKitTheme.Metrics.spacing4
-        stack.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
         // 展开后内容可能超过一屏：用滚动视图兜住，视口固定 4 行高
         scrollView.drawsBackground = false
         // 纵向滚动条常显；横向不要（内容宽度是算好的，不会溢出）
@@ -74,7 +97,7 @@ final class CandidatePanel: NSPanel {
         scrollView.scrollerStyle = .overlay
         scrollView.horizontalScrollElasticity = .none
         scrollView.verticalScrollElasticity = .automatic
-        scrollView.documentView = stack
+        scrollView.documentView = doc
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         backdrop.addSubview(scrollView)
         let pad = AppKitTheme.Metrics.spacing8
@@ -84,14 +107,9 @@ final class CandidatePanel: NSPanel {
             scrollView.topAnchor.constraint(equalTo: backdrop.topAnchor, constant: pad),
             scrollView.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor, constant: -pad),
         ])
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        let clip = scrollView.contentView
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
-            stack.topAnchor.constraint(equalTo: clip.topAnchor),
-            // greaterThanOrEqual：内容宽度已算死，滚动条占宽也不能反过来把 stack 挤压
-            stack.widthAnchor.constraint(greaterThanOrEqualTo: clip.widthAnchor),
-        ])
+        ellipsis.font = Self.candidateFont
+        ellipsis.textColor = Md.Color.onSurfaceVariant
+        doc.addSubview(ellipsis)
         contentView = backdrop
 
         hintPanel.level = .popUpMenu
@@ -101,7 +119,7 @@ final class CandidatePanel: NSPanel {
         hintPanel.hidesOnDeactivate = false
         hintPanel.ignoresMouseEvents = true
         hintPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        hintLabel.font = AppKitTheme.fontRaw(Md.Typescale.bodySmall)
+        hintLabel.font = Self.smallFontRaw
         hintLabel.textColor = Md.Color.onSurfaceVariant
         hintPanel.contentView = hintLabel
     }
@@ -114,107 +132,24 @@ final class CandidatePanel: NSPanel {
               expanded: Bool, hasMore: Bool) {
         let previousFrame = frame
         let previousExpanded = expanded
-        let sameWords = rowTexts == items.map { $0.word }
+        let words = items.map { $0.word }
+        let sameWords = rowTexts == words
         let sameExpanded = self.expanded == expanded
         let sameHint = currentHint == hint
         self.items = items
         self.expanded = expanded
         self.currentHint = hint
 
-        // 已完全可见且候选词没变：不重建按钮/约束，只按新光标重排
+        // 已完全可见且候选词没变：不重建、不重排，只按新光标挪位置
         if isVisible, !isHiding, alphaValue > 0.99,
            sameWords, sameExpanded, sameHint, hasMore == lastHasMore, !rowTexts.isEmpty {
             layout(near: caret)
-            backdrop.layoutSubtreeIfNeeded()
             return
         }
 
-        fitDirty = true
         lastHasMore = hasMore
-        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        rows.removeAll()
-        rowTexts.removeAll()
-
-        // 收起画一行；展开画全部候选，超出视口靠滚动
-        let limit = expanded ? items.count : min(columns, items.count)
-        let font = Self.candidateFont
-
-        // 宽度规则按状态分：
-        // - 收起态（一行）：每格只占自己那个词的宽（词宽 + 序号宽 + 内边距），短项就窄，
-        //   不被同屏最长的词撑宽。
-        // - 展开态（多行网格）：列要能上下对齐，全表统一取最宽词的格宽，短词补到同宽，
-        //   否则每个短词各占各的宽，第二列起就参差不齐、扫读时竖线是断的。
-        let smallFont = Self.smallFontRaw
-        let numberWidth = ("\(columns) " as NSString).size(withAttributes: [.font: smallFont]).width
-        func ownWidth(for word: String) -> CGFloat {
-            let wordWidth = (word as NSString).size(withAttributes: [.font: font]).width
-            return wordWidth + numberWidth + AppKitTheme.Metrics.spacing8 * 2
-        }
-        var widestWord: CGFloat = 0
-        if expanded {
-            for n in 0 ..< limit {
-                widestWord = max(widestWord,
-                                 (items[n].word as NSString).size(withAttributes: [.font: font]).width)
-            }
-        }
-        let alignedCellWidth = widestWord + numberWidth + AppKitTheme.Metrics.spacing8 * 2
-        func cellWidth(for word: String) -> CGFloat {
-            expanded ? alignedCellWidth : ownWidth(for: word)
-        }
-        var start = 0
-        while start < limit {
-            let end = min(start + columns, limit)
-            let line = NSStackView()
-            line.orientation = .horizontal
-            line.spacing = AppKitTheme.Metrics.spacing4
-            var contentWidth: CGFloat = 0
-            for n in start ..< end {
-                let item = items[n]
-                let row = NSButton(title: "", target: self, action: #selector(pick(_:)))
-                row.tag = n
-                row.isBordered = false
-                row.bezelStyle = .inline
-                row.alignment = expanded ? .left : .center
-                row.font = font
-                row.wantsLayer = true
-                row.layer?.cornerRadius = Md.Shape.extraSmall
-                row.translatesAutoresizingMaskIntoConstraints = false
-                let w = cellWidth(for: item.word)
-                contentWidth += w + (n > start ? AppKitTheme.Metrics.spacing4 : 0)
-                row.widthAnchor.constraint(equalToConstant: w).isActive = true
-                row.lineBreakMode = .byClipping
-                // 高度给够，高亮块的上下留白才一致
-                row.heightAnchor.constraint(equalToConstant: AppKitTheme.Metrics.candidateRowHeight).isActive = true
-                row.attributedTitle = Self.rowTitle(number: n % columns + 1, word: item.word,
-                                                    highlighted: false)
-                line.addArrangedSubview(row)
-                rows.append(row)
-                rowTexts.append(item.word)
-            }
-            stack.addArrangedSubview(line)
-            start = end
-            if start < limit {
-                let divider = MdUI.hairline()
-                divider.translatesAutoresizingMaskIntoConstraints = false
-                divider.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
-                stack.addArrangedSubview(divider)
-            }
-        }
-
-        // 省略号放在最后一行的末尾（最右），表示还有更多
-        if hasMore, !expanded, let lastLine = stack.arrangedSubviews.last as? NSStackView {
-            let ellipsis = NSTextField(labelWithString: "…")
-            ellipsis.font = Self.candidateFont
-            ellipsis.textColor = Md.Color.onSurfaceVariant
-            ellipsis.translatesAutoresizingMaskIntoConstraints = false
-            lastLine.addArrangedSubview(ellipsis)
-        }
-
+        rebuild(words: words, hasMore: hasMore)
         layout(near: caret)
-        // 内容超出视口才给滚动条；卡在 4 行以内就别摆个滚不动的条。
-        // 必须在 setContentSize 之后强制跑一遍 layout，否则 contentSize 还是旧值（首显为 0）。
-        backdrop.layoutSubtreeIfNeeded()
-        scrollView.hasVerticalScroller = expanded && stack.fittingSize.height > scrollView.contentSize.height
 
         // 预热：只把窗口/图层/字体建出来，不显示、不动画
         if prewarming {
@@ -271,14 +206,15 @@ final class CandidatePanel: NSPanel {
 
     func setHighlight(_ index: Int) {
         guard !rows.isEmpty else { return }
-        highlighted = min(max(index, 0), rows.count - 1)
-        for (i, row) in rows.enumerated() {
-            let isOn = i == highlighted
-            row.layer?.backgroundColor = isOn ? AppKitTheme.Semantic.accent.cgColor : NSColor.clear.cgColor
-            let number = (i % max(1, columns)) + 1
-            let word = i < rowTexts.count ? rowTexts[i] : ""
-            row.attributedTitle = Self.rowTitle(number: number, word: word, highlighted: isOn)
+        let next = min(max(index, 0), rows.count - 1)
+        // 旧下标要按当前行数夹一遍：展开 24 行后收起成 6 行时它可能已经越界
+        let previous = min(max(highlighted, 0), rows.count - 1)
+        // 只动换掉的两格：24 格全量重排要 110 µs，逐键移动高亮吃不消
+        if previous != next {
+            paint(rows[previous], highlighted: false)
         }
+        highlighted = next
+        paint(rows[next], highlighted: true)
         // 高亮走出视口时把视口滚过去，否则按 [ ] 到第 5 行就看不见选中项了
         if expanded, highlighted < rows.count {
             rows[highlighted].scrollToVisible(rows[highlighted].bounds)
@@ -321,20 +257,180 @@ final class CandidatePanel: NSPanel {
         })
     }
 
-    private func layout(near caret: NSRect) {
-        // 布局尺寸只在候选/展开态变化后重算；逐键移动光标时复用
-        if fitDirty {
-            cachedFitSize = stack.fittingSize
-            fitDirty = false
+    // MARK: - 排布（手算几何，不经过布局引擎）
+
+    /// 换一批候选：复用按钮池，只改真正变了的东西（标题/宽度/frame）。
+    private func rebuild(words: [String], hasMore: Bool) {
+        let gap = AppKitTheme.Metrics.spacing4
+        let rowH = AppKitTheme.Metrics.candidateRowHeight
+        let outline = AppKitTheme.Metrics.outlineWidth
+        let limit = expanded ? words.count : min(columns, words.count)
+        let lines = (limit + columns - 1) / columns
+        highlighted = min(highlighted, max(0, limit - 1))
+
+        ensureButtons(limit)
+        ensureDividers(max(0, lines - 1))
+
+        // 宽度规则按状态分：
+        // - 收起态（一行）：每格只占自己那个词的宽，短项就窄，不被同屏最长的词撑宽。
+        // - 展开态（多行网格）：列要能上下对齐，全表统一取最宽词的格宽，短词补到同宽，
+        //   否则第二列起就参差不齐、扫读时竖线是断的。
+        let numberW = numberWidth()
+        let extra = numberW + AppKitTheme.Metrics.spacing8 * 2
+        var widths = [CGFloat](repeating: 0, count: limit)
+        var widest: CGFloat = 0
+        for i in 0 ..< limit {
+            widths[i] = wordWidth(words[i]) + extra
+            widest = max(widest, widths[i])
         }
-        let size = cachedFitSize
-        let rowHeight = AppKitTheme.Metrics.candidateRowHeight + AppKitTheme.Metrics.spacing4   // 行高 + 行距
-        let rowsShown: CGFloat = expanded ? visibleRows : 1
-        let maxHeight = rowHeight * rowsShown + 12
-        let height = expanded ? min(size.height, maxHeight) : size.height
+        if expanded { for i in 0 ..< limit { widths[i] = widest } }
+
+        let align: NSTextAlignment = expanded ? .left : .center
+        if layoutExpanded != expanded {
+            for button in buttons { button.alignment = align }
+            layoutExpanded = expanded
+        }
+
+        var rowIndex = 0
+        var y: CGFloat = 0
+        var maxWidth: CGFloat = 0
+        for line in 0 ..< lines {
+            var x: CGFloat = 0
+            let cells = min(columns, limit - line * columns)
+            for column in 0 ..< cells {
+                let button = buttons[rowIndex]
+                button.tag = rowIndex
+                setTitle(button, number: column + 1, word: words[rowIndex],
+                         highlighted: rowIndex == highlighted)
+                button.frame = NSRect(x: x, y: y, width: widths[rowIndex], height: rowH)
+                x += widths[rowIndex] + gap
+                rowIndex += 1
+            }
+            var lineWidth = x - gap
+            // 省略号放在最后一行的末尾（最右），表示还有更多
+            if !expanded, hasMore, line == lines - 1 {
+                let size = ellipsisSize()
+                ellipsis.isHidden = false
+                ellipsis.frame = NSRect(x: x, y: y + (rowH - size.height) / 2,
+                                        width: size.width, height: size.height)
+                lineWidth += gap + size.width
+            } else if line == lines - 1 {
+                ellipsis.isHidden = true
+            }
+            maxWidth = max(maxWidth, lineWidth)
+            y += rowH
+            if line < lines - 1 {
+                let divider = dividers[line]
+                divider.isHidden = false
+                divider.frame = NSRect(x: 0, y: y + gap, width: lineWidth, height: outline)
+                y += gap + outline + gap
+            }
+        }
+        // 池里没用到的格子/分隔线收起来（隐藏的 arranged/子视图不占位，也不重画）
+        for i in rowIndex ..< buttons.count { buttons[i].isHidden = true }
+        for i in max(0, lines - 1) ..< dividers.count { dividers[i].isHidden = true }
+        rows = Array(buttons[0 ..< rowIndex])
+        rowTexts = words
+        doc.frame = NSRect(x: 0, y: 0, width: maxWidth, height: y)
+        fitSize = doc.frame.size
+    }
+
+    private func ensureButtons(_ count: Int) {
+        while buttons.count < count {
+            let button = RowButton(title: "", target: self, action: #selector(pick(_:)))
+            button.isBordered = false
+            button.bezelStyle = .inline
+            button.wantsLayer = true
+            button.layer?.cornerRadius = Md.Shape.extraSmall
+            button.font = Self.candidateFont
+            button.lineBreakMode = .byClipping
+            button.autoresizingMask = []
+            doc.addSubview(button)
+            buttons.append(button)
+        }
+        for i in 0 ..< count { buttons[i].isHidden = false }
+    }
+
+    private func ensureDividers(_ count: Int) {
+        while dividers.count < count {
+            let view = NSView()
+            view.wantsLayer = true
+            view.layer?.backgroundColor = Md.Color.outlineVariant.withAlphaComponent(0.5).cgColor
+            view.autoresizingMask = []
+            doc.addSubview(view)
+            dividers.append(view)
+        }
+        for i in 0 ..< count { dividers[i].isHidden = false }
+    }
+
+    /// 省略号的固有尺寸只跟字体有关，量一次就够（每次 sizeToFit 要排一遍字形）
+    private func ellipsisSize() -> NSSize {
+        if ellipsisCachedSize.width > 0 { return ellipsisCachedSize }
+        // 按字形量，不用 sizeToFit：NSTextField 的 sizeToFit 会把 18pt 的「…」
+        // 报成 18 宽（含内边距），旧栈布局实际占的是字形宽 13.9——差 4px 就是整框宽了 4px
+        ellipsisCachedSize = ("…" as NSString).size(withAttributes: [.font: Self.candidateFont])
+        return ellipsisCachedSize
+    }
+
+    /// 序号列宽只跟列数有关，量一次就够
+    private func numberWidth() -> CGFloat {
+        if numberWidthFor.columns == columns { return numberWidthFor.value }
+        let width = ("\(columns) " as NSString).size(withAttributes: [.font: Self.smallFontRaw]).width
+        numberWidthFor = (columns, width)
+        return width
+    }
+
+    /// 词宽量一次缓存住：同一个词在候选里会反复出现，字形排列是这条路径上最贵的单项
+    private func wordWidth(_ word: String) -> CGFloat {
+        if let cached = wordWidthCache[word] { return cached }
+        let width = (word as NSString).size(withAttributes: [.font: Self.candidateFont]).width
+        if wordWidthCache.count > 512 { wordWidthCache.removeAll(keepingCapacity: true) }
+        wordWidthCache[word] = width
+        return width
+    }
+
+    private func setTitle(_ button: RowButton, number: Int, word: String, highlighted: Bool) {
+        guard button.drawnWord != word
+            || button.drawnNumber != number
+            || button.drawnHighlight != highlighted else { return }
+        let highlightChanged = button.drawnHighlight != highlighted
+        button.drawnWord = word
+        button.drawnNumber = number
+        button.drawnHighlight = highlighted
+        button.attributedTitle = Self.rowTitle(number: number, word: word, highlighted: highlighted)
+        if highlightChanged {
+            button.layer?.backgroundColor = highlighted ? AppKitTheme.Semantic.accent.cgColor
+                                                        : NSColor.clear.cgColor
+        }
+    }
+
+    /// 只改高亮：底色 + 标题的颜色，不碰几何
+    private func paint(_ button: RowButton, highlighted: Bool) {
+        setTitle(button, number: button.drawnNumber, word: button.drawnWord, highlighted: highlighted)
+    }
+
+    private func layout(near caret: NSRect) {
+        let rowH = AppKitTheme.Metrics.candidateRowHeight + AppKitTheme.Metrics.spacing4   // 行高 + 行距
+        let maxHeight = rowH * visibleRows + 12
+        let height = expanded ? min(fitSize.height, maxHeight) : fitSize.height
         let inset = AppKitTheme.Metrics.spacing16         // 左右/上下各 8
-        let padded = NSSize(width: size.width + inset, height: height + inset)
-        setContentSize(padded)
+        let padded = NSSize(width: fitSize.width + inset, height: height + inset)
+        // 有滚动条只在内容真的超出视口时给：卡在 4 行以内就别摆个滚不动的条
+        let scrolls = expanded && fitSize.height > maxHeight
+        if scrollView.hasVerticalScroller != scrolls {
+            scrollView.hasVerticalScroller = scrolls
+        }
+        // 尺寸没变就不动窗口：resize 一次要 40~90 µs。
+        // 强制重排整棵子树要 430~540 µs（滚动视图 + 约束求解），只在
+        // 「高度变了（展开/收起）」或「首显」时做——纯宽度变化时视口高度没动，
+        // 滚动定位不受影响，交给下一次显示周期自己排。
+        let heightChanged = frame.size.height != padded.height
+        if frame.size != padded {
+            setContentSize(padded)
+            if heightChanged || !isVisible {
+                backdrop.layoutSubtreeIfNeeded()
+            }
+        }
 
         guard let screen = NSScreen.screens.first(where: {
             $0.frame.contains(NSPoint(x: caret.midX, y: caret.midY))
@@ -352,22 +448,28 @@ final class CandidatePanel: NSPanel {
         let maxX = screen.visibleFrame.maxX - padded.width
         if x > maxX { x = maxX }
         if x < screen.visibleFrame.minX { x = screen.visibleFrame.minX }
-        setFrameOrigin(NSPoint(x: x, y: y))
+        if frame.origin != NSPoint(x: x, y: y) {
+            setFrameOrigin(NSPoint(x: x, y: y))
+        }
 
         // 提示条贴在候选框上边缘外侧
         if currentHint.isEmpty {
             hintPanel.orderOut(nil)
         } else {
-            hintLabel.stringValue = currentHint
-            hintLabel.sizeToFit()
-            let size = hintLabel.fittingSize
-            hintPanel.setContentSize(size)
+            if hintLabel.stringValue != currentHint {
+                hintLabel.stringValue = currentHint
+                hintLabel.sizeToFit()
+                hintPanel.setContentSize(hintLabel.fittingSize)
+            }
+            let size = hintPanel.frame.size
             // 贴右侧、远离光标的那一侧：候选窗在光标下方时贴底边，翻到上方时贴顶边——
             // 贴靠近光标的一侧会压住正在输入的位置。
             let hintX = x + padded.width - size.width
             let hintY = placedBelow ? (y - size.height - 3) : (y + padded.height + 3)
-            hintPanel.setFrameOrigin(NSPoint(x: hintX, y: hintY))
-            hintPanel.orderFrontRegardless()
+            let origin = NSPoint(x: hintX, y: hintY)
+            if hintPanel.frame.origin != origin { hintPanel.setFrameOrigin(origin) }
+            // orderFront 每次都是一次窗口服务器往返；已经在前台就别再举手
+            if !hintPanel.isVisible { hintPanel.orderFrontRegardless() }
         }
     }
 
@@ -391,4 +493,9 @@ final class CandidatePanel: NSPanel {
         guard sender.tag < items.count else { return }
         onPick?(items[sender.tag].index)
     }
+}
+
+/// 内容容器用 flipped 坐标：行从上往下长，y 直接累加，不用反着算
+private final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
 }

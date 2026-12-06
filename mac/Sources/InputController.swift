@@ -165,9 +165,7 @@ final class FangInputController: IMKInputController {
         if enabled {
             RimeBridge.shared().clearComposition()
             candidates = []
-            expandedCache = []
-            expanded = false
-            highlight = 0
+            collapseExpansion()
             candidatePanel.hidePanel()
         }
         refresh()
@@ -257,11 +255,7 @@ final class FangInputController: IMKInputController {
             case .pick(let idx):
                 pickCandidate(at: idx)
                 flushCommit()
-                // 选词后必须作废展开缓存并收起：只消费掉部分组合串时，下一轮若继续用
-                // 旧候选列表的全局下标 selectCandidate，会选中屏幕上没画出来的词。
-                expandedCache = []
-                expanded = false
-                highlight = 0
+                collapseExpansion()
                 refresh()
                 return true
             case .swallow:
@@ -310,9 +304,7 @@ final class FangInputController: IMKInputController {
             let pick = min(max(0, highlight), candidates.count - 1)
             pickCandidate(at: pick)
             flushCommit()
-            expandedCache = []
-            expanded = false
-            highlight = 0
+            collapseExpansion()
             refresh()
             return true
         case 0x5B:
@@ -323,9 +315,7 @@ final class FangInputController: IMKInputController {
             return moveHighlight(+1)
         default:
             // 只有输入新字符才收起并回到第一行；翻页、移动高亮不收起
-            expanded = false
-            expandedCache = []
-            highlight = 0
+            collapseExpansion()
             if PolishPanel.shared.isVisible { dismissSuggestion() }
         }
         return send(scalar.value)
@@ -337,10 +327,13 @@ final class FangInputController: IMKInputController {
         guard keysym <= 0xFFFF else { return false }
         let consumed = RimeBridge.shared().processKey(keysym, modifiers: 0)
         flushCommit()
+        // 本帧的状态只取一次：符号回显判定和候选/预编辑显示读同一份 snapshot。
+        // 分开取时每键要三次 get_context（每次一份上下文深拷贝，13 µs 量级）。
+        let snap = RimeBridge.shared().snapshot()
         // Rime 会把 '/' 这类「符号前缀」留成回显组合串：preedit 与唯一候选都是该符号，
         // 于是弹出一个只有 "/" 的候选框。符号就是符号，直接上屏，别走候选。
-        if commitRawSymbolEcho() { return true }
-        refresh()
+        if commitRawSymbolEcho(snap) { return true }
+        refresh(snap)
         if Log.verbose {
             Log.write("key=\(keysym) consumed=\(consumed) comp=\(RimeBridge.shared().hasComposition())")
         }
@@ -349,12 +342,13 @@ final class FangInputController: IMKInputController {
 
     /// 若当前组合串只是某个非字母数字符号的回显（preedit 只有 1 个符号、且唯一候选等于它），
     /// 直接把该符号上屏并清空组合串。返回是否已处理。
-    private func commitRawSymbolEcho() -> Bool {
-        let preedit = RimeBridge.shared().preedit()
+    /// - Parameter snap: 本帧已经取到的上下文；不再自己读一遍引擎。
+    private func commitRawSymbolEcho(_ snap: [String: Any]) -> Bool {
+        let preedit = (snap["preedit"] as? String) ?? ""
         guard preedit.unicodeScalars.count == 1,
               let scalar = preedit.unicodeScalars.first,
               !CharacterSet.alphanumerics.contains(scalar) else { return false }
-        let candidates = RimeBridge.shared().candidates()
+        let candidates = (snap["candidates"] as? [String]) ?? []
         guard candidates.count == 1, candidates[0] == preedit else { return false }
         client?.insertText(preedit, replacementRange: NSRange(location: NSNotFound, length: 0))
         RimeBridge.shared().clearComposition()
@@ -363,9 +357,25 @@ final class FangInputController: IMKInputController {
         return true
     }
 
+    /// 收起展开态、作废跨页缓存、回到第一行。
+    /// 选词/输入新字符后都要做：展开态用的是跨页拼接后的全局下标，
+    /// 继续拿旧列表 selectCandidate 会选中屏幕上没画出来的词。
+    private func collapseExpansion() {
+        expandedCache = []
+        expanded = false
+        highlight = 0
+    }
+
     /// 是否对客户端设过 marked text：只有设过才需要清，
-    /// 避免对带原文的字段反复空写 marked text
+    /// 避免对带原文的字段反复空写 marked text（会搅乱它们自己的插入点/选区）
     private var markedTextActive = false
+
+    private func clearMarkedText() {
+        guard markedTextActive else { return }
+        client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
+                              replacementRange: NSRange(location: NSNotFound, length: 0))
+        markedTextActive = false
+    }
 
     // MARK: - 显示
 
@@ -536,47 +546,6 @@ final class FangInputController: IMKInputController {
         return attributed.string
     }
 
-    static func currentSentence(in client: IMKTextInput) -> (text: String, startRect: NSRect)? {
-        let selection = client.selectedRange()
-        guard selection.location != NSNotFound, selection.location > 0 else { return nil }
-        let window = 240
-        let start = max(0, selection.location - window)
-        let range = NSRange(location: start, length: selection.location - start)
-        guard let attributed = client.attributedSubstring(from: range), attributed.length > 0 else {
-            return nil
-        }
-        let raw = attributed.string as NSString
-        guard raw.length > 0 else { return nil }
-
-        // 从句尾往回找句末标点，切出最后一句
-        let enders: Set<unichar> = [0x3002, 0xFF01, 0xFF1F, 0xFF1B, 0x000A, 0x2E, 0x21, 0x3F]
-        var cut = 0
-        var i = raw.length - 1
-        while i >= 0 {
-            if enders.contains(raw.character(at: i)) {
-                cut = i + 1
-                break
-            }
-            i -= 1
-        }
-        let sentence = raw.substring(from: cut)
-        guard !sentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-
-        // 句首位置 = 光标 x − **这一句**的宽度（不是句子之前所有文字的宽度）。
-        // 句子跨行时按单行量出来的宽度会偏大，由面板按屏幕边界收敛。
-        var caret = caretRectFromClient(client)
-        if caret == .zero {
-            var actual = NSRange()
-            let fr = client.firstRect(forCharacterRange: NSRange(location: selection.location, length: 0), actualRange: &actual)
-            if fr != .zero { caret = fr }
-        }
-        let sentenceRange = NSRange(location: cut, length: raw.length - cut)
-        let sentenceAttr = attributed.attributedSubstring(from: sentenceRange)
-        let x = caret.minX - sentenceAttr.size().width
-        let rect = NSRect(x: x, y: caret.minY, width: 2, height: caret.height)
-        return (sentence, rect)
-    }
-
     private static func caretRectFromClient(_ client: IMKTextInput) -> NSRect {
         var rect = NSRect.zero
         client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
@@ -741,19 +710,14 @@ final class FangInputController: IMKInputController {
         PolishPanel.shared.hidePanel()
     }
 
-    private func refresh() {
-        // 一次 get_context 取齐 preedit / 候选 / 页码，避免刷新时 5~6 次 context 深拷贝
-        let snap = RimeBridge.shared().snapshot()
+    /// 刷新预编辑串与候选框。
+    /// - Parameter snapshot: 本帧已经取到的上下文（按键路径会传进来，省掉一次 get_context）
+    private func refresh(_ snapshot: [String: Any]? = nil) {
+        let snap = snapshot ?? RimeBridge.shared().snapshot()
         let preedit = (snap["preedit"] as? String) ?? ""
 
         if preedit.isEmpty {
-            // 只在真的设过 marked text 时才清。带原文的字段（Finder 重命名）
-            // 里反复 setMarkedText("") 会搅乱字段自己的插入点/选区
-            if markedTextActive {
-                client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
-                                      replacementRange: NSRange(location: NSNotFound, length: 0))
-                markedTextActive = false
-            }
+            clearMarkedText()
             lastPreedit = ""
             candidates = []
             lastPanelWords = []
@@ -861,7 +825,6 @@ final class FangInputController: IMKInputController {
             return
         }
         let snap = snapshot ?? RimeBridge.shared().snapshot()
-        let items = candidates.enumerated().map { (index: $0.offset, word: $0.element) }
         let page = ((snap["pageNo"] as? Int) ?? 0) + 1
         let isLast = (snap["isLastPage"] as? Bool) ?? true
         let hasMore = !isLast || candidates.count > candidatePanel.columns
@@ -875,7 +838,7 @@ final class FangInputController: IMKInputController {
         } else {
             hint = ""
         }
-        highlight = min(highlight, max(0, items.count - 1))
+        highlight = min(highlight, max(0, candidates.count - 1))
         // 拿不到插入点（零矩形）时不要画到主屏左下角
         let caret = caretRect()
         guard caret != .zero else {
@@ -883,9 +846,9 @@ final class FangInputController: IMKInputController {
             lastPanelWords = []
             return
         }
-        let words = items.map { $0.word }
+        // 先在候选串上比：没变就整段跳过，连 items 数组都不用建
         if candidatePanel.isVisible,
-           words == lastPanelWords,
+           candidates == lastPanelWords,
            expanded == lastPanelExpanded,
            highlight == lastPanelHighlight,
            hint == lastPanelHint,
@@ -893,12 +856,13 @@ final class FangInputController: IMKInputController {
            caret == lastPanelCaret {
             return
         }
-        lastPanelWords = words
+        lastPanelWords = candidates
         lastPanelExpanded = expanded
         lastPanelHighlight = highlight
         lastPanelHint = hint
         lastPanelHasMore = hasMore
         lastPanelCaret = caret
+        let items = candidates.enumerated().map { (index: $0.offset, word: $0.element) }
         candidatePanel.show(items: items, hint: hint, near: caret,
                             expanded: expanded, hasMore: hasMore)
         candidatePanel.setHighlight(highlight)
@@ -920,17 +884,9 @@ final class FangInputController: IMKInputController {
     override func cancelComposition() {
         RimeBridge.shared().clearComposition()
         candidates = []
-        expandedCache = []
-        expanded = false
-        highlight = 0
+        collapseExpansion()
         candidatePanel.hidePanel()
-        // 与 refresh() 同一套语义：只在真的设过 marked text 时才清，并复位标志；
-        // 无条件 setMarkedText("") 会绕过守卫、搅乱 Finder 重命名这类带原文字段的插入点。
-        if markedTextActive {
-            client?.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
-                                  replacementRange: NSRange(location: NSNotFound, length: 0))
-            markedTextActive = false
-        }
+        clearMarkedText()
     }
 
     /// 声明输入模式。系统只有认到「输入模式」才会用 tsInputModeMenuIconFileKey 那张图，
@@ -953,7 +909,7 @@ final class FangInputController: IMKInputController {
         let item = NSMenuItem(title: "小方输入法 设置…", action: #selector(showPreferences(_:)), keyEquivalent: ",")
         item.target = self
         menu.addItem(item)
-        // 中英切换的菜单兜底：切换键没设好/禁用了也能手动切
+        // 中英切换的菜单兜底：切换键没设好/禁用了也能手动切。
         let toggle = NSMenuItem(title: AppState.englishMode ? "切换到中文（当前：英文）" : "切换到英文（当前：中文）",
                                 action: #selector(toggleEnglishFromMenu(_:)), keyEquivalent: "")
         toggle.target = self

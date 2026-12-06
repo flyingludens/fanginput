@@ -33,12 +33,11 @@
 | `SwiftUIThemeFonts.swift` | 生成 | SwiftUI 字号固定预设（7 档） |
 | `AppKitTheme.swift` | 手写 | AppKit 门面：Density / Metrics / Semantic / 字号转换器 / `ThemeAccent` |
 | `SwiftUITheme.swift` | 手写 | SwiftUI 门面：Color / Font / Layout |
-| `MaterialControls.swift` | 手写 | AppKit 原语，现仅 `MdUI.hairline()`（发丝分隔线） |
 
 ## 三、原生 AppKit（项目局部）
 
-- **`MaterialControls.swift`**：只剩 `MdUI.hairline()`。历史上的 `M3Switch` / `M3TextField` / `M3ListRow` / `M3Dropdown` 等 MD 观感控件已删除（设置页转 Web 后成死代码）。
-- **业务面板**（用 `Md.*` / `AppKitTheme` / `MdUI.hairline` 拼装，属项目业务，不是通用组件）：
+- **`MaterialControls.swift` 已删除**：最后一个使用者是候选窗的发丝分隔线，候选窗改手摆 frame 后自己画这 1px，`MdUI.hairline()` 随之失效。历史上的 `M3Switch` / `M3TextField` / `M3ListRow` / `M3Dropdown` 早已删除（设置页转 Web 后成死代码）。
+- **业务面板**（用 `Md.*` / `AppKitTheme` 拼装，属项目业务，不是通用组件）：
   - `CandidatePanel.swift` — 候选窗（`NSPanel`），候选行、编码提示、发丝分隔线。
   - `PolishPanel.swift` — 润色浮层（`NSPanel`）。
   - `ModelEditorWindow.swift` — 模型编辑窗，内嵌 `WKWebView` 承载 Web 表单。
