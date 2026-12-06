@@ -86,6 +86,12 @@ sleep 0.3
 xattr -cr "$APP" 2>/dev/null || true
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 [ -x "$LSREG" ] && "$LSREG" -f "$APP" 2>/dev/null || true
+# 重新登记输入源并选中它。
+# 只做 lsregister 不够：装到 /Library 后，输入源指向的 bundle 变了，
+# 系统会退回系统拼音，而 TISSelectInputSource 仍然返回成功、实际不生效。
+# 必须 TISRegisterInputSource 一次，把输入源重新指到新 bundle，再选中。
+"$APP/Contents/MacOS/fanginput" --register >/dev/null 2>&1 || true
+"$APP/Contents/MacOS/fanginput" --activate >/dev/null 2>&1 || true
 exit 0
 SH
   chmod +x "$SCRIPTS/postinstall"
