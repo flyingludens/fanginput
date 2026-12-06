@@ -19,7 +19,10 @@ say "构建 app"
 ./build.sh
 
 mkdir -p "$DIST"
-rm -f "$DIST/fanginput.pkg" "$DIST/fanginput.dmg" "$DIST/README.txt"
+# 只删本次要重建的产物：单独跑 zip 模式时不该把已有的 pkg/dmg 删掉
+if [ "$MODE" = "all" ] || [ "$MODE" = "pkg" ]; then rm -f "$DIST/fanginput.pkg"; fi
+if [ "$MODE" = "all" ] || [ "$MODE" = "dmg" ]; then rm -f "$DIST/fanginput.dmg"; fi
+if [ "$MODE" = "all" ] || [ "$MODE" = "zip" ]; then rm -f "$DIST/fanginput-$VERSION.zip"; fi
 
 APP_ID=$(security find-identity -v -p codesigning 2>/dev/null \
   | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1 || true)
@@ -42,6 +45,14 @@ else
   codesign --force --deep --sign - "$APP"
 fi
 codesign -v "$APP"
+
+# ---------- zip（应用内自更新用） ----------
+# 自更新下载的是 zip：解出来就是 .app，用户级安装（~/Library/Input Methods）不需要管理员。
+# 名字固定带版本号，客户端按 asset 名里的 "fanginput" + ".zip" 挑。
+if [ "$MODE" = "all" ] || [ "$MODE" = "zip" ]; then
+  say "打包 zip（应用内自更新：dist/fanginput-$VERSION.zip）"
+  ditto -c -k --keepParent --norsrc "$APP" "$DIST/fanginput-$VERSION.zip"
+fi
 
 # ---------- pkg ----------
 if [ "$MODE" = "all" ] || [ "$MODE" = "pkg" ]; then
@@ -181,6 +192,7 @@ fanginput macOS 分发包
 产物
   fanginput.pkg         安装到 /Library/Input Methods（系统级，需要管理员）
   fanginput.dmg         内含 app、「安装.command」（用户级安装）和 Input Methods 快捷方式
+  fanginput-<版本>.zip  应用内自更新用的资产：挂到 GitHub Release 上，「下载并安装」拉的就是它
   安装-pkg.command       清隔离并调用 installer 安装 pkg（终端或右键打开）
 
 Gatekeeper 为什么弹
@@ -210,5 +222,13 @@ say "产物"
 ls -lh "$DIST" | sed '1d'
 echo
 echo "校验："
-pkgutil --check-signature "$DIST/fanginput.pkg" 2>&1 | sed -n '1,4p' || true
-hdiutil verify "$DIST/fanginput.dmg" >/dev/null 2>&1 && echo "dmg verify: ok" || echo "dmg verify: failed"
+if [ -f "$DIST/fanginput.pkg" ]; then
+  pkgutil --check-signature "$DIST/fanginput.pkg" 2>&1 | sed -n '1,4p' || true
+fi
+if [ -f "$DIST/fanginput.dmg" ]; then
+  hdiutil verify "$DIST/fanginput.dmg" >/dev/null 2>&1 && echo "dmg verify: ok" || echo "dmg verify: failed"
+fi
+if [ -f "$DIST/fanginput-$VERSION.zip" ]; then
+  unzip -l "$DIST/fanginput-$VERSION.zip" | sed -n '4p' | sed 's/^/zip: /'
+  codesign --verify --strict --deep "$APP" && echo "zip 内 app 签名: ok"
+fi

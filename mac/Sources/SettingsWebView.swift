@@ -29,6 +29,14 @@ final class SettingsWebView: NSObject {
     private var showObserver: NSObjectProtocol?
     /// 输入法识别到新应用时的观察者（刷新懒加载列表）。
     private var appsObserver: NSObjectProtocol?
+    /// 正在跑的版本检查请求。页面点「取消」或窗口关掉时取消它。
+    private var updateCheckTask: URLSessionDataTask?
+    /// 版本检查的世代号：取消/重开都推进一格，过期回调据此丢弃。
+    private var updateCheckGeneration = 0
+    /// 最近一次查到的发布信息（带资产）。「下载并安装」用它，不接受页面传来的 URL。
+    private var pendingRelease: UpdateCheck.Release?
+    /// 正在下载的更新任务；点「取消」或关窗时取消它。
+    private var updateStageTask: SelfUpdater.StagedTask?
 
     /// 预热：进程一启动就建好隐藏窗口并开始加载（不显示），登记单实例并监听唤起通知。
     /// 之后每次“打开设置”只是让它把窗口显示出来，不再重复冷启动与加载。
@@ -232,12 +240,45 @@ final class SettingsWebView: NSObject {
         webView?.evaluateJavaScript("window.__setFieldError(\(jsStringLiteral(json)))")
     }
 
+    /// 取消在下载/校验的安装任务。
+    private func cancelInstall() {
+        updateStageTask?.cancel()
+        updateStageTask = nil
+    }
+
+    /// 阶段 → 页面 payload。下载阶段带进度，页面据此显示百分比。
+    private static func payload(for status: SelfUpdater.Status, version: String) -> [String: Any] {
+        switch status {
+        case .downloading(let fraction, let received, let total):
+            return ["phase": "downloading", "version": version,
+                    "fraction": fraction, "received": received, "total": total]
+        case .verifying:
+            return ["phase": "verifying", "version": version]
+        case .installing:
+            return ["phase": "installing", "version": version]
+        }
+    }
+
+    /// 把安装阶段推给页面（下载中 / 校验中 / 已安装 / 失败）。
+    private func pushUpdatePhase(_ payload: [String: Any]) {
+        webView?.evaluateJavaScript("window.__setUpdateState(\(jsJSON(payload)))")
+    }
+
+    /// 取消在跑的版本检查，并让已排队的回调失效。
+    private func cancelUpdateCheck() {
+        updateCheckGeneration += 1
+        updateCheckTask?.cancel()
+        updateCheckTask = nil
+    }
+
     /// 处理来自页面的命令
     fileprivate func handle(_ body: [String: Any]) {
         guard let cmd = body["cmd"] as? String else { return }
         switch cmd {
         case "close":
             // 只隐藏、不销毁：进程与 WKWebView 留着，下次打开直接复用（不再冷启动/重新加载）。
+            cancelUpdateCheck()
+            cancelInstall()
             window?.orderOut(nil)
             pendingShow = false
         case "setPref":
@@ -258,20 +299,72 @@ final class SettingsWebView: NSObject {
             }
         case "checkUpdate":
             // 版本检查：结果回推给关于页，页面据此显示「已是最新」或「有新版本」。
+            // 上一次还没回来就再点一次：取消旧任务，旧回调按世代号丢弃，页面只认最后一次。
+            cancelUpdateCheck()            // 顺带推进世代号，旧回调就此失效
+            let generation = updateCheckGeneration
             let local = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.0"
-            UpdateCheck.check(localVersion: local) { result in
+            updateCheckTask = UpdateCheck.check { [weak self] result in
+                guard let self, generation == self.updateCheckGeneration else { return }
+                self.updateCheckTask = nil
                 let payload: [String: Any]
                 switch result {
                 case .success(let rel):
+                    self.pendingRelease = rel
+                    // 有安装包且安装目录可写才给「下载并安装」；否则退回发布页
                     payload = ["local": local, "remote": rel.version,
                                "newer": UpdateCheck.isNewer(rel.version, than: local),
-                               "url": rel.pageURL.absoluteString]
+                               "url": rel.pageURL.absoluteString,
+                               "canInstall": rel.installable != nil && SelfUpdater.canInstall()]
                 case .failure(let err):
+                    self.pendingRelease = nil
                     payload = ["local": local, "error": err.errorDescription ?? "检查失败"]
                 }
                 self.webView?.evaluateJavaScript(
                     "window.__setUpdateState(\(self.jsJSON(payload)))")
             }
+        case "installUpdate":
+            // 应用内安装：下载 → 校验 → 写助手 → 退出。页面上只报阶段，不做别的。
+            guard let release = pendingRelease, let asset = release.installable else {
+                pushUpdatePhase(["phase": "error", "error": "这个版本没有可下载的安装包"])
+                return
+            }
+            guard SelfUpdater.canInstall() else {
+                pushUpdatePhase(["phase": "error",
+                                 "error": SelfUpdater.Failure.notWritable(SelfUpdater.installDir.path)
+                                     .errorDescription ?? "安装位置不可写"])
+                return
+            }
+            cancelInstall()
+            updateStageTask = SelfUpdater.stage(
+                version: release.version, asset: asset,
+                status: { [weak self] status in
+                    self?.pushUpdatePhase(Self.payload(for: status, version: release.version))
+                }) { [weak self] result in
+                    guard let self else { return }
+                    self.updateStageTask = nil
+                    switch result {
+                    case .failure(let err):
+                        self.pushUpdatePhase(["phase": "error",
+                                              "error": err.errorDescription ?? "安装失败"])
+                    case .success(let staged):
+                        self.pushUpdatePhase(["phase": "installing", "version": staged.version])
+                        do {
+                            try SelfUpdater.install(staged)
+                            self.pushUpdatePhase(["phase": "installed", "version": staged.version])
+                            // 助手在等本进程退出；给页面一点时间把「已安装」画出来
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { NSApp.terminate(nil) }
+                        } catch {
+                            self.pushUpdatePhase(["phase": "error",
+                                                  "error": "安装没完成：\(error.localizedDescription)"])
+                        }
+                    }
+                }
+        case "cancelInstall":
+            // 页面点「取消」：停掉下载、清临时目录，不回推状态（页面自己已经复位）
+            cancelInstall()
+        case "cancelUpdateCheck":
+            // 页面点「取消」：停掉请求，不回推任何状态（页面自己已经把「检查中」清掉）
+            cancelUpdateCheck()
         case "setSwitchKey":
             if let value = body["value"] as? String { Prefs.englishSwitchKey = value }
         case "setAutoAppSwitch":

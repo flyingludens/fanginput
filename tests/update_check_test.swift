@@ -50,6 +50,23 @@ if let r = parse(normal) {
     failed.append("正常响应应能解析")
 }
 
+// tags 列表按 commit 时间倒序，不按版本号：必须取版本最大的那条，不能取第一条
+if let r = parse(#"[{"name":"v0.1.0"},{"name":"v0.9.0"}]"#) {
+    check(r.version == "0.9.0", "乱序 tags 取版本最大的（0.9.0 在第二条）")
+} else {
+    failed.append("乱序 tags 应当能解析")
+}
+if let r = parse(#"[{"name":"v0.9.0"},{"name":"v0.10.0"}]"#) {
+    check(r.version == "0.10.0", "乱序 tags 按数值比较（0.10.0 > 0.9.0）")
+} else {
+    failed.append("乱序 tags 应当能解析")
+}
+if let r = parse(#"[{"name":"v0.2.0"},{"name":"nightly"},{"name":"v0.1.0"}]"#) {
+    check(r.version == "0.2.0", "非版本 tag（nightly）不抢版本号")
+} else {
+    failed.append("含非版本 tag 的列表应当能解析")
+}
+
 // tag 没有 v 前缀时保持原样
 if let r = parse(#"[{"name":"0.3.0"}]"#) {
     check(r.version == "0.3.0", "无 v 前缀时版本号保持原样")
@@ -97,6 +114,65 @@ for (json, label) in [("not json", "非 JSON"), ("{}", "顶层是对象")] {
         check(e == .malformed, "\(label) 抛 malformed")
     } catch {
         failed.append("\(label) 抛了非 CheckError")
+    }
+}
+
+// --- parseRelease：解析 releases/latest ---
+
+func parseRelease(_ json: String) -> UpdateCheck.Release? {
+    try? UpdateCheck.parseRelease(Data(json.utf8))
+}
+
+// 正常：带 zip 资产
+let release = """
+{"tag_name":"v0.2.0","html_url":"https://github.com/flyingludens/fanginput/releases/tag/v0.2.0",
+ "assets":[{"name":"fanginput-0.2.0.zip","browser_download_url":"https://example.com/a.zip","size":1234}]}
+"""
+if let r = parseRelease(release) {
+    check(r.version == "0.2.0", "releases：tag_name 去掉 v 前缀")
+    check(r.pageURL.absoluteString.hasSuffix("/tag/v0.2.0"), "releases：html_url 作为发布页")
+    check(r.assets.count == 1, "releases：解析出一条资产")
+    check(r.installable?.name == "fanginput-0.2.0.zip", "releases：installable 选中 zip")
+    check(r.installable?.size == 1234, "releases：资产大小解析正确")
+} else {
+    failed.append("正常 release 应能解析")
+}
+
+// 没有资产：能报版本，但不能就地装
+if let r = parseRelease(#"{"tag_name":"v0.3.0"}"#) {
+    check(r.installable == nil, "没有资产时 installable 为 nil")
+    check(r.pageURL == UpdateCheck.releasesPageURL, "缺 html_url 时退回发布页")
+} else {
+    failed.append("无资产的 release 应能解析")
+}
+
+// 多资产：优先带 fanginput 的 zip，别挑到源码包
+if let r = parseRelease("""
+{"tag_name":"v0.4.0","assets":[
+ {"name":"source.zip","browser_download_url":"https://example.com/s.zip","size":1},
+ {"name":"fanginput-0.4.0.zip","browser_download_url":"https://example.com/f.zip","size":2}]}
+""") {
+    check(r.installable?.name == "fanginput-0.4.0.zip", "多资产时优先 fanginput 的 zip")
+} else {
+    failed.append("多资产 release 应能解析")
+}
+
+// 只有非 zip 资产：不可就地装
+if let r = parseRelease(#"{"tag_name":"v0.5.0","assets":[{"name":"fanginput.pkg","browser_download_url":"https://example.com/f.pkg","size":3}]}"#) {
+    check(r.installable == nil, "只有 pkg 时不提供就地安装")
+} else {
+    failed.append("pkg-only release 应能解析")
+}
+
+// 缺 tag_name / 坏 JSON
+for (json, label) in [(#"{"assets":[]}"#, "缺 tag_name"), ("not json", "非 JSON")] {
+    do {
+        _ = try UpdateCheck.parseRelease(Data(json.utf8))
+        failed.append("releases \(label) 应抛错")
+    } catch let e as UpdateCheck.CheckError {
+        check(e == (label == "缺 tag_name" ? .noRelease : .malformed), "releases \(label) 错误分类")
+    } catch {
+        failed.append("releases \(label) 抛了非 CheckError")
     }
 }
 

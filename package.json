@@ -1,6 +1,6 @@
 {
   "name": "fanginput",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "小方输入法 — a macOS input method that treats word-frequency learning as an explicit model",
   "license": "MIT",
   "author": "flyingludens",
@@ -42,7 +42,8 @@
     "fanginput": "bin/fanginput.js"
   },
   "scripts": {
-    "test": "node --test --test-force-exit tests/architecture.test.js"
+    "test": "node --test --test-force-exit tests/architecture.test.js",
+    "bench": "./bench/run.sh"
   },
   "engines": {
     "node": ">=18"

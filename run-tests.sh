@@ -50,6 +50,65 @@ else
   fail "update check (编译失败)"; tail -15 "$TMP/upd.log"
 fi
 
+# 3b) 版本检查的网络路径：URLProtocol 桩，不联网
+mkdir -p "$TMP/updhttp"
+cp tests/update_check_http_test.swift "$TMP/updhttp/main.swift"
+cp mac/Sources/UpdateCheck.swift "$TMP/updhttp/"
+if swiftc -o "$TMP/upd_http" "$TMP/updhttp/main.swift" "$TMP/updhttp/UpdateCheck.swift" > "$TMP/updhttp.log" 2>&1; then
+  if "$TMP/upd_http" > "$TMP/updhttp-run.log" 2>&1; then
+    pass "update check (http)"
+  else
+    fail "update check (http)"; tail -10 "$TMP/updhttp-run.log"
+  fi
+else
+  fail "update check (http) (编译失败)"; tail -15 "$TMP/updhttp.log"
+fi
+
+# 3c) 自更新：助手脚本真跑一遍（替换 / 回滚）+ 安装位置解析
+mkdir -p "$TMP/selfupd"
+cp tests/self_update_script_test.swift "$TMP/selfupd/main.swift"
+cp mac/Sources/UpdateCheck.swift mac/Sources/SelfUpdater.swift "$TMP/selfupd/"
+if swiftc -o "$TMP/selfupd_bin" "$TMP/selfupd/main.swift" \
+     "$TMP/selfupd/UpdateCheck.swift" "$TMP/selfupd/SelfUpdater.swift" > "$TMP/selfupd.log" 2>&1; then
+  if tests/self_update_install_test.sh "$TMP/selfupd_bin" > "$TMP/selfupd-run.log" 2>&1; then
+    pass "self update install"
+  else
+    fail "self update install"; tail -10 "$TMP/selfupd-run.log"
+  fi
+else
+  fail "self update install (编译失败)"; tail -15 "$TMP/selfupd.log"
+fi
+
+# 3d) 自更新：下载进度与取消（URLProtocol 桩，不联网）
+mkdir -p "$TMP/selfdl"
+cp tests/self_update_download_test.swift "$TMP/selfdl/main.swift"
+cp mac/Sources/UpdateCheck.swift mac/Sources/SelfUpdater.swift "$TMP/selfdl/"
+if swiftc -o "$TMP/selfdl_bin" "$TMP/selfdl/main.swift" \
+     "$TMP/selfdl/UpdateCheck.swift" "$TMP/selfdl/SelfUpdater.swift" > "$TMP/selfdl.log" 2>&1; then
+  if "$TMP/selfdl_bin" > "$TMP/selfdl-run.log" 2>&1; then
+    pass "self update download"
+  else
+    fail "self update download"; tail -10 "$TMP/selfdl-run.log"
+  fi
+else
+  fail "self update download (编译失败)"; tail -15 "$TMP/selfdl.log"
+fi
+
+# 3e) 输入法菜单图标：尺寸/模板/两态不同
+mkdir -p "$TMP/menuicons"
+cp tests/menu_icons_test.swift "$TMP/menuicons/main.swift"
+cp mac/Sources/MenuIcons.swift "$TMP/menuicons/"
+if swiftc -o "$TMP/menuicons_bin" "$TMP/menuicons/main.swift" "$TMP/menuicons/MenuIcons.swift" \
+     -framework AppKit > "$TMP/menuicons.log" 2>&1; then
+  if "$TMP/menuicons_bin" > "$TMP/menuicons-run.log" 2>&1; then
+    pass "menu icons"
+  else
+    fail "menu icons"; tail -10 "$TMP/menuicons-run.log"
+  fi
+else
+  fail "menu icons (编译失败)"; tail -15 "$TMP/menuicons.log"
+fi
+
 # 4) 英文模式半角标点
 mkdir -p "$TMP/punct"
 cp tests/punctuation_test.swift "$TMP/punct/main.swift"

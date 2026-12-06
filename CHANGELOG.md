@@ -5,19 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-07
 
 ### Added
+- Input method menu items carry icons: a gear for 「设置」, and 英 / 中 for the language
+  toggle — the glyph shows the side you would switch to.
+- The update download reports progress (`下载中 42%`) and can be cancelled from the
+  About page mid-download; cancelling stops the transfer, removes the temporary
+  directory, and leaves the retry row in place.
+- The About page can install an update in place: it downloads the release's
+  `fanginput-<version>.zip`, verifies bundle id / version / signature against the
+  running copy, then swaps `~/Library/Input Methods/fanginput.app` from a detached
+  helper and relaunches the input method. Falls back to "打开发布页" when the release
+  has no asset or the install location is not writable.
+- `mac/package.sh` now also produces `dist/fanginput-<version>.zip`, the artifact
+  the in-app updater consumes.
+- `--check-update` CLI prints the payload the settings page would receive, and
+  `tools/update_fixture_server.py` serves fake release/tags/asset responses so the
+  whole flow can be checked offline.
 - About page checks for a newer release and reports the result inline.
 - Polish and continue requests now report "nothing to change" and "request failed"
   as separate outcomes, with the failure reason shown in the panel.
 
+### Fixed
+- Update check took the *first* tag GitHub returned as the newest version, but the tags
+  API is ordered by commit date, not by version: a tag cut on an older commit could hide
+  a newer release. It now picks the highest version (`UpdateCheck.parseTags`).
+- The update check can now be cancelled ("检查中…" shows a 取消 button, closing the
+  settings window cancels too), and a superseded request's result is discarded instead
+  of being rendered as a late answer.
+- Update results are cached for 10 minutes, so two clicks no longer burn two of the
+  60/hour unauthenticated GitHub requests.
+- `UpdateCheck.check` no longer takes an unused `localVersion` argument.
+
 ### Changed
+- The candidate panel no longer tears down and rebuilds its `NSButton`s on every
+  keystroke. Cells are pooled and laid out with explicit frames, and the panel size
+  is computed from cell widths instead of asking the layout engine. Per keystroke
+  this cuts the panel's own CPU time by 5.8× folded and 7.4× for a 24-cell expansion
+  (see `bench/` and `docs/03-性能基线.md` §6).
+- A keystroke now reads the engine context once instead of three times: the symbol
+  echo check and the panel refresh share one snapshot (context cost 31 µs → 3 µs).
 - Candidate order comes from librime alone. The app-side reordering by user word
   counts is gone, so high-frequency single characters no longer push longer
   matches down the list.
 
 ### Removed
+- `FangInputController.currentSentence` (unused) and `MdUI.hairline()` (its last
+  caller, the candidate panel, now draws its own 1px divider).
 - The user dictionary feature: the word-count store, the pane that managed it,
   and the `fang_full_first` Rime filter that reordered by input coverage.
 

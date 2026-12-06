@@ -91,6 +91,39 @@ if CommandLine.arguments.contains("--check-keys") {
 
 // MARK: - 命令行
 
+if CommandLine.arguments.contains("--check-update") {
+    // 手动验证版本检查：跑一次 tags 请求，把桥上会推给关于页的那份 payload 打出来。
+    // 配合 FANGINPUT_UPDATE_URL 指向本地假接口就能离线看「有新版本」长什么样。
+    setvbuf(stdout, nil, _IONBF, 0)
+    let local = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.0"
+    var payload: [String: Any] = [:]
+    var ok = false
+    var done = false
+    UpdateCheck.check { result in
+        switch result {
+        case .success(let rel):
+            payload = ["local": local, "remote": rel.version,
+                       "newer": UpdateCheck.isNewer(rel.version, than: local),
+                       "url": rel.pageURL.absoluteString,
+                       "canInstall": rel.installable != nil && SelfUpdater.canInstall()]
+            ok = true
+        case .failure(let err):
+            payload = ["local": local, "error": err.errorDescription ?? "检查失败"]
+        }
+        done = true
+    }
+    // completion 投在主队列上：这里必须转 runloop，不能锁主线程等信号量（会死锁）
+    let deadline = Date().addingTimeInterval(15)
+    while !done, Date() < deadline {
+        RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.02))
+    }
+    let json = (try? JSONSerialization.data(withJSONObject: payload,
+                options: [.sortedKeys, .withoutEscapingSlashes]))
+        .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    print(done ? json : #"{"error":"15s 内没有回调"}"#)
+    exit(ok ? 0 : 1)
+}
+
 if CommandLine.arguments.contains("--deploy") {
     // 全量重建部署：用运行时同源的引擎，产物格式必然与加载方一致。
     // 不要用 brew 的 rime_deployer——它是另一份 librime，prism 格式可能是

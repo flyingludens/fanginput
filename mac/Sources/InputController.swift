@@ -908,11 +908,14 @@ final class FangInputController: IMKInputController {
         // showPreferences: 是 IMKStateSetting 的官方入口，系统会在输入法菜单里认它
         let item = NSMenuItem(title: "小方输入法 设置…", action: #selector(showPreferences(_:)), keyEquivalent: ",")
         item.target = self
+        item.image = MenuIcons.settings()
         menu.addItem(item)
         // 中英切换的菜单兜底：切换键没设好/禁用了也能手动切。
         let toggle = NSMenuItem(title: AppState.englishMode ? "切换到中文（当前：英文）" : "切换到英文（当前：中文）",
                                 action: #selector(toggleEnglishFromMenu(_:)), keyEquivalent: "")
         toggle.target = self
+        // 图标画的是「要去的那一边」（当前英文 → 中，当前中文 → 英），见 MenuIcons
+        toggle.image = MenuIcons.language(english: AppState.englishMode)
         menu.addItem(toggle)
         return menu
     }

@@ -886,26 +886,71 @@ function aboutPane() {
   frag.appendChild(card(rows))
 
   // 更新检查：按钮触发一次网络查询，结果就地显示在这一行，不弹窗、不加高卡片。
+  const u = state.update
+  const busy = !!u && (u.phase === 'downloading' || u.phase === 'verifying' || u.phase === 'installing')
   const updateRow = row([label('检查更新'), grow()])
   const updateBtn = document.createElement('md-text-button')
-  updateBtn.textContent = state.update && state.update.checking ? '检查中…' : '检查'
-  updateBtn.disabled = !!(state.update && state.update.checking)
+  updateBtn.textContent = u && u.checking ? '检查中…' : '检查'
+  updateBtn.disabled = !!(u && (u.checking || busy))
   updateBtn.onclick = () => {
     state.update = { checking: true }
     send({ cmd: 'checkUpdate' })
     render()
   }
   updateRow.appendChild(updateBtn)
+  // 检查中给一个取消：请求最长要等 10 秒，干等着没有出路。
+  // 取消后页面自己把「检查中」清掉，Swift 侧停任务、不回推状态。
+  if (u && u.checking) {
+    const cancelBtn = document.createElement('md-text-button')
+    cancelBtn.textContent = '取消'
+    cancelBtn.onclick = () => {
+      state.update = null
+      send({ cmd: 'cancelUpdateCheck' })
+      render()
+    }
+    updateRow.appendChild(cancelBtn)
+  }
   frag.appendChild(card([updateRow]))
 
   // 结果行只在有结果时出现，避免空占位。
-  const u = state.update
-  if (u && !u.checking && (u.newer !== undefined || u.error)) {
-    const msg = u.error ? u.error
-      : (u.newer ? `有新版本 ${u.remote}` : `已是最新（${u.local}）`)
+  // 四种态：有新版本（可安装 / 只能看发布页）、安装进行中、已安装、失败。
+  const phaseText = { downloading: '下载中', verifying: '校验安装包…', installing: '安装中…' }
+  if (u && busy) {
+    // 下载阶段报百分比；其余阶段只有一句状态
+    const pct = u.phase === 'downloading' && typeof u.fraction === 'number' && u.fraction > 0
+      ? ` ${Math.min(100, Math.round(u.fraction * 100))}%` : '…'
+    const line = row([grow(), el('span', 'fd-about-value', (phaseText[u.phase] || '处理中') + pct)])
+    if (u.phase === 'downloading') {
+      // 下载可以取消：1.7 MB 在慢网下要几十秒，干等没有出路
+      const cancel = document.createElement('md-text-button')
+      cancel.textContent = '取消'
+      cancel.onclick = () => {
+        state.update = Object.assign({}, state.update, { phase: null })
+        send({ cmd: 'cancelInstall' })
+        render()
+      }
+      line.appendChild(cancel)
+    }
+    frag.appendChild(card([line]))
+  } else if (u && u.phase === 'installed') {
+    frag.appendChild(card([row([grow(), el('span', 'fd-about-value',
+      `已安装 ${u.version || u.remote}，正在重启输入法…`)])]))
+  } else if (u && !u.checking && (u.newer !== undefined || u.error || u.phase === 'error')) {
+    const msg = u.phase === 'error' ? u.error
+      : (u.error ? u.error : (u.newer ? `有新版本 ${u.remote}` : `已是最新（${u.local}）`))
     // 结果行不带左标签：它是上一条「检查更新」的结果，不是新的设置项。
     const resultRow = row([grow(), el('span', 'fd-about-value', msg)])
-    if (u.newer && u.url) {
+    if (u.newer && u.canInstall) {
+      // 有安装包且安装目录可写：就地安装，不把人赶去浏览器
+      const install = document.createElement('md-text-button')
+      install.textContent = '下载并安装'
+      install.onclick = () => {
+        send({ cmd: 'installUpdate' })
+        state.update = Object.assign({}, state.update, { phase: 'downloading' })
+        render()
+      }
+      resultRow.appendChild(install)
+    } else if (u.newer && u.url) {
       const open = el('button', 'fd-about-link', '打开发布页')
       open.onclick = () => send({ cmd: 'openURL', url: u.url })
       resultRow.appendChild(open)
@@ -918,7 +963,15 @@ function aboutPane() {
 
 /** Swift 侧版本检查的回调：写入状态后重渲染关于页。 */
 window.__setUpdateState = (payload) => {
-  state.update = Object.assign({ checking: false }, payload || {})
+  const incoming = payload || {}
+  // 两种推送：
+  //  · 检查结果（local / remote / newer / url / canInstall / error）→ 整份替换；
+  //  · 安装阶段（phase / fraction / version）→ 必须并到上一次结果上，
+  //    否则「下载中」一推就把 newer 冲掉，取消之后结果行连「有新版本」都画不出来。
+  const isResult = 'local' in incoming || 'newer' in incoming || 'error' in incoming
+  state.update = isResult
+    ? Object.assign({ checking: false }, incoming)
+    : Object.assign({}, state.update || {}, { checking: false }, incoming)
   if (state.section === 'about') render()
 }
 
