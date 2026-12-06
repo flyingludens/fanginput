@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4] - 2026-12-07
+
+### Changed
+- Removed the update confirmation step and the About-page signature row added in 0.2.3.
+  They were not asked for: the administrator prompt for a system-level install is
+  macOS's own, and the flow is back to 下载并安装 → 下载中 xx% → 校验 → 安装中 → 已安装.
+  `FANGINPUT_UPDATE_FINGERPRINT` (opt-in pinning) stays; no UI was added for it.
+
 ## [0.2.3] - 2026-12-07
 
 ### Added

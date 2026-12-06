@@ -182,8 +182,6 @@ enum SelfUpdater {
         let logURL: URL
         /// 新包的签名信息（校验通过才会走到这里）
         let signature: Signature
-        /// 当前装着的这份的签名信息，供页面并排显示
-        let previousSignature: Signature
     }
 
     // MARK: - 下载与校验
@@ -284,10 +282,8 @@ enum SelfUpdater {
         // 失败时的日志恰恰是最需要的（重建后仍留在原地）。
         let log = installParent.appendingPathComponent(".fanginput-update.log")
         let helper = work.appendingPathComponent("apply.sh")
-        let previous = (try? signature(of: installDir)) ?? .adhoc
         finish(.success(Staged(version: version, newApp: app, workDir: work,
-                               helper: helper, logURL: log,
-                               signature: newSignature, previousSignature: previous)))
+                               helper: helper, logURL: log, signature: newSignature)))
     }
 
     /// 安装。
