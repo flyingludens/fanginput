@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-07
+
+### Fixed
+- Self-update refused an ad-hoc installed build when the release artifact was signed
+  with a certificate (the normal case: `install.sh` copies an ad-hoc bundle, while
+  `package.sh` signs with the local Apple Development identity). Upgrading from
+  "no identity" to "signed" is now allowed; the reverse and cross-team swaps stay
+  rejected (`SelfUpdater.Signature.allowsReplacing`).
+- The 403 message now says *why* it can keep happening: GitHub limits unauthenticated
+  requests to 60/hour per IP, and a shared proxy exit burns through that quickly.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

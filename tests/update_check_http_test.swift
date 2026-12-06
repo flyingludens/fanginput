@@ -176,7 +176,8 @@ if case .success(let rel)? = runCheck(.init(body: releaseJSON(version: "0.3.0", 
 
 if case .failure(let err)? = runCheck(.init(status: 403, body: json(#"{"message":"rate limit"}"#))).0 {
     check(err == .http(403), "403 归为 http(403)")
-    check(err.errorDescription == "请求太频繁，稍后再试", "403 文案提示限流")
+    check(err.errorDescription?.hasPrefix("请求太频繁") == true, "403 文案提示限流")
+    check(err.errorDescription?.contains("代理") == true, "403 文案点出代理共享出口这条常见原因")
 } else {
     failed.append("403 应当失败")
 }

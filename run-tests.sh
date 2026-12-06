@@ -94,6 +94,21 @@ else
   fail "self update download (编译失败)"; tail -15 "$TMP/selfdl.log"
 fi
 
+# 3f) 自更新签名策略：哪些「当前包 → 新包」组合允许替换
+mkdir -p "$TMP/sig"
+cp tests/self_update_signature_test.swift "$TMP/sig/main.swift"
+cp mac/Sources/UpdateCheck.swift mac/Sources/SelfUpdater.swift "$TMP/sig/"
+if swiftc -o "$TMP/sig_bin" "$TMP/sig/main.swift" \
+     "$TMP/sig/UpdateCheck.swift" "$TMP/sig/SelfUpdater.swift" > "$TMP/sig.log" 2>&1; then
+  if "$TMP/sig_bin" > "$TMP/sig-run.log" 2>&1; then
+    pass "self update signature"
+  else
+    fail "self update signature"; tail -10 "$TMP/sig-run.log"
+  fi
+else
+  fail "self update signature (编译失败)"; tail -15 "$TMP/sig.log"
+fi
+
 # 3e) 输入法菜单图标：尺寸/模板/两态不同
 mkdir -p "$TMP/menuicons"
 cp tests/menu_icons_test.swift "$TMP/menuicons/main.swift"

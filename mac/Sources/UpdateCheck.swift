@@ -77,7 +77,12 @@ enum UpdateCheck {
             case .http(let code):
                 // 403/429 在 GitHub 上几乎都是未认证请求的限流（每 IP 每小时 60 次），
                 // 给一句能指导下一步的话，比裸的状态码有用。
-                if code == 403 || code == 429 { return "请求太频繁，稍后再试" }
+                // 403/429 在 GitHub 上几乎都是未认证请求的限流（每 IP 每小时 60 次）。
+                // 走代理时出口 IP 是共享的，更容易被同一节点上别人用光——把这条写出来，
+                // 否则用户只会看到「稍后再试」却不知道为什么一直失败。
+                if code == 403 || code == 429 {
+                    return "请求太频繁，稍后再试（GitHub 每小时限 60 次，代理共享出口更容易触发）"
+                }
                 return "请求失败：HTTP \(code)"
             case .malformed: return "返回内容无法解析"
             case .noRelease: return "还没有已发布的版本"

@@ -65,6 +65,34 @@ enum SelfUpdater {
         case installing
     }
 
+    /// 一份包的签名身份。
+    enum Signature: Equatable {
+        case adhoc
+        case team(String)
+
+        /// 新包能不能替换当前这份。
+        ///
+        /// - 两边都有 Team：必须同一个，防止换成别人签的包；
+        /// - ad-hoc → 有 Team：**允许**。本项目日常 `install.sh` 装的是 ad-hoc 包，
+        ///   发布产物却用本机证书签名；从「没有身份」升到「有身份」是加强，不是降级。
+        ///   不放开这条，本地装的包永远收不到签名发布的更新。
+        /// - 有 Team → ad-hoc：拒绝，等于把签名身份丢掉。
+        static func allowsReplacing(current: Signature, with new: Signature) -> Bool {
+            switch (current, new) {
+            case (.team(let a), .team(let b)): return a == b
+            case (.adhoc, _): return true
+            case (.team, .adhoc): return false
+            }
+        }
+
+        var described: String {
+            switch self {
+            case .adhoc: return "ad-hoc"
+            case .team(let id): return "Team \(id)"
+            }
+        }
+    }
+
     /// 一次下载的可取消句柄。取消后不再回调 completion——
     /// 页面自己已经把「下载中」清掉了，再回一条「已取消」只会画成失败。
     final class StagedTask {
@@ -381,30 +409,29 @@ enum SelfUpdater {
         return contents.first { $0.pathExtension == "app" }
     }
 
-    /// 签名校验：签名必须完好，且与当前装着的这份属于同一个 Team（或同为 ad-hoc）。
+    /// 签名校验：签名必须完好，且签名身份的变更要过 `Signature.allowsReplacing`。
     ///
-    /// 不做 Gatekeeper 校验（spctl）：本项目产物默认 ad-hoc 签名，spctl 必然拒；
-    /// 这里要挡的是「换上一个不是本项目签出来的包」，不是「有没有公证」。
+    /// 不做 Gatekeeper 校验（spctl）：本项目产物可能是 ad-hoc 或 Apple Development 签名，
+    /// spctl 必然拒；这里要挡的是「换上一个身份不对的包」，不是「有没有公证」。
     private static func verifySignature(of app: URL) throws {
         _ = try run("/usr/bin/codesign", ["--verify", "--strict", "--deep", app.path])
-        let newInfo = (try? run("/usr/bin/codesign", ["-dvvv", app.path])) ?? ""
-        let curInfo = (try? run("/usr/bin/codesign", ["-dvvv", installDir.path])) ?? ""
-        func team(_ s: String) -> String? {
-            s.split(separator: "\n")
-                .first { $0.hasPrefix("TeamIdentifier=") }?
-                .split(separator: "=", maxSplits: 1).last.map(String.init)
+        let newSignature = try signature(of: app)
+        // 目标还不存在（全新安装）时没有可比对象，按 ad-hoc 处理
+        let currentSignature = (try? signature(of: installDir)) ?? .adhoc
+        guard Signature.allowsReplacing(current: currentSignature, with: newSignature) else {
+            throw Failure.badBundle("签名身份不被接受（当前 \(currentSignature.described)，"
+                                    + "新包 \(newSignature.described)）")
         }
-        if let newTeam = team(newInfo), let curTeam = team(curInfo) {
-            guard newTeam == curTeam else {
-                throw Failure.badBundle("签名团队不一致（\(newTeam) vs \(curTeam)）")
-            }
-            return
+    }
+
+    /// 从 `codesign -dvvv` 的输出里读签名身份。
+    private static func signature(of app: URL) throws -> Signature {
+        let info = try run("/usr/bin/codesign", ["-dvvv", app.path])
+        for line in info.split(separator: "\n") where line.hasPrefix("TeamIdentifier=") {
+            let value = line.split(separator: "=", maxSplits: 1).last.map(String.init) ?? ""
+            return value.isEmpty || value == "not set" ? .adhoc : .team(value)
         }
-        // 没有 Team（ad-hoc）：两边都得是 ad-hoc，不能一边签一边不签
-        let newAdhoc = newInfo.contains("Signature=adhoc")
-        let curAdhoc = curInfo.contains("Signature=adhoc")
-        guard newAdhoc == curAdhoc else {
-            throw Failure.badBundle("签名类型不一致（新包 adhoc=\(newAdhoc)，当前 adhoc=\(curAdhoc)）")
-        }
+        if info.contains("Signature=adhoc") { return .adhoc }
+        throw Failure.badBundle("读不出签名身份")
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "fanginput",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "小方输入法 — a macOS input method that treats word-frequency learning as an explicit model",
   "license": "MIT",
   "author": "flyingludens",
