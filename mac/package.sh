@@ -79,6 +79,10 @@ if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
   sleep 0.3
   rm -rf "$USER_APP"
 fi
+# 系统级那份也在跑：pkg 已经把文件换掉了，但进程还映射着旧代码。
+# 不结束它，用户看到的是「装完不能用了」——输入法要么还在跑旧逻辑，要么连接已断。
+pkill -f "/Library/Input Methods/fanginput.app/Contents/MacOS/fanginput" 2>/dev/null || true
+sleep 0.3
 xattr -cr "$APP" 2>/dev/null || true
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 [ -x "$LSREG" ] && "$LSREG" -f "$APP" 2>/dev/null || true
